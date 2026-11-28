@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { getTauriVersion, getVersion } from "@tauri-apps/api/app";
-import { App, Button, Divider, Input, Progress, Select } from "antd";
-import { useMemo, useState } from "react";
+import { App, Button, Divider, Input, Progress, Select, Tooltip } from "antd";
+import { useCallback, useMemo, useRef, useState } from "react";
 import { z } from "zod";
 import EngineSetupWizard from "../../components/EngineSetupWizard";
 import {
@@ -18,6 +18,7 @@ import {
 } from "../../components/icons";
 import { useAppUpdater } from "../../hooks/useAppUpdater";
 import { usePersistentState } from "../../hooks/usePersistentState";
+import { endpointOrigin } from "../../lib/endpointOrigin";
 import { queryKeys } from "../../lib/queryClient";
 import {
   getDockerStatus,
@@ -31,6 +32,10 @@ import type { ConnectionConfig, DockerStatus } from "../../types/docker";
 
 const StringListSchema = z.array(z.string());
 
+// Context names that say nothing about the endpoint itself; the dropdown shows
+// the derived origin instead of these.
+const GENERIC_CONTEXT_NAMES = new Set(["default", "installed"]);
+
 function kindFromHost(host: string): ConnectionConfig["kind"] {
   const trimmed = host.trim();
   if (
@@ -43,6 +48,22 @@ function kindFromHost(host: string): ConnectionConfig["kind"] {
   if (trimmed.startsWith("unix:") || trimmed.startsWith("/")) return "unix";
   if (trimmed.startsWith("tcp:") || trimmed.startsWith("http") || trimmed.includes(":")) return "tcp";
   return "unix";
+}
+
+function ConnectionDot({ connected }: { connected: boolean }) {
+  return (
+    <span
+      aria-hidden
+      title={connected ? "Connected" : "Not connected"}
+      style={{
+        width: 6,
+        height: 6,
+        flex: "0 0 auto",
+        borderRadius: 99,
+        background: connected ? "var(--green)" : "var(--fog)",
+      }}
+    />
+  );
 }
 
 function UpdateControls() {
@@ -111,40 +132,103 @@ export default function SettingsPage() {
 
   const endpoint = status.data?.endpoint;
 
+  // Engine identity learned by probing endpoints on demand (host -> reported
+  // OS from `docker info`). Kept in component state only: endpoints like a TCP
+  // loopback port can be re-pointed at another engine externally, so nothing
+  // is cached longer than this view lives.
+  const [probedOs, setProbedOs] = useState<Record<string, string>>({});
+  const probing = useRef(new Map<string, Promise<void>>());
+
+  // Real engine OS per endpoint: live connection and test results are freshest,
+  // then background probes triggered by opening the dropdown.
+  const engineOs = useMemo(() => {
+    const map = new Map<string, string>(Object.entries(probedOs));
+    for (const s of [status.data, ping]) {
+      if (s && s.state === "connected" && s.os) {
+        map.set(s.endpoint, s.os);
+      }
+    }
+    return map;
+  }, [status.data, ping, probedOs]);
+
   const options = useMemo(() => {
     const removed = new Set(removedEndpoints);
-    const byHost = new Map<string, { value: string; label: string; name?: string; host: string }>();
+    const connected = status.data?.state === "connected";
+    const byHost = new Map<
+      string,
+      { value: string; label: string; name: string; host: string; connected: boolean }
+    >();
 
-    // The endpoint the setup wizard installed (or the last applied one):
-    // always listed, and labelled so it stands out from CLI contexts.
+    // Prefer a meaningful CLI context name; generic ones ("default", "Installed")
+    // are replaced with the origin derived from the connection string.
+    const shownName = (host: string, raw?: string) => {
+      const origin = endpointOrigin(host, engineOs.get(host));
+      return raw && !GENERIC_CONTEXT_NAMES.has(raw.toLowerCase()) ? raw : origin;
+    };
+
+    const put = (host: string, name: string) => {
+      const existing = byHost.get(host);
+      if (existing) {
+        if (existing.name !== name && !existing.name.split(", ").includes(name)) {
+          existing.name = `${existing.name}, ${name}`;
+        }
+        existing.label = `${existing.name} · ${host}`;
+        return;
+      }
+      byHost.set(host, {
+        value: host,
+        label: `${name} · ${host}`,
+        name,
+        host,
+        // The dot marks the endpoint the active session is talking to.
+        connected: connected && host === endpoint,
+      });
+    };
+
     const saved = installed.data;
     if (saved && !removed.has(saved)) {
-      byHost.set(saved, { value: saved, label: `Installed · ${saved}`, name: "Installed", host: saved });
+      put(saved, shownName(saved, "Installed"));
     }
 
     for (const ctx of contexts.data ?? []) {
       if (removed.has(ctx.host)) continue;
-      const existing = byHost.get(ctx.host);
-      const name = existing?.name ? `${existing.name}, ${ctx.name}` : ctx.name;
-      byHost.set(ctx.host, {
-        value: ctx.host,
-        label: `${name} · ${ctx.host}`,
-        name,
-        host: ctx.host,
-      });
+      put(ctx.host, shownName(ctx.host, ctx.name));
     }
 
     for (const host of customEndpoints) {
-      if (removed.has(host) || byHost.has(host)) continue;
-      byHost.set(host, { value: host, label: host, host });
+      if (removed.has(host)) continue;
+      put(host, shownName(host));
     }
 
     if (endpoint && !removed.has(endpoint) && !byHost.has(endpoint)) {
-      byHost.set(endpoint, { value: endpoint, label: endpoint, host: endpoint });
+      put(endpoint, shownName(endpoint));
     }
 
     return Array.from(byHost.values());
-  }, [contexts.data, customEndpoints, removedEndpoints, endpoint, installed.data]);
+  }, [contexts.data, customEndpoints, removedEndpoints, endpoint, installed.data, engineOs, status.data?.state]);
+
+  // Probe every listed endpoint the app has not identified yet, so labels show
+  // the engine that actually answers each connection string right now.
+  const probeEndpoints = useCallback(() => {
+    for (const option of options) {
+      const host = option.host;
+      if (engineOs.has(host) || probing.current.has(host)) continue;
+      const probe = testConnection({ kind: kindFromHost(host), value: host })
+        .then((result) => {
+          if (result.state === "connected" && result.os) {
+            const os = result.os;
+            setProbedOs((prev) => (prev[host] === os ? prev : { ...prev, [host]: os }));
+          }
+        })
+        .catch(() => {
+          // Unreachable endpoints keep their derived origin label.
+        })
+        .finally(() => {
+          probing.current.delete(host);
+        });
+      probing.current.set(host, probe);
+    }
+  }, [options, engineOs]);
 
   const value =
     valueChoice !== undefined && options.some((o) => o.value === valueChoice)
@@ -177,6 +261,9 @@ export default function SettingsPage() {
 
   const handleScanContexts = () => {
     setRemovedEndpoints([]);
+    // Drop learned engine identities so the next dropdown open re-probes;
+    // endpoints may have been re-pointed at another engine since.
+    setProbedOs({});
     void contexts.refetch();
   };
 
@@ -235,12 +322,16 @@ export default function SettingsPage() {
               value={value || undefined}
               placeholder="Select or add a Docker endpoint"
               onChange={(next) => setValue(next)}
+              onOpenChange={(open) => {
+                if (open) probeEndpoints();
+              }}
               options={options}
               labelRender={({ value: val }) => {
                 const opt = options.find((o) => o.value === val);
                 const host = opt?.host ?? String(val);
                 return (
                   <span style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
+                    <ConnectionDot connected={opt?.connected ?? false} />
                     {opt?.name ? (
                       <>
                         <span>{opt.name}</span>
@@ -252,7 +343,7 @@ export default function SettingsPage() {
                 );
               }}
               optionRender={(option) => {
-                const { name, host } = option.data;
+                const { name, host, connected } = option.data;
                 return (
                   <div
                     style={{
@@ -272,6 +363,7 @@ export default function SettingsPage() {
                         textOverflow: "ellipsis",
                       }}
                     >
+                      <ConnectionDot connected={connected} />
                       {name ? (
                         <>
                           <span>{name}</span>
@@ -354,23 +446,28 @@ export default function SettingsPage() {
           >
             Apply & reconnect
           </Button>
-          {ping ? (
-            <span className={ping.state === "connected" ? "ping-ok" : "ping-bad"} style={{ fontSize: 12 }}>
-              {ping.state === "connected"
-                ? `Connected · ${ping.pingMs ?? "?"} ms`
-                : (ping.message ?? "Connection failed")}
-            </span>
-          ) : null}
+          <Tooltip title="Install extra docker engines">
+            <Button icon={<CloudDownloadOutlined />} onClick={() => setSetupOpen(true)}>
+              Install Extra
+            </Button>
+          </Tooltip>
         </div>
 
-        {ping?.state === "connected" ? (
+        {ping ? (
           <div className="card subtle" style={{ marginTop: 12 }}>
-            <div className="mono dim" style={{ display: "flex", gap: 24, flexWrap: "wrap" }}>
-              <span>Engine {ping.engineVersion ?? "—"}</span>
-              <span>API {ping.apiVersion ?? "—"}</span>
-              <span>OS {ping.os ?? "—"}</span>
-              <span>Ping {ping.pingMs ?? "—"}ms</span>
-            </div>
+            {ping.state === "connected" ? (
+              <div className="mono dim" style={{ display: "flex", gap: 24, flexWrap: "wrap" }}>
+                <span>Engine {ping.engineVersion ?? "—"}</span>
+                <span>API {ping.apiVersion ?? "—"}</span>
+                <span>OS {ping.os ?? "—"}</span>
+                <span>Ping {ping.pingMs ?? "—"}ms</span>
+              </div>
+            ) : (
+              <div className="ping-bad" style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+                <span style={{ fontWeight: 600 }}>Connection failed</span>
+                <span>{ping.message ?? "The engine did not answer."}</span>
+              </div>
+            )}
           </div>
         ) : null}
       </div>

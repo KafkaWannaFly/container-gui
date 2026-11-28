@@ -61,15 +61,23 @@ pub async fn probe(engine: &dyn IEngine, endpoint: &str, kind: &str) -> AppResul
                 message: "version timed out".to_string(),
             })?
     };
-    let (ping_ms, version) = tokio::try_join!(ping, version)?;
-    let os = match version.os {
-        Some(os) => Some(os),
-        None => tokio::time::timeout(PING_TIMEOUT, system.info())
-            .await
-            .ok()
-            .and_then(Result::ok)
-            .and_then(|info| info.os_type),
+    let info = async {
+        Ok::<_, AppError>(
+            tokio::time::timeout(PING_TIMEOUT, system.info())
+                .await
+                .ok()
+                .and_then(Result::ok),
+        )
     };
+    let (ping_ms, version, info) = tokio::try_join!(ping, version, info)?;
+    // /version's "Os" is only the kernel type ("linux"); /info's
+    // OperatingSystem carries the engine's real identity (e.g. "Alpine Linux",
+    // "Docker Desktop"), which the settings view shows as an endpoint's origin.
+    let os = info
+        .as_ref()
+        .and_then(|info| info.operating_system.clone())
+        .or(version.os)
+        .or_else(|| info.as_ref().and_then(|info| info.os_type.clone()));
 
     Ok(DockerStatusDto {
         endpoint: endpoint.to_string(),

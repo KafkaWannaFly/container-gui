@@ -443,10 +443,6 @@ pre.logs .dim {
   margin-bottom: 4px;
 }
 
-.ping-ok {
-  color: var(--green);
-}
-
 .ping-bad {
   color: var(--coral);
 }

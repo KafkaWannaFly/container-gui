@@ -21,6 +21,7 @@ import {
 import { Glyph } from "../components/ui";
 import UpdateNotifier from "../components/UpdateNotifier";
 import { useDockerEvents } from "../hooks/useDockerEvents";
+import { endpointOrigin } from "../lib/endpointOrigin";
 import { queryKeys } from "../lib/queryClient";
 import { getDockerStatus } from "../services/tauriApi";
 
@@ -234,9 +235,43 @@ export default function MainLayout() {
                         : "var(--coral)",
                 }}
               />
-              <span className="mono statusbar-endpoint" title={status?.endpoint}>
-                {status?.endpoint ?? "connecting…"}
-              </span>
+              {status ? (
+                <Tooltip
+                  placement="topRight"
+                  title={
+                    <div
+                      style={{
+                        display: "grid",
+                        gridTemplateColumns: "auto 1fr",
+                        columnGap: 12,
+                        rowGap: 2,
+                        fontSize: 12,
+                      }}
+                    >
+                      <span style={{ opacity: 0.6 }}>Endpoint</span>
+                      <span className="mono">{status.endpoint}</span>
+                      <span style={{ opacity: 0.6 }}>State</span>
+                      <span style={{ textTransform: "capitalize" }}>{status.state}</span>
+                      <span style={{ opacity: 0.6 }}>Engine</span>
+                      <span className="mono">{status.engineVersion ?? "—"}</span>
+                      <span style={{ opacity: 0.6 }}>API</span>
+                      <span className="mono">{status.apiVersion ?? "—"}</span>
+                      <span style={{ opacity: 0.6 }}>OS</span>
+                      <span>{status.os ?? "—"}</span>
+                      <span style={{ opacity: 0.6 }}>Arch</span>
+                      <span className="mono">{status.arch ?? "—"}</span>
+                      <span style={{ opacity: 0.6 }}>Ping</span>
+                      <span className="mono">{status.pingMs != null ? `${status.pingMs} ms` : "—"}</span>
+                    </div>
+                  }
+                >
+                  <span className="mono statusbar-endpoint">
+                    {endpointOrigin(status.endpoint, status.os)}
+                  </span>
+                </Tooltip>
+              ) : (
+                <span className="mono statusbar-endpoint">connecting…</span>
+              )}
               {status?.pingMs != null ? <span className="mono statusbar-ping">{status.pingMs}ms</span> : null}
             </div>
           </footer>
