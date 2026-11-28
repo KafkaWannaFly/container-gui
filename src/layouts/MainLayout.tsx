@@ -23,6 +23,7 @@ import UpdateNotifier from "../components/UpdateNotifier";
 import { useDockerEvents } from "../hooks/useDockerEvents";
 import { endpointOrigin } from "../lib/endpointOrigin";
 import { queryKeys } from "../lib/queryClient";
+import { useConnectionStore } from "../lib/connectionStore";
 import { getDockerStatus } from "../services/tauriApi";
 
 const NAV = [
@@ -127,6 +128,22 @@ export default function MainLayout() {
   const preferences = `/${location.pathname.split("/")[1] ?? ""}` === "/settings";
   const showStandby = standby && !preferences;
   const showSpinner = status == null && !preferences;
+
+  // The settings dropdown can pick an endpoint whose engine is down; the
+  // session then keeps the previous engine, so the bar shows the pick and
+  // whether it is the one actually linked.
+  const selected = useConnectionStore((state) => state.selection);
+  const shownEndpoint = selected?.endpoint ?? status?.endpoint ?? null;
+  const linked = selected == null || selected.endpoint === status?.endpoint;
+  const connected = linked && status?.state === "connected";
+  // Linked: the live engine's own OS names it. Otherwise echo the dropdown
+  // label the user picked.
+  const shownName = shownEndpoint
+    ? linked
+      ? endpointOrigin(shownEndpoint, status?.os)
+      : (selected?.name ?? endpointOrigin(shownEndpoint))
+    : null;
+  const endpointLabel = shownName ?? "connecting…";
   useDockerEvents(preferences);
   // Suppress WebView2's native browser find bar on every route; mounted search inputs
   // register their own `Mod+F` handler via `useSearchHotkey`.
@@ -227,52 +244,68 @@ export default function MainLayout() {
                   height: 6,
                   flex: "0 0 auto",
                   borderRadius: 99,
-                  background:
-                    status?.state === "connected"
-                      ? "var(--green)"
-                      : (status?.state ?? "connecting") === "connecting"
-                        ? "var(--amber)"
-                        : "var(--coral)",
+                  background: connected ? "var(--green)" : "var(--fog)",
                 }}
               />
-              {status ? (
+              {status && shownEndpoint ? (
                 <Tooltip
                   placement="topRight"
                   title={
                     <div
                       style={{
                         display: "grid",
-                        gridTemplateColumns: "auto 1fr",
+                        gridTemplateColumns: "auto minmax(0, 1fr)",
                         columnGap: 12,
                         rowGap: 2,
                         fontSize: 12,
+                        maxWidth: 340,
+                        overflowWrap: "anywhere",
+                        wordBreak: "break-word",
                       }}
                     >
                       <span style={{ opacity: 0.6 }}>Endpoint</span>
-                      <span className="mono">{status.endpoint}</span>
+                      <span className="mono">{shownEndpoint}</span>
                       <span style={{ opacity: 0.6 }}>State</span>
-                      <span style={{ textTransform: "capitalize" }}>{status.state}</span>
-                      <span style={{ opacity: 0.6 }}>Engine</span>
-                      <span className="mono">{status.engineVersion ?? "—"}</span>
-                      <span style={{ opacity: 0.6 }}>API</span>
-                      <span className="mono">{status.apiVersion ?? "—"}</span>
-                      <span style={{ opacity: 0.6 }}>OS</span>
-                      <span>{status.os ?? "—"}</span>
-                      <span style={{ opacity: 0.6 }}>Arch</span>
-                      <span className="mono">{status.arch ?? "—"}</span>
-                      <span style={{ opacity: 0.6 }}>Ping</span>
-                      <span className="mono">{status.pingMs != null ? `${status.pingMs} ms` : "—"}</span>
+                      <span style={{ textTransform: "capitalize" }}>
+                        {linked ? status.state : "not connected"}
+                      </span>
+                      {connected ? (
+                        <>
+                          <span style={{ opacity: 0.6 }}>Engine</span>
+                          <span className="mono">{status.engineVersion ?? "—"}</span>
+                          <span style={{ opacity: 0.6 }}>API</span>
+                          <span className="mono">{status.apiVersion ?? "—"}</span>
+                          <span style={{ opacity: 0.6 }}>OS</span>
+                          <span>{status.os ?? "—"}</span>
+                          <span style={{ opacity: 0.6 }}>Arch</span>
+                          <span className="mono">{status.arch ?? "—"}</span>
+                          <span style={{ opacity: 0.6 }}>Ping</span>
+                          <span className="mono">
+                            {status.pingMs != null ? `${status.pingMs} ms` : "—"}
+                          </span>
+                        </>
+                      ) : linked && status.message ? (
+                        <>
+                          <span style={{ opacity: 0.6 }}>Message</span>
+                          <span>{status.message}</span>
+                        </>
+                      ) : !linked ? (
+                        <>
+                          <span style={{ opacity: 0.6 }}>Active engine</span>
+                          <span>{endpointOrigin(status.endpoint, status.os)}</span>
+                        </>
+                      ) : null}
                     </div>
                   }
                 >
-                  <span className="mono statusbar-endpoint">
-                    {endpointOrigin(status.endpoint, status.os)}
-                  </span>
+                  <span className="mono statusbar-endpoint">{endpointLabel}</span>
                 </Tooltip>
               ) : (
-                <span className="mono statusbar-endpoint">connecting…</span>
+                <span className="mono statusbar-endpoint">{endpointLabel}</span>
               )}
-              {status?.pingMs != null ? <span className="mono statusbar-ping">{status.pingMs}ms</span> : null}
+              {connected && status?.pingMs != null ? (
+                <span className="mono statusbar-ping">{status.pingMs}ms</span>
+              ) : null}
             </div>
           </footer>
         </div>

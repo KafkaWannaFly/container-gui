@@ -1,16 +1,14 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { getTauriVersion, getVersion } from "@tauri-apps/api/app";
-import { App, Button, Divider, Input, Progress, Select, Tooltip } from "antd";
+import { Button, Divider, Input, Progress, Select, Tooltip } from "antd";
 import { useCallback, useMemo, useRef, useState } from "react";
 import { z } from "zod";
 import EngineSetupWizard from "../../components/EngineSetupWizard";
 import {
-  ApiOutlined,
   BlockOutlined,
   CloudDownloadOutlined,
   CodeSandboxOutlined,
   DeleteOutlined,
-  LinkOutlined,
   PlusOutlined,
   ReloadOutlined,
   SettingOutlined,
@@ -20,6 +18,7 @@ import { useAppUpdater } from "../../hooks/useAppUpdater";
 import { usePersistentState } from "../../hooks/usePersistentState";
 import { endpointOrigin } from "../../lib/endpointOrigin";
 import { queryKeys } from "../../lib/queryClient";
+import { useConnectionStore } from "../../lib/connectionStore";
 import {
   getDockerStatus,
   getInstalledEndpoint,
@@ -28,7 +27,7 @@ import {
   testConnection,
 } from "../../services/tauriApi";
 import { ICON_PACKS, THEMES, useTheme } from "../../theme/antdTheme";
-import type { ConnectionConfig, DockerStatus } from "../../types/docker";
+import type { ConnectionConfig } from "../../types/docker";
 
 const StringListSchema = z.array(z.string());
 
@@ -50,17 +49,17 @@ function kindFromHost(host: string): ConnectionConfig["kind"] {
   return "unix";
 }
 
-function ConnectionDot({ connected }: { connected: boolean }) {
+function ConnectionDot({ reachable }: { reachable: boolean }) {
   return (
     <span
       aria-hidden
-      title={connected ? "Connected" : "Not connected"}
+      title={reachable ? "Engine reachable" : "Engine not reachable"}
       style={{
         width: 6,
         height: 6,
         flex: "0 0 auto",
         borderRadius: 99,
-        background: connected ? "var(--green)" : "var(--fog)",
+        background: reachable ? "var(--green)" : "var(--fog)",
       }}
     />
   );
@@ -106,11 +105,15 @@ function UpdateControls() {
 }
 
 export default function SettingsPage() {
-  const { message } = App.useApp();
   const queryClient = useQueryClient();
   const { themeId, theme, setThemeId, iconPackId, iconPack, setIconPackId } = useTheme();
   // Form fields fall back to what the backend reports until the user edits them.
-  const [valueChoice, setValue] = useState<string | undefined>();
+  // Start from the last pick so leaving and re-entering Settings keeps the
+  // dropdown on the endpoint the user chose (even a not-connected one).
+  const [valueChoice, setValue] = useState<string | undefined>(
+    () => useConnectionStore.getState().selection?.endpoint,
+  );
+  const setSelection = useConnectionStore((state) => state.select);
   const [customInput, setCustomInput] = useState("");
   const [customEndpoints, setCustomEndpoints] = usePersistentState("custom-endpoints", StringListSchema, []);
   const [removedEndpoints, setRemovedEndpoints] = usePersistentState(
@@ -118,7 +121,6 @@ export default function SettingsPage() {
     StringListSchema,
     [],
   );
-  const [ping, setPing] = useState<DockerStatus | null>(null);
   const [setupOpen, setSetupOpen] = useState(false);
 
   const contexts = useQuery({ queryKey: queryKeys.contexts(), queryFn: listDockerContexts });
@@ -139,24 +141,23 @@ export default function SettingsPage() {
   const [probedOs, setProbedOs] = useState<Record<string, string>>({});
   const probing = useRef(new Map<string, Promise<void>>());
 
-  // Real engine OS per endpoint: live connection and test results are freshest,
-  // then background probes triggered by opening the dropdown.
+  // Real engine OS per endpoint: the live connection is freshest, then the
+  // background probes triggered by opening the dropdown.
   const engineOs = useMemo(() => {
     const map = new Map<string, string>(Object.entries(probedOs));
-    for (const s of [status.data, ping]) {
-      if (s && s.state === "connected" && s.os) {
-        map.set(s.endpoint, s.os);
-      }
+    const live = status.data;
+    if (live && live.state === "connected" && live.os) {
+      map.set(live.endpoint, live.os);
     }
     return map;
-  }, [status.data, ping, probedOs]);
+  }, [status.data, probedOs]);
 
   const options = useMemo(() => {
     const removed = new Set(removedEndpoints);
     const connected = status.data?.state === "connected";
     const byHost = new Map<
       string,
-      { value: string; label: string; name: string; host: string; connected: boolean }
+      { value: string; label: string; name: string; host: string; reachable: boolean }
     >();
 
     // Prefer a meaningful CLI context name; generic ones ("default", "Installed")
@@ -180,8 +181,10 @@ export default function SettingsPage() {
         label: `${name} · ${host}`,
         name,
         host,
-        // The dot marks the endpoint the active session is talking to.
-        connected: connected && host === endpoint,
+        // Green when the engine behind this endpoint answered a probe; the
+        // live session's endpoint always has. Gray when nothing answered —
+        // even if it is the endpoint currently picked.
+        reachable: engineOs.has(host) || (connected && host === endpoint),
       });
     };
 
@@ -237,11 +240,6 @@ export default function SettingsPage() {
         ? endpoint
         : (options[0]?.value ?? "");
 
-  const config = (): ConnectionConfig => ({
-    kind: kindFromHost(value),
-    value,
-  });
-
   const handleAddEndpoint = () => {
     const next = customInput.trim();
     if (!next) return;
@@ -257,6 +255,9 @@ export default function SettingsPage() {
     if (valueChoice === target) {
       setValue(undefined);
     }
+    if (useConnectionStore.getState().selection?.endpoint === target) {
+      setSelection(null);
+    }
   };
 
   const handleScanContexts = () => {
@@ -267,29 +268,45 @@ export default function SettingsPage() {
     void contexts.refetch();
   };
 
-  const testMutation = useMutation({
-    mutationFn: () => testConnection(config()),
-    onSuccess: (result) => setPing(result),
-    onError: (err: Error) => {
-      setPing({ ...(status.data as DockerStatus), state: "error", pingMs: null, message: err.message });
+  // Mirror the pick into the status bar, using the same label the dropdown
+  // shows for that endpoint.
+  const selectEndpoint = (endpoint: string) => {
+    const name = options.find((o) => o.value === endpoint)?.name ?? endpointOrigin(endpoint);
+    setSelection({ endpoint, name });
+  };
+
+  const refreshConnectionQueries = () => {
+    void queryClient.invalidateQueries({ queryKey: queryKeys.installedEndpoint() });
+    void queryClient.invalidateQueries({ queryKey: queryKeys.containersPrefix() });
+    void queryClient.invalidateQueries({ queryKey: queryKeys.images() });
+    void queryClient.invalidateQueries({ queryKey: queryKeys.volumes() });
+    void queryClient.invalidateQueries({ queryKey: queryKeys.system() });
+  };
+
+  const applyMutation = useMutation({
+    mutationFn: (config: ConnectionConfig) => switchDockerEndpoint(config),
+    onSuccess: (result) => {
+      setValue(result.endpoint);
+      selectEndpoint(result.endpoint);
+      queryClient.setQueryData(queryKeys.status(), result);
+      refreshConnectionQueries();
+    },
+    onError: () => {
+      // The pick is applied even when the engine is down: the session now
+      // targets it, so drop every cache filled from the previous engine.
+      void queryClient.invalidateQueries({ queryKey: queryKeys.status() });
+      refreshConnectionQueries();
     },
   });
 
-  const applyMutation = useMutation({
-    mutationFn: () => switchDockerEndpoint(config()),
-    onSuccess: (result) => {
-      setPing(result);
-      setValue(result.endpoint);
-      queryClient.setQueryData(queryKeys.status(), result);
-      void queryClient.invalidateQueries({ queryKey: queryKeys.installedEndpoint() });
-      void queryClient.invalidateQueries({ queryKey: queryKeys.containersPrefix() });
-      void queryClient.invalidateQueries({ queryKey: queryKeys.images() });
-      void queryClient.invalidateQueries({ queryKey: queryKeys.volumes() });
-      void queryClient.invalidateQueries({ queryKey: queryKeys.system() });
-      message.success(`Connected to ${result.endpoint}`);
-    },
-    onError: (err: Error) => message.error(err.message),
-  });
+  // Picking an endpoint connects to it right away; no separate apply step.
+  // A failed switch keeps the previous engine connected but leaves the pick
+  // selected, so any endpoint can be chosen before its engine is up.
+  const handleSelectEndpoint = (next: string) => {
+    setValue(next);
+    selectEndpoint(next);
+    applyMutation.mutate({ kind: kindFromHost(next), value: next });
+  };
 
   return (
     <div className="page">
@@ -318,10 +335,10 @@ export default function SettingsPage() {
             <Select
               aria-label="Endpoint"
               style={{ flex: 1, minWidth: 0 }}
-              loading={contexts.isLoading || status.isLoading}
+              loading={contexts.isLoading || status.isLoading || applyMutation.isPending}
               value={value || undefined}
               placeholder="Select or add a Docker endpoint"
-              onChange={(next) => setValue(next)}
+              onChange={handleSelectEndpoint}
               onOpenChange={(open) => {
                 if (open) probeEndpoints();
               }}
@@ -331,7 +348,7 @@ export default function SettingsPage() {
                 const host = opt?.host ?? String(val);
                 return (
                   <span style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
-                    <ConnectionDot connected={opt?.connected ?? false} />
+                    <ConnectionDot reachable={opt?.reachable ?? false} />
                     {opt?.name ? (
                       <>
                         <span>{opt.name}</span>
@@ -343,7 +360,7 @@ export default function SettingsPage() {
                 );
               }}
               optionRender={(option) => {
-                const { name, host, connected } = option.data;
+                const { name, host, reachable } = option.data;
                 return (
                   <div
                     style={{
@@ -363,7 +380,7 @@ export default function SettingsPage() {
                         textOverflow: "ellipsis",
                       }}
                     >
-                      <ConnectionDot connected={connected} />
+                      <ConnectionDot reachable={reachable} />
                       {name ? (
                         <>
                           <span>{name}</span>
@@ -427,49 +444,13 @@ export default function SettingsPage() {
             <Button icon={<ReloadOutlined />} loading={contexts.isFetching} onClick={handleScanContexts}>
               Scan
             </Button>
+            <Tooltip title="Install extra docker engines">
+              <Button icon={<CloudDownloadOutlined />} onClick={() => setSetupOpen(true)}>
+                Install Extra
+              </Button>
+            </Tooltip>
           </div>
         </div>
-
-        <div className="toolbar" style={{ marginTop: 16 }}>
-          <Button
-            icon={<ApiOutlined />}
-            loading={testMutation.isPending}
-            onClick={() => testMutation.mutate()}
-          >
-            Test connection
-          </Button>
-          <Button
-            type="primary"
-            icon={<LinkOutlined />}
-            loading={applyMutation.isPending}
-            onClick={() => applyMutation.mutate()}
-          >
-            Apply & reconnect
-          </Button>
-          <Tooltip title="Install extra docker engines">
-            <Button icon={<CloudDownloadOutlined />} onClick={() => setSetupOpen(true)}>
-              Install Extra
-            </Button>
-          </Tooltip>
-        </div>
-
-        {ping ? (
-          <div className="card subtle" style={{ marginTop: 12 }}>
-            {ping.state === "connected" ? (
-              <div className="mono dim" style={{ display: "flex", gap: 24, flexWrap: "wrap" }}>
-                <span>Engine {ping.engineVersion ?? "—"}</span>
-                <span>API {ping.apiVersion ?? "—"}</span>
-                <span>OS {ping.os ?? "—"}</span>
-                <span>Ping {ping.pingMs ?? "—"}ms</span>
-              </div>
-            ) : (
-              <div className="ping-bad" style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-                <span style={{ fontWeight: 600 }}>Connection failed</span>
-                <span>{ping.message ?? "The engine did not answer."}</span>
-              </div>
-            )}
-          </div>
-        ) : null}
       </div>
 
       <div className="card">

@@ -57,6 +57,9 @@ impl IConnectionService for ConnectionService {
     }
 
     async fn switch(&self, config: &ConnectionConfig) -> AppResult<DockerStatusDto> {
+        // Apply the pick even when the engine is down: the session targets the
+        // chosen endpoint, pages stop showing the previous engine's data and
+        // the reconnect loop keeps retrying until it answers.
         let status = self.session.apply_config(config).await?;
         // Only a connected endpoint is worth remembering; a failed switch
         // must not overwrite the last-good choice startup falls back to.
@@ -91,6 +94,7 @@ mod tests {
     struct StubSession {
         result: Result<String, ()>,
         generation: watch::Sender<u64>,
+        applied: Mutex<u32>,
     }
 
     #[async_trait]
@@ -103,6 +107,7 @@ mod tests {
         }
         async fn connect_default(&self) {}
         async fn apply_config(&self, _config: &ConnectionConfig) -> AppResult<DockerStatusDto> {
+            *self.applied.lock().unwrap() += 1;
             match &self.result {
                 Ok(endpoint) => Ok(DockerStatusDto {
                     endpoint: endpoint.clone(),
@@ -174,9 +179,9 @@ mod tests {
         }
     }
 
-    fn service(session: StubSession, preference: MemPreference) -> ConnectionService {
+    fn service(session: Arc<StubSession>, preference: MemPreference) -> ConnectionService {
         ConnectionService::builder()
-            .session(Arc::new(session))
+            .session(session)
             .connector(Arc::new(StubConnector))
             .contexts(Arc::new(StubContexts))
             .preference(Arc::new(preference))
@@ -193,31 +198,33 @@ mod tests {
     #[tokio::test]
     async fn switch_remembers_the_connected_endpoint() {
         let preference = MemPreference(Mutex::new(Some("tcp://old".into())));
-        let svc = service(
-            StubSession {
-                result: Ok("tcp://127.0.0.1:2375".into()),
-                generation: watch::channel(0).0,
-            },
-            preference,
-        );
+        let session = Arc::new(StubSession {
+            result: Ok("tcp://127.0.0.1:2375".into()),
+            generation: watch::channel(0).0,
+            applied: Mutex::new(0),
+        });
+        let svc = service(session.clone(), preference);
         svc.switch(&tcp_config()).await.unwrap();
         assert_eq!(
             svc.installed_endpoint().await.as_deref(),
             Some("tcp://127.0.0.1:2375")
         );
+        assert_eq!(*session.applied.lock().unwrap(), 1);
     }
 
     #[tokio::test]
-    async fn failed_switch_keeps_the_last_good_endpoint() {
+    async fn failed_switch_still_applies_the_pick() {
         let preference = MemPreference(Mutex::new(Some("tcp://last-good".into())));
-        let svc = service(
-            StubSession {
-                result: Err(()),
-                generation: watch::channel(0).0,
-            },
-            preference,
-        );
+        let session = Arc::new(StubSession {
+            result: Err(()),
+            generation: watch::channel(0).0,
+            applied: Mutex::new(0),
+        });
+        let svc = service(session.clone(), preference);
         assert!(svc.switch(&tcp_config()).await.is_err());
+        // The pick is applied even though it failed: the session now targets
+        // it (so pages stop showing the previous engine's data).
+        assert_eq!(*session.applied.lock().unwrap(), 1);
         assert_eq!(
             svc.installed_endpoint().await.as_deref(),
             Some("tcp://last-good")
