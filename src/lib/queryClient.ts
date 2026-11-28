@@ -34,5 +34,4 @@ export const queryKeys = {
   containerDir: (id: string, startedAt: string | undefined, path: string, limit: number) =>
     ["container-dir", id, startedAt, path, limit] as const,
   execProbe: (id: string) => ["exec-probe", id] as const,
-  updaterCheck: () => ["updater-check"] as const,
 };

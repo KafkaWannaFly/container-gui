@@ -2,7 +2,6 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { getTauriVersion, getVersion } from "@tauri-apps/api/app";
 import { Button, Divider, Input, Progress, Select, Tooltip } from "antd";
 import { useCallback, useMemo, useRef, useState } from "react";
-import { z } from "zod";
 import EngineSetupWizard from "../../components/EngineSetupWizard";
 import {
   BlockOutlined,
@@ -15,8 +14,6 @@ import {
   SyncOutlined,
 } from "../../components/icons";
 import { useAppUpdater } from "../../hooks/useAppUpdater";
-import { usePersistentState } from "../../hooks/usePersistentState";
-import { useConnectionStore } from "../../lib/connectionStore";
 import { endpointOrigin } from "../../lib/endpointOrigin";
 import { queryKeys } from "../../lib/queryClient";
 import {
@@ -26,10 +23,10 @@ import {
   switchDockerEndpoint,
   testConnection,
 } from "../../services/tauriApi";
-import { ICON_PACKS, THEMES, useTheme } from "../../theme/antdTheme";
+import { useAppearanceStore } from "../../stores/appearanceStore";
+import { useConnectionStore } from "../../stores/connectionStore";
+import { getIconPack, getTheme, ICON_PACKS, THEMES } from "../../theme/antdTheme";
 import type { ConnectionConfig } from "../../types/docker";
-
-const StringListSchema = z.array(z.string());
 
 // Context names that say nothing about the endpoint itself; the dropdown shows
 // the derived origin instead of these.
@@ -106,7 +103,12 @@ function UpdateControls() {
 
 export default function SettingsPage() {
   const queryClient = useQueryClient();
-  const { themeId, theme, setThemeId, iconPackId, iconPack, setIconPackId } = useTheme();
+  const themeId = useAppearanceStore((state) => state.themeId);
+  const setThemeId = useAppearanceStore((state) => state.setThemeId);
+  const iconPackId = useAppearanceStore((state) => state.iconPackId);
+  const setIconPackId = useAppearanceStore((state) => state.setIconPackId);
+  const theme = getTheme(themeId);
+  const iconPack = getIconPack(iconPackId);
   // Form fields fall back to what the backend reports until the user edits them.
   // Start from the last pick so leaving and re-entering Settings keeps the
   // dropdown on the endpoint the user chose (even a not-connected one).
@@ -114,13 +116,12 @@ export default function SettingsPage() {
     () => useConnectionStore.getState().selection?.endpoint,
   );
   const setSelection = useConnectionStore((state) => state.select);
+  const customEndpoints = useConnectionStore((state) => state.customEndpoints);
+  const removedEndpoints = useConnectionStore((state) => state.removedEndpoints);
+  const addEndpoint = useConnectionStore((state) => state.addEndpoint);
+  const removeEndpoint = useConnectionStore((state) => state.removeEndpoint);
+  const resetRemovedEndpoints = useConnectionStore((state) => state.resetRemovedEndpoints);
   const [customInput, setCustomInput] = useState("");
-  const [customEndpoints, setCustomEndpoints] = usePersistentState("custom-endpoints", StringListSchema, []);
-  const [removedEndpoints, setRemovedEndpoints] = usePersistentState(
-    "removed-endpoints",
-    StringListSchema,
-    [],
-  );
   const [setupOpen, setSetupOpen] = useState(false);
 
   const contexts = useQuery({ queryKey: queryKeys.contexts(), queryFn: listDockerContexts });
@@ -251,25 +252,18 @@ export default function SettingsPage() {
   const handleAddEndpoint = () => {
     const next = customInput.trim();
     if (!next) return;
-    setRemovedEndpoints((prev) => prev.filter((item) => item !== next));
-    setCustomEndpoints((prev) => (prev.includes(next) ? prev : [...prev, next]));
+    addEndpoint(next);
     setValue(next);
     setCustomInput("");
   };
 
   const handleRemoveEndpoint = (target: string) => {
-    setCustomEndpoints((prev) => prev.filter((item) => item !== target));
-    setRemovedEndpoints((prev) => (prev.includes(target) ? prev : [...prev, target]));
-    if (valueChoice === target) {
-      setValue(undefined);
-    }
-    if (useConnectionStore.getState().selection?.endpoint === target) {
-      setSelection(null);
-    }
+    removeEndpoint(target);
+    if (valueChoice === target) setValue(undefined);
   };
 
   const handleScanContexts = () => {
-    setRemovedEndpoints([]);
+    resetRemovedEndpoints();
     // Drop learned engine identities so the next dropdown open re-probes;
     // endpoints may have been re-pointed at another engine since.
     setProbedOs({});

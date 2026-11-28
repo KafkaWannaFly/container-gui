@@ -1,8 +1,5 @@
 import { type ThemeConfig, theme } from "antd";
-import { createContext, type ReactNode, useContext, useLayoutEffect, useMemo } from "react";
-import { createElement } from "react";
 import { z } from "zod";
-import { usePersistentState } from "../hooks/usePersistentState";
 
 export interface ThemePalette {
   void: string;
@@ -761,60 +758,4 @@ export const ICON_PACKS: readonly IconPack[] = (
 
 export function getIconPack(id: IconPackId): IconPack {
   return ICON_PACKS.find((p) => p.id === id) ?? ICON_PACKS[0];
-}
-
-interface ThemeContextValue {
-  themeId: ThemeId;
-  theme: AppTheme;
-  setThemeId: (next: ThemeId) => void;
-  iconPackId: IconPackId;
-  iconPack: IconPack;
-  setIconPackId: (next: IconPackId) => void;
-}
-
-const ThemeContext = createContext<ThemeContextValue>({
-  themeId: DEFAULT_THEME_ID,
-  theme: linearTheme,
-  setThemeId: () => {},
-  iconPackId: DEFAULT_ICON_PACK_ID,
-  iconPack: ICON_PACKS[0],
-  setIconPackId: () => {},
-});
-
-export function ThemeProvider({ children }: { children: ReactNode }) {
-  const [themeId, setThemeId] = usePersistentState("theme", ThemeIdSchema, DEFAULT_THEME_ID);
-  const [iconPackId, setIconPackId] = usePersistentState("icon-pack", IconPackIdSchema, DEFAULT_ICON_PACK_ID);
-  const currentTheme = useMemo(() => getTheme(themeId), [themeId]);
-  const currentIconPack = useMemo(() => getIconPack(iconPackId), [iconPackId]);
-
-  useLayoutEffect(() => {
-    const root = document.documentElement;
-    root.dataset.theme = currentTheme.id;
-    root.style.colorScheme = currentTheme.mode;
-    for (const [key, value] of Object.entries(currentTheme.palette)) {
-      root.style.setProperty(`--${key}`, value);
-    }
-  }, [currentTheme]);
-
-  useLayoutEffect(() => {
-    document.documentElement.dataset.iconPack = currentIconPack.id;
-  }, [currentIconPack]);
-
-  const value = useMemo(
-    () => ({
-      themeId,
-      theme: currentTheme,
-      setThemeId,
-      iconPackId,
-      iconPack: currentIconPack,
-      setIconPackId,
-    }),
-    [themeId, currentTheme, setThemeId, iconPackId, currentIconPack, setIconPackId],
-  );
-
-  return createElement(ThemeContext.Provider, { value }, children);
-}
-
-export function useTheme(): ThemeContextValue {
-  return useContext(ThemeContext);
 }

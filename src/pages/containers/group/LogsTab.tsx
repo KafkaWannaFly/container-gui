@@ -1,6 +1,5 @@
 import { Button, Checkbox, Dropdown, Empty, type MenuProps, Segmented, Select, Tooltip } from "antd";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { z } from "zod";
 import {
   ClearOutlined,
   DownOutlined,
@@ -10,8 +9,8 @@ import {
 } from "../../../components/icons";
 import { SearchInput, StateDot, useSearch } from "../../../components/ui";
 import { useTauriEvent } from "../../../hooks/useDockerEvents";
-import { usePersistentState } from "../../../hooks/usePersistentState";
 import { streamContainerLogs } from "../../../services/tauriApi";
+import { useLogsPreferences } from "../../../stores/preferencesStore";
 import { type ContainerSummary, DockerEventSchema, middleEllipsis } from "../../../types/docker";
 import {
   formatTimestamp,
@@ -58,8 +57,8 @@ export default function LogsTab({
   const [events, setEvents] = useState(true);
   const [view, setView] = useState("merged");
   const [follow, setFollow] = useState(true);
-  const [stamps, setStamps] = usePersistentState<Stamps>("logs.timestamps", z.string(), "local");
-  const [wrap, setWrap] = usePersistentState("logs.wrap", z.boolean(), true);
+  const { stamps: storedStamps, wrap, setLogs } = useLogsPreferences();
+  const stamps = storedStamps as Stamps;
   const [displayOpen, setDisplayOpen] = useState(false);
   const [tail, setTail] = useState("500");
   const [anchor, setAnchor] = useState<string | null>(null);
@@ -171,9 +170,9 @@ export default function LogsTab({
   const zones = useMemo(() => (displayOpen ? zoneItems(stamps) : []), [displayOpen, stamps]);
   const stampsLabel = stampsLabelOf(stamps, zone);
   const onDisplayClick: MenuProps["onClick"] = ({ key }) => {
-    if (key === "wrap") setWrap((on) => !on);
+    if (key === "wrap") setLogs({ wrap: !wrap });
     else if (key.startsWith(TZ_PREFIX)) {
-      setStamps(key.slice(TZ_PREFIX.length));
+      setLogs({ stamps: key.slice(TZ_PREFIX.length) });
       setDisplayOpen(false);
     }
   };

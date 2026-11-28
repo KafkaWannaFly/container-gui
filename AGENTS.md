@@ -37,6 +37,7 @@
 - For a new Tauri command: add the method to the service trait and implementation (and any gateway/repository trait it needs), wire new instances in `app/bootstrap.rs`, add the thin handler under `src-tauri/src/commands/`, export its module from `commands/mod.rs`, and register it in `tauri::generate_handler![]` in `lib.rs`. Keep frontend argument names camelCase; Tauri maps them to Rust snake_case parameters.
 - Streaming commands use Tauri `Channel` objects, passed to services as `Arc<dyn IEventSink<T>>`, and must have cancellation/lifecycle handling through `IStreamRegistry`; the shared `openStream` wrapper cancels with `stop_stream` using a unique stream ID.
 - Keep React Query cache keys centralized in `src/lib/queryClient.ts`; extend `useDockerEvents` when Docker changes must invalidate newly cached data.
+- Shared or persisted client state lives in `src/stores/` as small Zustand stores. Keep server data in React Query and page-local UI state in `useState`; validate persisted values with Zod through `stores/persist.ts`.
 
 ## Data, Configuration, and Release Gotchas
 

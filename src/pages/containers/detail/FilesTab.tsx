@@ -15,7 +15,6 @@ import {
 } from "antd";
 import { format } from "date-fns";
 import { Fragment, type ReactNode, useEffect, useMemo, useRef, useState } from "react";
-import { z } from "zod";
 import CodeView, { detectLanguage } from "../../../components/CodeView";
 import {
   ApiOutlined,
@@ -35,7 +34,6 @@ import {
   SearchOutlined,
 } from "../../../components/icons";
 import { Mono, Pill, SearchInput, useSearch } from "../../../components/ui";
-import { usePersistentState } from "../../../hooks/usePersistentState";
 import { useSaveFile } from "../../../hooks/useSaveFile";
 import { queryKeys } from "../../../lib/queryClient";
 import {
@@ -45,6 +43,7 @@ import {
   saveContainerPath,
   toError,
 } from "../../../services/tauriApi";
+import { useFilesPreferences } from "../../../stores/preferencesStore";
 import { type FileContent, type FsChange, type FsEntry, formatBytes } from "../../../types/docker";
 import {
   ancestors,
@@ -154,8 +153,7 @@ export default function FilesTab({ ctr, onCopy, onOpenTab }: TabProps) {
   const [growing, setGrowing] = useState<string | null>(null);
   const search = useSearch();
   const [pathInput, setPathInput] = useState("");
-  const [showHidden, setShowHidden] = usePersistentState("files.hidden", z.boolean(), false);
-  const [wrap, setWrap] = usePersistentState("files.wrap", z.boolean(), false);
+  const { hidden: showHidden, wrap, setFiles } = useFilesPreferences();
   const [revealed, setRevealed] = useState(false);
   const [treeRef, treeHeight] = useHeight<HTMLDivElement>();
   const [bodyRef, bodyHeight] = useHeight<HTMLDivElement>();
@@ -764,7 +762,7 @@ export default function FilesTab({ ctr, onCopy, onOpenTab }: TabProps) {
               <>
                 {file?.content ? (
                   <span className="switch-label" style={{ marginRight: 4 }}>
-                    <Switch size="small" checked={wrap} onChange={setWrap} />
+                    <Switch size="small" checked={wrap} onChange={(value) => setFiles({ wrap: value })} />
                     <span className="dim">Wrap</span>
                   </span>
                 ) : null}
@@ -784,7 +782,11 @@ export default function FilesTab({ ctr, onCopy, onOpenTab }: TabProps) {
                   style={{ width: 250 }}
                 />
                 <span className="switch-label">
-                  <Switch size="small" checked={showHidden} onChange={setShowHidden} />
+                  <Switch
+                    size="small"
+                    checked={showHidden}
+                    onChange={(value) => setFiles({ hidden: value })}
+                  />
                   <span className="dim">Hidden</span>
                 </span>
                 <Tooltip title="Parent folder">

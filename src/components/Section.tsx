@@ -1,20 +1,22 @@
 import { Button } from "antd";
 import type { ReactNode } from "react";
-import { z } from "zod";
-import { usePersistentState } from "../hooks/usePersistentState";
+import { usePreferencesStore } from "../stores/preferencesStore";
 import { Collapse } from "./Collapse";
 import { ColumnHeightOutlined, RightOutlined, VerticalAlignMiddleOutlined } from "./icons";
+
+const NO_SECTIONS: string[] = [];
 
 /**
  * Collapsed section ids for one page, persisted across sessions. Returns
  * the props every `Section` needs plus the collapse/expand-all control.
  */
 export function useSections(storageKey: string, ids: readonly string[]) {
-  const [closed, setClosed] = usePersistentState(storageKey, z.array(z.string()), []);
-  const toggle = (id: string) =>
-    setClosed((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
+  const closed = usePreferencesStore((state) => state.sections[storageKey] ?? NO_SECTIONS);
+  const toggleSection = usePreferencesStore((state) => state.toggleSection);
+  const setSections = usePreferencesStore((state) => state.setSections);
+  const toggle = (id: string) => toggleSection(storageKey, id);
   const allClosed = ids.every((id) => closed.includes(id));
-  const toggleAll = () => setClosed(allClosed ? [] : [...ids]);
+  const toggleAll = () => setSections(storageKey, allClosed ? [] : [...ids]);
   return { section: { closed, onToggle: toggle }, allClosed, toggleAll };
 }
 

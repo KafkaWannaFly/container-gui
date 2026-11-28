@@ -4,7 +4,7 @@ import { getCurrentWindow } from "@tauri-apps/api/window";
 import { Button, Result, Spin, Tooltip } from "antd";
 import { useEffect, useMemo, useState } from "react";
 import { NavLink, Outlet, useLocation } from "react-router-dom";
-import { CommandPaletteProvider, useCommandPalette } from "../components/CommandPalette";
+import CommandPalette from "../components/CommandPalette";
 import EngineSetupWizard from "../components/EngineSetupWizard";
 import {
   BlockOutlined,
@@ -21,10 +21,11 @@ import {
 import { Glyph } from "../components/ui";
 import UpdateNotifier from "../components/UpdateNotifier";
 import { useDockerEvents } from "../hooks/useDockerEvents";
-import { useConnectionStore } from "../lib/connectionStore";
 import { endpointOrigin } from "../lib/endpointOrigin";
 import { queryKeys } from "../lib/queryClient";
 import { getDockerStatus } from "../services/tauriApi";
+import { useCommandPaletteStore } from "../stores/commandPaletteStore";
+import { useConnectionStore } from "../stores/connectionStore";
 
 const NAV = [
   { key: "/containers", label: "Containers", icon: CodeSandboxOutlined },
@@ -95,7 +96,7 @@ function WindowControls() {
 }
 
 function CommandButton() {
-  const { togglePalette } = useCommandPalette();
+  const togglePalette = useCommandPaletteStore((state) => state.togglePalette);
   return (
     <Tooltip title="Command palette (F1)">
       <Button
@@ -187,127 +188,126 @@ export default function MainLayout() {
 
   return (
     <HotkeysProvider>
-      <CommandPaletteProvider>
-        <div className="app-shell">
-          <UpdateNotifier />
-          <EngineSetupWizard open={setupOpen} onClose={() => setSetupOpen(false)} />
-          <header className="topbar" data-tauri-drag-region>
-            <div className="topbar-brand" data-tauri-drag-region>
-              <Glyph />
-            </div>
-            <div className="topbar-right" data-tauri-drag-region>
-              <CommandButton />
-              <WindowControls />
-            </div>
-          </header>
+      <CommandPalette />
+      <div className="app-shell">
+        <UpdateNotifier />
+        <EngineSetupWizard open={setupOpen} onClose={() => setSetupOpen(false)} />
+        <header className="topbar" data-tauri-drag-region>
+          <div className="topbar-brand" data-tauri-drag-region>
+            <Glyph />
+          </div>
+          <div className="topbar-right" data-tauri-drag-region>
+            <CommandButton />
+            <WindowControls />
+          </div>
+        </header>
 
-          <aside className="side">{nav}</aside>
+        <aside className="side">{nav}</aside>
 
-          <main className="main">
-            <div className="main-body">
-              {showStandby ? (
-                <div style={{ display: "flex", justifyContent: "center", paddingTop: 80 }}>
-                  <Result
-                    status="warning"
-                    title="Container engine not reachable"
-                    subTitle={
-                      status?.message ??
-                      "No Docker-compatible engine is running. Install a backend-only engine, or retry if it is starting up."
-                    }
-                    extra={
-                      <div style={{ display: "flex", gap: 8, justifyContent: "center" }}>
-                        <Button type="primary" onClick={() => setSetupOpen(true)}>
-                          Set up container engine
-                        </Button>
-                        <Button icon={<ReloadOutlined />} onClick={() => void refetch()}>
-                          Retry now
-                        </Button>
-                      </div>
-                    }
-                  />
-                </div>
-              ) : showSpinner ? (
-                <div style={{ display: "flex", justifyContent: "center", paddingTop: 120 }}>
-                  <Spin />
-                </div>
-              ) : (
-                <Outlet />
-              )}
-            </div>
-          </main>
-
-          <footer className="statusbar">
-            <div className="statusbar-item">
-              <span
-                style={{
-                  width: 6,
-                  height: 6,
-                  flex: "0 0 auto",
-                  borderRadius: 99,
-                  background: connected ? "var(--green)" : "var(--fog)",
-                }}
-              />
-              {status && shownEndpoint ? (
-                <Tooltip
-                  placement="topRight"
-                  title={
-                    <div
-                      style={{
-                        display: "grid",
-                        gridTemplateColumns: "auto minmax(0, 1fr)",
-                        columnGap: 12,
-                        rowGap: 2,
-                        fontSize: 12,
-                        maxWidth: 340,
-                        overflowWrap: "anywhere",
-                        wordBreak: "break-word",
-                      }}
-                    >
-                      <span style={{ opacity: 0.6 }}>Endpoint</span>
-                      <span className="mono">{shownEndpoint}</span>
-                      <span style={{ opacity: 0.6 }}>State</span>
-                      <span style={{ textTransform: "capitalize" }}>
-                        {linked ? status.state : "not connected"}
-                      </span>
-                      {connected ? (
-                        <>
-                          <span style={{ opacity: 0.6 }}>Engine</span>
-                          <span className="mono">{status.engineVersion ?? "—"}</span>
-                          <span style={{ opacity: 0.6 }}>API</span>
-                          <span className="mono">{status.apiVersion ?? "—"}</span>
-                          <span style={{ opacity: 0.6 }}>OS</span>
-                          <span>{status.os ?? "—"}</span>
-                          <span style={{ opacity: 0.6 }}>Arch</span>
-                          <span className="mono">{status.arch ?? "—"}</span>
-                          <span style={{ opacity: 0.6 }}>Ping</span>
-                          <span className="mono">{status.pingMs != null ? `${status.pingMs} ms` : "—"}</span>
-                        </>
-                      ) : linked && status.message ? (
-                        <>
-                          <span style={{ opacity: 0.6 }}>Message</span>
-                          <span>{status.message}</span>
-                        </>
-                      ) : !linked ? (
-                        <>
-                          <span style={{ opacity: 0.6 }}>Active engine</span>
-                          <span>{endpointOrigin(status.endpoint, status.os)}</span>
-                        </>
-                      ) : null}
+        <main className="main">
+          <div className="main-body">
+            {showStandby ? (
+              <div style={{ display: "flex", justifyContent: "center", paddingTop: 80 }}>
+                <Result
+                  status="warning"
+                  title="Container engine not reachable"
+                  subTitle={
+                    status?.message ??
+                    "No Docker-compatible engine is running. Install a backend-only engine, or retry if it is starting up."
+                  }
+                  extra={
+                    <div style={{ display: "flex", gap: 8, justifyContent: "center" }}>
+                      <Button type="primary" onClick={() => setSetupOpen(true)}>
+                        Set up container engine
+                      </Button>
+                      <Button icon={<ReloadOutlined />} onClick={() => void refetch()}>
+                        Retry now
+                      </Button>
                     </div>
                   }
-                >
-                  <span className="mono statusbar-endpoint">{endpointLabel}</span>
-                </Tooltip>
-              ) : (
+                />
+              </div>
+            ) : showSpinner ? (
+              <div style={{ display: "flex", justifyContent: "center", paddingTop: 120 }}>
+                <Spin />
+              </div>
+            ) : (
+              <Outlet />
+            )}
+          </div>
+        </main>
+
+        <footer className="statusbar">
+          <div className="statusbar-item">
+            <span
+              style={{
+                width: 6,
+                height: 6,
+                flex: "0 0 auto",
+                borderRadius: 99,
+                background: connected ? "var(--green)" : "var(--fog)",
+              }}
+            />
+            {status && shownEndpoint ? (
+              <Tooltip
+                placement="topRight"
+                title={
+                  <div
+                    style={{
+                      display: "grid",
+                      gridTemplateColumns: "auto minmax(0, 1fr)",
+                      columnGap: 12,
+                      rowGap: 2,
+                      fontSize: 12,
+                      maxWidth: 340,
+                      overflowWrap: "anywhere",
+                      wordBreak: "break-word",
+                    }}
+                  >
+                    <span style={{ opacity: 0.6 }}>Endpoint</span>
+                    <span className="mono">{shownEndpoint}</span>
+                    <span style={{ opacity: 0.6 }}>State</span>
+                    <span style={{ textTransform: "capitalize" }}>
+                      {linked ? status.state : "not connected"}
+                    </span>
+                    {connected ? (
+                      <>
+                        <span style={{ opacity: 0.6 }}>Engine</span>
+                        <span className="mono">{status.engineVersion ?? "—"}</span>
+                        <span style={{ opacity: 0.6 }}>API</span>
+                        <span className="mono">{status.apiVersion ?? "—"}</span>
+                        <span style={{ opacity: 0.6 }}>OS</span>
+                        <span>{status.os ?? "—"}</span>
+                        <span style={{ opacity: 0.6 }}>Arch</span>
+                        <span className="mono">{status.arch ?? "—"}</span>
+                        <span style={{ opacity: 0.6 }}>Ping</span>
+                        <span className="mono">{status.pingMs != null ? `${status.pingMs} ms` : "—"}</span>
+                      </>
+                    ) : linked && status.message ? (
+                      <>
+                        <span style={{ opacity: 0.6 }}>Message</span>
+                        <span>{status.message}</span>
+                      </>
+                    ) : !linked ? (
+                      <>
+                        <span style={{ opacity: 0.6 }}>Active engine</span>
+                        <span>{endpointOrigin(status.endpoint, status.os)}</span>
+                      </>
+                    ) : null}
+                  </div>
+                }
+              >
                 <span className="mono statusbar-endpoint">{endpointLabel}</span>
-              )}
-              {connected && status?.pingMs != null ? (
-                <span className="mono statusbar-ping">{status.pingMs}ms</span>
-              ) : null}
-            </div>
-          </footer>
-        </div>
-      </CommandPaletteProvider>
+              </Tooltip>
+            ) : (
+              <span className="mono statusbar-endpoint">{endpointLabel}</span>
+            )}
+            {connected && status?.pingMs != null ? (
+              <span className="mono statusbar-ping">{status.pingMs}ms</span>
+            ) : null}
+          </div>
+        </footer>
+      </div>
     </HotkeysProvider>
   );
 }
