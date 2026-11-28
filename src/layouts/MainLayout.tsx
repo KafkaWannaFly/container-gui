@@ -21,9 +21,9 @@ import {
 import { Glyph } from "../components/ui";
 import UpdateNotifier from "../components/UpdateNotifier";
 import { useDockerEvents } from "../hooks/useDockerEvents";
+import { useConnectionStore } from "../lib/connectionStore";
 import { endpointOrigin } from "../lib/endpointOrigin";
 import { queryKeys } from "../lib/queryClient";
-import { useConnectionStore } from "../lib/connectionStore";
 import { getDockerStatus } from "../services/tauriApi";
 
 const NAV = [
@@ -280,9 +280,7 @@ export default function MainLayout() {
                           <span style={{ opacity: 0.6 }}>Arch</span>
                           <span className="mono">{status.arch ?? "—"}</span>
                           <span style={{ opacity: 0.6 }}>Ping</span>
-                          <span className="mono">
-                            {status.pingMs != null ? `${status.pingMs} ms` : "—"}
-                          </span>
+                          <span className="mono">{status.pingMs != null ? `${status.pingMs} ms` : "—"}</span>
                         </>
                       ) : linked && status.message ? (
                         <>

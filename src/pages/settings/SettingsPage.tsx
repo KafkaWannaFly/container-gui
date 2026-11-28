@@ -16,9 +16,9 @@ import {
 } from "../../components/icons";
 import { useAppUpdater } from "../../hooks/useAppUpdater";
 import { usePersistentState } from "../../hooks/usePersistentState";
+import { useConnectionStore } from "../../lib/connectionStore";
 import { endpointOrigin } from "../../lib/endpointOrigin";
 import { queryKeys } from "../../lib/queryClient";
-import { useConnectionStore } from "../../lib/connectionStore";
 import {
   getDockerStatus,
   getInstalledEndpoint,
@@ -208,7 +208,15 @@ export default function SettingsPage() {
     }
 
     return Array.from(byHost.values());
-  }, [contexts.data, customEndpoints, removedEndpoints, endpoint, installed.data, engineOs, status.data?.state]);
+  }, [
+    contexts.data,
+    customEndpoints,
+    removedEndpoints,
+    endpoint,
+    installed.data,
+    engineOs,
+    status.data?.state,
+  ]);
 
   // Probe every listed endpoint the app has not identified yet, so labels show
   // the engine that actually answers each connection string right now.

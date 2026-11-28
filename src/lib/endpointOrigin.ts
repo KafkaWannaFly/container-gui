@@ -17,7 +17,11 @@ export function endpointOrigin(host: string, engineOs?: string | null): string {
     return h.includes("docker_engine") ? "Docker Desktop" : "Named pipe";
   }
   if (h.startsWith("tcp://") || h.startsWith("http://") || h.startsWith("https://")) {
-    const authority = h.replace(/^[a-z]+:\/\//, "").split("@").pop() ?? "";
+    const authority =
+      h
+        .replace(/^[a-z]+:\/\//, "")
+        .split("@")
+        .pop() ?? "";
     const hostname = authority.split(":")[0]?.split("/")[0] ?? "";
     return hostname === "localhost" || hostname === "127.0.0.1" || hostname === "0.0.0.0"
       ? "Local TCP"
