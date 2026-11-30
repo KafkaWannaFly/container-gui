@@ -5,6 +5,13 @@ updates:
     directory: "/"
     schedule:
       interval: weekly
+    # @tauri-apps/api and @tauri-apps/cli must share major.minor with the Rust
+    # `tauri` crate or `tauri build` fails; bump them alongside the crate.
+    ignore:
+      - dependency-name: "@tauri-apps/api"
+        update-types: ["version-update:semver-minor", "version-update:semver-major"]
+      - dependency-name: "@tauri-apps/cli"
+        update-types: ["version-update:semver-minor", "version-update:semver-major"]
     groups:
       npm-minor-patch:
         patterns: ["*"]
