@@ -727,7 +727,7 @@ dependencies = [
 
 [[package]]
 name = "container-gui"
-version = "1.0.0"
+version = "1.0.1"
 dependencies = [
  "astral-tokio-tar",
  "async-trait",
