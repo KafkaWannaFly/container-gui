@@ -2,7 +2,6 @@ import { Alert, Button, Checkbox, Dropdown, type MenuProps, Select, Tooltip } fr
 import { format } from "date-fns";
 import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import { Virtuoso, type VirtuosoHandle } from "react-virtuoso";
-import { z } from "zod";
 import {
   CheckOutlined,
   ClearOutlined,
@@ -13,9 +12,9 @@ import {
   VerticalAlignBottomOutlined,
 } from "../../../components/icons";
 import { SearchInput, useSearch } from "../../../components/ui";
-import { usePersistentState } from "../../../hooks/usePersistentState";
 import { useSaveFile } from "../../../hooks/useSaveFile";
 import { saveContainerLogs, streamContainerLogs } from "../../../services/tauriApi";
+import { useLogsPreferences } from "../../../stores/preferencesStore";
 import {
   formatStamp,
   type Level,
@@ -112,9 +111,8 @@ export default function LogsTab({ ctr }: TabProps) {
   const search = useSearch();
   const [level, setLevel] = useState<Filter>("all");
   const [follow, setFollow] = useState(true);
-  const [stamps, setStamps] = usePersistentState<Stamps>("logs.timestamps", z.string(), "local");
-  const [wrap, setWrap] = usePersistentState("logs.wrap", z.boolean(), true);
-  const [pretty, setPretty] = usePersistentState("logs.pretty", z.boolean(), true);
+  const { stamps: storedStamps, wrap, pretty, setLogs } = useLogsPreferences();
+  const stamps = storedStamps as Stamps;
   const [displayOpen, setDisplayOpen] = useState(false);
   const [tail, setTail] = useState("500");
   const [cutoff, setCutoff] = useState(() => clearedAt.get(id) ?? "");
@@ -208,10 +206,10 @@ export default function LogsTab({ ctr }: TabProps) {
   // Built lazily: formatting ~400 zone offsets is only worth it once the menu opens.
   const zones = useMemo(() => (displayOpen ? zoneItems(stamps) : []), [displayOpen, stamps]);
   const onDisplayClick: MenuProps["onClick"] = ({ key }) => {
-    if (key === "wrap") setWrap((on) => !on);
-    else if (key === "pretty") setPretty((on) => !on);
+    if (key === "wrap") setLogs({ wrap: !wrap });
+    else if (key === "pretty") setLogs({ pretty: !pretty });
     else if (key.startsWith(TZ_PREFIX)) {
-      setStamps(key.slice(TZ_PREFIX.length));
+      setLogs({ stamps: key.slice(TZ_PREFIX.length) });
       setDisplayOpen(false);
     }
   };

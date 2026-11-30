@@ -1,47 +1,25 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import { getTauriVersion, getVersion } from "@tauri-apps/api/app";
-import { App, Button, Divider, Input, Progress, Select } from "antd";
-import { useMemo, useState } from "react";
-import { z } from "zod";
+import { Button, Divider, Input, Progress, Select, Tooltip } from "antd";
+import { useState } from "react";
+import ConnectionDot from "../../components/ConnectionDot";
+import EngineSetupWizard from "../../components/EngineSetupWizard";
 import {
-  ApiOutlined,
   BlockOutlined,
   CloudDownloadOutlined,
   CodeSandboxOutlined,
   DeleteOutlined,
-  LinkOutlined,
   PlusOutlined,
   ReloadOutlined,
   SettingOutlined,
   SyncOutlined,
 } from "../../components/icons";
 import { useAppUpdater } from "../../hooks/useAppUpdater";
-import { usePersistentState } from "../../hooks/usePersistentState";
+import { useEndpointSwitcher } from "../../hooks/useEndpointSwitcher";
 import { queryKeys } from "../../lib/queryClient";
-import {
-  getDockerStatus,
-  listDockerContexts,
-  switchDockerEndpoint,
-  testConnection,
-} from "../../services/tauriApi";
-import { ICON_PACKS, THEMES, useTheme } from "../../theme/antdTheme";
-import type { ConnectionConfig, DockerStatus } from "../../types/docker";
-
-const StringListSchema = z.array(z.string());
-
-function kindFromHost(host: string): ConnectionConfig["kind"] {
-  const trimmed = host.trim();
-  if (
-    trimmed.startsWith("npipe:") ||
-    trimmed.startsWith("//./pipe/") ||
-    trimmed.startsWith("\\\\.\\pipe\\")
-  ) {
-    return "npipe";
-  }
-  if (trimmed.startsWith("unix:") || trimmed.startsWith("/")) return "unix";
-  if (trimmed.startsWith("tcp:") || trimmed.startsWith("http") || trimmed.includes(":")) return "tcp";
-  return "unix";
-}
+import { useAppearanceStore } from "../../stores/appearanceStore";
+import { useConnectionStore } from "../../stores/connectionStore";
+import { getIconPack, getTheme, ICON_PACKS, THEMES } from "../../theme/antdTheme";
 
 function UpdateControls() {
   const { status, update, percent, error, checkForUpdate, installUpdate } = useAppUpdater();
@@ -83,117 +61,61 @@ function UpdateControls() {
 }
 
 export default function SettingsPage() {
-  const { message } = App.useApp();
-  const queryClient = useQueryClient();
-  const { themeId, theme, setThemeId, iconPackId, iconPack, setIconPackId } = useTheme();
-  // Form fields fall back to what the backend reports until the user edits them.
-  const [valueChoice, setValue] = useState<string | undefined>();
+  const themeId = useAppearanceStore((state) => state.themeId);
+  const setThemeId = useAppearanceStore((state) => state.setThemeId);
+  const iconPackId = useAppearanceStore((state) => state.iconPackId);
+  const setIconPackId = useAppearanceStore((state) => state.setIconPackId);
+  const theme = getTheme(themeId);
+  const iconPack = getIconPack(iconPackId);
+  // Shared with the status bar drop-up: both follow the same stored pick.
+  const { options, value, switchTo, switching, onDropdownOpenChange, resetProbes, contexts, status } =
+    useEndpointSwitcher();
+  const addEndpoint = useConnectionStore((state) => state.addEndpoint);
+  const removeEndpoint = useConnectionStore((state) => state.removeEndpoint);
+  const resetRemovedEndpoints = useConnectionStore((state) => state.resetRemovedEndpoints);
   const [customInput, setCustomInput] = useState("");
-  const [customEndpoints, setCustomEndpoints] = usePersistentState("custom-endpoints", StringListSchema, []);
-  const [removedEndpoints, setRemovedEndpoints] = usePersistentState(
-    "removed-endpoints",
-    StringListSchema,
-    [],
-  );
-  const [ping, setPing] = useState<DockerStatus | null>(null);
+  const [setupOpen, setSetupOpen] = useState(false);
 
-  const contexts = useQuery({ queryKey: queryKeys.contexts(), queryFn: listDockerContexts });
-  const status = useQuery({ queryKey: queryKeys.status(), queryFn: getDockerStatus });
   const appInfo = useQuery({
     queryKey: queryKeys.appInfo(),
     queryFn: async () => ({ version: await getVersion(), tauri: await getTauriVersion() }),
     staleTime: Number.POSITIVE_INFINITY,
   });
 
-  const endpoint = status.data?.endpoint;
-
-  const options = useMemo(() => {
-    const removed = new Set(removedEndpoints);
-    const byHost = new Map<string, { value: string; label: string; name?: string; host: string }>();
-
-    for (const ctx of contexts.data ?? []) {
-      if (removed.has(ctx.host)) continue;
-      const existing = byHost.get(ctx.host);
-      const name = existing?.name ? `${existing.name}, ${ctx.name}` : ctx.name;
-      byHost.set(ctx.host, {
-        value: ctx.host,
-        label: `${name} · ${ctx.host}`,
-        name,
-        host: ctx.host,
-      });
-    }
-
-    for (const host of customEndpoints) {
-      if (removed.has(host) || byHost.has(host)) continue;
-      byHost.set(host, { value: host, label: host, host });
-    }
-
-    if (endpoint && !removed.has(endpoint) && !byHost.has(endpoint)) {
-      byHost.set(endpoint, { value: endpoint, label: endpoint, host: endpoint });
-    }
-
-    return Array.from(byHost.values());
-  }, [contexts.data, customEndpoints, removedEndpoints, endpoint]);
-
-  const value =
-    valueChoice !== undefined && options.some((o) => o.value === valueChoice)
-      ? valueChoice
-      : endpoint && !removedEndpoints.includes(endpoint)
-        ? endpoint
-        : (options[0]?.value ?? "");
-
-  const config = (): ConnectionConfig => ({
-    kind: kindFromHost(value),
-    value,
-  });
-
   const handleAddEndpoint = () => {
     const next = customInput.trim();
     if (!next) return;
-    setRemovedEndpoints((prev) => prev.filter((item) => item !== next));
-    setCustomEndpoints((prev) => (prev.includes(next) ? prev : [...prev, next]));
-    setValue(next);
+    addEndpoint(next);
     setCustomInput("");
   };
 
-  const handleRemoveEndpoint = (target: string) => {
-    setCustomEndpoints((prev) => prev.filter((item) => item !== target));
-    setRemovedEndpoints((prev) => (prev.includes(target) ? prev : [...prev, target]));
-    if (valueChoice === target) {
-      setValue(undefined);
-    }
-  };
-
   const handleScanContexts = () => {
-    setRemovedEndpoints([]);
+    resetRemovedEndpoints();
+    // Drop learned engine identities so the next dropdown open re-probes;
+    // endpoints may have been re-pointed at another engine since.
+    resetProbes();
     void contexts.refetch();
   };
 
-  const testMutation = useMutation({
-    mutationFn: () => testConnection(config()),
-    onSuccess: (result) => setPing(result),
-    onError: (err: Error) => {
-      setPing({ ...(status.data as DockerStatus), state: "error", pingMs: null, message: err.message });
-    },
-  });
-
-  const applyMutation = useMutation({
-    mutationFn: () => switchDockerEndpoint(config()),
-    onSuccess: (result) => {
-      setPing(result);
-      setValue(result.endpoint);
-      queryClient.setQueryData(queryKeys.status(), result);
-      void queryClient.invalidateQueries({ queryKey: queryKeys.containersPrefix() });
-      void queryClient.invalidateQueries({ queryKey: queryKeys.images() });
-      void queryClient.invalidateQueries({ queryKey: queryKeys.volumes() });
-      void queryClient.invalidateQueries({ queryKey: queryKeys.system() });
-      message.success(`Connected to ${result.endpoint}`);
-    },
-    onError: (err: Error) => message.error(err.message),
-  });
-
   return (
     <div className="page">
+      <EngineSetupWizard open={setupOpen} onClose={() => setSetupOpen(false)} />
+      {status.isError || status.data?.state === "standby" || status.data?.state === "error" ? (
+        <div className="card">
+          <div className="section-title">Container engine</div>
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 16 }}>
+            <div>
+              <div style={{ color: "var(--bone)" }}>No engine connected</div>
+              <div className="dim" style={{ fontSize: 12 }}>
+                Install a backend-only engine (Podman or Docker Engine in WSL) — no Docker Desktop required.
+              </div>
+            </div>
+            <Button type="primary" onClick={() => setSetupOpen(true)}>
+              Set up container engine
+            </Button>
+          </div>
+        </div>
+      ) : null}
       <div className="card">
         <div className="section-title">Docker connection</div>
         <div>
@@ -202,16 +124,18 @@ export default function SettingsPage() {
             <Select
               aria-label="Endpoint"
               style={{ flex: 1, minWidth: 0 }}
-              loading={contexts.isLoading || status.isLoading}
+              loading={contexts.isLoading || status.isLoading || switching}
               value={value || undefined}
               placeholder="Select or add a Docker endpoint"
-              onChange={(next) => setValue(next)}
+              onChange={switchTo}
+              onOpenChange={onDropdownOpenChange}
               options={options}
               labelRender={({ value: val }) => {
                 const opt = options.find((o) => o.value === val);
                 const host = opt?.host ?? String(val);
                 return (
                   <span style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
+                    <ConnectionDot reachable={opt?.reachable ?? false} />
                     {opt?.name ? (
                       <>
                         <span>{opt.name}</span>
@@ -223,7 +147,7 @@ export default function SettingsPage() {
                 );
               }}
               optionRender={(option) => {
-                const { name, host } = option.data;
+                const { name, host, reachable } = option.data;
                 return (
                   <div
                     style={{
@@ -243,6 +167,7 @@ export default function SettingsPage() {
                         textOverflow: "ellipsis",
                       }}
                     >
+                      <ConnectionDot reachable={reachable} />
                       {name ? (
                         <>
                           <span>{name}</span>
@@ -265,7 +190,7 @@ export default function SettingsPage() {
                       onClick={(e) => {
                         e.preventDefault();
                         e.stopPropagation();
-                        handleRemoveEndpoint(host);
+                        removeEndpoint(host);
                       }}
                     />
                   </div>
@@ -306,44 +231,13 @@ export default function SettingsPage() {
             <Button icon={<ReloadOutlined />} loading={contexts.isFetching} onClick={handleScanContexts}>
               Scan
             </Button>
+            <Tooltip title="Install extra docker engines">
+              <Button icon={<CloudDownloadOutlined />} onClick={() => setSetupOpen(true)}>
+                Install Extra
+              </Button>
+            </Tooltip>
           </div>
         </div>
-
-        <div className="toolbar" style={{ marginTop: 16 }}>
-          <Button
-            icon={<ApiOutlined />}
-            loading={testMutation.isPending}
-            onClick={() => testMutation.mutate()}
-          >
-            Test connection
-          </Button>
-          <Button
-            type="primary"
-            icon={<LinkOutlined />}
-            loading={applyMutation.isPending}
-            onClick={() => applyMutation.mutate()}
-          >
-            Apply & reconnect
-          </Button>
-          {ping ? (
-            <span className={ping.state === "connected" ? "ping-ok" : "ping-bad"} style={{ fontSize: 12 }}>
-              {ping.state === "connected"
-                ? `Connected · ${ping.pingMs ?? "?"} ms`
-                : (ping.message ?? "Connection failed")}
-            </span>
-          ) : null}
-        </div>
-
-        {ping?.state === "connected" ? (
-          <div className="card subtle" style={{ marginTop: 12 }}>
-            <div className="mono dim" style={{ display: "flex", gap: 24, flexWrap: "wrap" }}>
-              <span>Engine {ping.engineVersion ?? "—"}</span>
-              <span>API {ping.apiVersion ?? "—"}</span>
-              <span>OS {ping.os ?? "—"}</span>
-              <span>Ping {ping.pingMs ?? "—"}ms</span>
-            </div>
-          </div>
-        ) : null}
       </div>
 
       <div className="card">

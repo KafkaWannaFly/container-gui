@@ -1,14 +1,13 @@
 import { Button, Empty, Segmented, Spin, Switch, Table, Tooltip } from "antd";
 import { format } from "date-fns";
 import { useMemo, useState } from "react";
-import { z } from "zod";
 import CodeView from "../../../components/CodeView";
 import { CopyOutlined, DownloadOutlined, InfoCircleOutlined } from "../../../components/icons";
 import { Section, useSections } from "../../../components/Section";
 import { Mono, Pill } from "../../../components/ui";
-import { usePersistentState } from "../../../hooks/usePersistentState";
 import { useSaveFile } from "../../../hooks/useSaveFile";
 import { saveTextToFile } from "../../../services/tauriApi";
+import { type ImageLayers, type ImageView, useImagePreferences } from "../../../stores/preferencesStore";
 import { formatBytes, type ImageInspect, type LayerHistoryItem } from "../../../types/docker";
 import {
   baseBoundary,
@@ -19,8 +18,6 @@ import {
 } from "../../containers/detail/dockerfile";
 
 const BASE_LABEL = "org.opencontainers.image.base.name";
-const View = z.enum(["dockerfile", "layers"]);
-const LayersStyle = z.enum(["table", "raw"]);
 
 const size = (n: number) => (n ? formatBytes(n) : "0 B");
 const time = (unix: number) => format(new Date(unix * 1000), "yyyy-MM-dd HH:mm");
@@ -37,9 +34,7 @@ type Props = {
 
 export default function BuildTab({ name, layers: history, loading, error, image, onCopy }: Props) {
   const { section } = useSections("image-detail.sections", ["build"]);
-  const [view, setView] = usePersistentState("image.view", View, "dockerfile");
-  const [layersStyle, setLayersStyle] = usePersistentState("image.layers", LayersStyle, "table");
-  const [wrap, setWrap] = usePersistentState("image.wrap", z.boolean(), false);
+  const { view, layers: layersStyle, wrap, setImage } = useImagePreferences();
   const [expanded, setExpanded] = useState<string[]>([]);
   const save = useSaveFile();
 
@@ -117,7 +112,7 @@ export default function BuildTab({ name, layers: history, loading, error, image,
         <div className="toolbar" style={{ marginBottom: 12 }}>
           <Segmented
             value={view}
-            onChange={(v) => setView(v as z.infer<typeof View>)}
+            onChange={(v) => setImage({ view: v as ImageView })}
             options={[
               { label: "Dockerfile", value: "dockerfile" },
               { label: `Layers ${layers.length}`, value: "layers" },
@@ -127,7 +122,7 @@ export default function BuildTab({ name, layers: history, loading, error, image,
             <Segmented
               size="small"
               value={layersStyle}
-              onChange={(v) => setLayersStyle(v as z.infer<typeof LayersStyle>)}
+              onChange={(v) => setImage({ layers: v as ImageLayers })}
               options={[
                 { label: "Expandable", value: "table" },
                 { label: "Raw text", value: "raw" },
@@ -141,7 +136,7 @@ export default function BuildTab({ name, layers: history, loading, error, image,
           {view === "dockerfile" || layersStyle === "raw" ? (
             <>
               <span className="switch-label" style={{ marginRight: 4 }}>
-                <Switch size="small" checked={wrap} onChange={setWrap} />
+                <Switch size="small" checked={wrap} onChange={(value) => setImage({ wrap: value })} />
                 <span className="dim">Wrap</span>
               </span>
               <Tooltip title="Copy">

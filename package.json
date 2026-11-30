@@ -1,7 +1,7 @@
 {
   "name": "container-gui",
   "private": true,
-  "version": "0.7.3",
+  "version": "1.0.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -18,11 +18,11 @@
     "@codemirror/language": "^6.13.1",
     "@codemirror/legacy-modes": "^6.5.5",
     "@codemirror/state": "^6.7.6",
-    "@codemirror/view": "^6.44.0",
+    "@codemirror/view": "^6.44.2",
     "@iconify/react": "^6.0.4",
-    "@tanstack/react-hotkeys": "^0.27.2",
+    "@tanstack/react-hotkeys": "^0.29.1",
     "@tanstack/react-query": "5.108.4",
-    "@tauri-apps/api": "2.12.5",
+    "@tauri-apps/api": "2.13.0",
     "@tauri-apps/plugin-dialog": "^2.8.4",
     "@tauri-apps/plugin-log": "^2.10.2",
     "@tauri-apps/plugin-opener": "^2",
@@ -39,24 +39,25 @@
     "react-dom": "19.3.1",
     "react-router-dom": "7.18.7",
     "react-virtuoso": "^4.18.24",
-    "zod": "4.6.7"
+    "zod": "4.6.7",
+    "zustand": "5.1.0"
   },
   "devDependencies": {
     "@iconify-json/catppuccin": "^1.2.17",
-    "@iconify-json/codicon": "^1.2.78",
+    "@iconify-json/codicon": "^1.2.79",
     "@iconify-json/fluent-color": "^1.2.21",
     "@iconify-json/icon-park": "^1.2.4",
-    "@iconify-json/lucide": "^1.2.159",
+    "@iconify-json/lucide": "^1.2.161",
     "@iconify-json/material-icon-theme": "^1.2.77",
     "@iconify-json/streamline-color": "^1.2.2",
-    "@iconify-json/vscode-icons": "^1.2.100",
-    "@tauri-apps/cli": "2.12.6",
-    "@types/react": "^19.3.2",
+    "@iconify-json/vscode-icons": "^1.2.101",
+    "@tauri-apps/cli": "2.13.0",
+    "@types/react": "^19.3.3",
     "@types/react-dom": "^19.1.6",
     "@vitejs/plugin-react": "^6.3.0",
     "oxfmt": "^0.80.0",
     "oxlint": "^1.95.0",
     "typescript": "7.0.2",
-    "vite": "8.3.8"
+    "vite": "8.4.0"
   }
 }

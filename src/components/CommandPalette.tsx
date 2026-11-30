@@ -1,16 +1,7 @@
 import { useHotkey } from "@tanstack/react-hotkeys";
 import { useQueryClient } from "@tanstack/react-query";
 import { App, Input, type InputRef, Modal } from "antd";
-import {
-  createContext,
-  type ReactNode,
-  useCallback,
-  useContext,
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-} from "react";
+import { useCallback, useEffect, useMemo, useRef } from "react";
 import { useNavigate } from "react-router-dom";
 import { queryKeys } from "../lib/queryClient";
 import {
@@ -21,6 +12,7 @@ import {
   pruneImages,
   pruneVolumes,
 } from "../services/tauriApi";
+import { useCommandPaletteStore, type PaletteCommand } from "../stores/commandPaletteStore";
 import { formatBytes, shortId } from "../types/docker";
 import {
   BlockOutlined,
@@ -36,84 +28,20 @@ import {
 } from "./icons";
 import { Mono } from "./ui";
 
-export interface PaletteCommand {
-  id: string;
-  group: string;
-  label: string;
-  keywords?: string;
-  icon: ReactNode;
-  badge?: string;
-  danger?: boolean;
-  disabled?: boolean;
-  action: () => void | Promise<void>;
-}
-
-interface CommandPaletteContextValue {
-  openPalette: () => void;
-  togglePalette: () => void;
-  setPageCommands: (commands: PaletteCommand[]) => void;
-}
-
-const CommandPaletteContext = createContext<CommandPaletteContextValue>({
-  openPalette: () => {},
-  togglePalette: () => {},
-  setPageCommands: () => {},
-});
-
-export function useCommandPalette() {
-  return useContext(CommandPaletteContext);
-}
-
-/**
- * Registers contextual commands (such as actions on selected table rows) while
- * the calling page is mounted.
- */
-export function usePageCommands(commands: PaletteCommand[]) {
-  const { setPageCommands } = useCommandPalette();
-  const latestRef = useRef(commands);
-  const sig = commands.map((c) => `${c.id}:${c.badge ?? ""}:${c.disabled ? 1 : 0}`).join("|");
-
-  useEffect(() => {
-    latestRef.current = commands;
-  });
-
-  useEffect(() => {
-    setPageCommands(
-      latestRef.current.map((cmd, idx) => ({
-        ...cmd,
-        action: () => latestRef.current[idx]?.action(),
-      })),
-    );
-  }, [sig, setPageCommands]);
-
-  useEffect(() => () => setPageCommands([]), [setPageCommands]);
-}
-
-export function CommandPaletteProvider({ children }: { children: ReactNode }) {
-  const [open, setOpen] = useState(false);
-  const [query, setQuery] = useState("");
-  const [activeIndex, setActiveIndex] = useState(0);
-  const [pageCommands, setPageCommands] = useState<PaletteCommand[]>([]);
+export default function CommandPalette() {
+  const open = useCommandPaletteStore((state) => state.open);
+  const query = useCommandPaletteStore((state) => state.query);
+  const activeIndex = useCommandPaletteStore((state) => state.activeIndex);
+  const pageCommands = useCommandPaletteStore((state) => state.pageCommands);
+  const closePalette = useCommandPaletteStore((state) => state.closePalette);
+  const togglePalette = useCommandPaletteStore((state) => state.togglePalette);
+  const setQuery = useCommandPaletteStore((state) => state.setQuery);
+  const setActiveIndex = useCommandPaletteStore((state) => state.setActiveIndex);
   const inputRef = useRef<InputRef>(null);
   const listRef = useRef<HTMLDivElement>(null);
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const { modal, message } = App.useApp();
-
-  const openPalette = useCallback(() => {
-    setQuery("");
-    setActiveIndex(0);
-    setOpen(true);
-  }, []);
-
-  const closePalette = useCallback(() => {
-    setOpen(false);
-  }, []);
-
-  const togglePalette = useCallback(() => {
-    if (open) closePalette();
-    else openPalette();
-  }, [open, openPalette, closePalette]);
 
   useHotkey("F1", togglePalette, { requireReset: true });
 
@@ -438,86 +366,75 @@ export function CommandPaletteProvider({ children }: { children: ReactNode }) {
     return [...map.entries()];
   }, [filtered]);
 
-  const contextValue = useMemo(
-    () => ({ openPalette, togglePalette, setPageCommands }),
-    [openPalette, togglePalette],
-  );
-
   return (
-    <CommandPaletteContext.Provider value={contextValue}>
-      {children}
-      <Modal
-        open={open}
-        onCancel={closePalette}
-        footer={null}
-        closable={false}
-        width={540}
-        style={{ top: 88 }}
-        className="cmd-palette-modal"
-        destroyOnHidden
-      >
-        <div className="cmd-palette">
-          <div className="cmd-palette-head">
-            <Input
-              ref={inputRef}
-              value={query}
-              onChange={(e) => {
-                setQuery(e.target.value);
-                setActiveIndex(0);
-              }}
-              onKeyDown={onInputKeyDown}
-              placeholder="Type a command or search…"
-              prefix={<SearchOutlined style={{ color: "var(--ash)" }} />}
-              suffix={<Mono>ESC</Mono>}
-              variant="borderless"
-            />
-          </div>
-          <div ref={listRef} className="cmd-palette-list">
-            {groups.length === 0 ? (
-              <div className="cmd-palette-empty dim">No matching commands</div>
-            ) : (
-              groups.map(([group, items]) => (
-                <div key={group} className="cmd-palette-group">
-                  <div className="cmd-palette-group-title">{group}</div>
-                  {items.map(({ cmd, index }) => {
-                    const active = index === safeActiveIndex;
-                    return (
-                      <button
-                        key={cmd.id}
-                        type="button"
-                        disabled={cmd.disabled}
-                        data-cmd-index={index}
-                        className={`cmd-palette-item${active ? " active" : ""}${cmd.danger ? " danger" : ""}${
-                          cmd.disabled ? " disabled" : ""
-                        }`}
-                        onMouseEnter={() => {
-                          if (!cmd.disabled) setActiveIndex(index);
-                        }}
-                        onClick={() => runCommand(cmd)}
-                      >
-                        <span className="cmd-palette-icon">{cmd.icon}</span>
-                        <span className="cmd-palette-label">{cmd.label}</span>
-                        {cmd.badge ? <span className="cmd-palette-badge mono">{cmd.badge}</span> : null}
-                      </button>
-                    );
-                  })}
-                </div>
-              ))
-            )}
-          </div>
-          <div className="cmd-palette-foot dim">
-            <span>
-              <Mono>↑↓</Mono> navigate
-            </span>
-            <span>
-              <Mono>↵</Mono> run
-            </span>
-            <span>
-              <Mono>F1</Mono> / <Mono>ESC</Mono> close
-            </span>
-          </div>
+    <Modal
+      open={open}
+      onCancel={closePalette}
+      footer={null}
+      closable={false}
+      width={540}
+      style={{ top: 88 }}
+      className="cmd-palette-modal"
+      destroyOnHidden
+    >
+      <div className="cmd-palette">
+        <div className="cmd-palette-head">
+          <Input
+            ref={inputRef}
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            onKeyDown={onInputKeyDown}
+            placeholder="Type a command or search…"
+            prefix={<SearchOutlined style={{ color: "var(--ash)" }} />}
+            suffix={<Mono>ESC</Mono>}
+            variant="borderless"
+          />
         </div>
-      </Modal>
-    </CommandPaletteContext.Provider>
+        <div ref={listRef} className="cmd-palette-list">
+          {groups.length === 0 ? (
+            <div className="cmd-palette-empty dim">No matching commands</div>
+          ) : (
+            groups.map(([group, items]) => (
+              <div key={group} className="cmd-palette-group">
+                <div className="cmd-palette-group-title">{group}</div>
+                {items.map(({ cmd, index }) => {
+                  const active = index === safeActiveIndex;
+                  return (
+                    <button
+                      key={cmd.id}
+                      type="button"
+                      disabled={cmd.disabled}
+                      data-cmd-index={index}
+                      className={`cmd-palette-item${active ? " active" : ""}${cmd.danger ? " danger" : ""}${
+                        cmd.disabled ? " disabled" : ""
+                      }`}
+                      onMouseEnter={() => {
+                        if (!cmd.disabled) setActiveIndex(index);
+                      }}
+                      onClick={() => runCommand(cmd)}
+                    >
+                      <span className="cmd-palette-icon">{cmd.icon}</span>
+                      <span className="cmd-palette-label">{cmd.label}</span>
+                      {cmd.badge ? <span className="cmd-palette-badge mono">{cmd.badge}</span> : null}
+                    </button>
+                  );
+                })}
+              </div>
+            ))
+          )}
+        </div>
+        <div className="cmd-palette-foot dim">
+          <span>
+            <Mono>↑↓</Mono> navigate
+          </span>
+          <span>
+            <Mono>↵</Mono> run
+          </span>
+          <span>
+            <Mono>F1</Mono> / <Mono>ESC</Mono> close
+          </span>
+        </div>
+      </div>
+    </Modal>
   );
 }

@@ -4,7 +4,6 @@ import { Terminal } from "@xterm/xterm";
 import { Button, Empty, Result, Select, Spin, Tooltip } from "antd";
 import "@xterm/xterm/css/xterm.css";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { z } from "zod";
 import {
   CodeOutlined,
   CopyOutlined,
@@ -15,10 +14,11 @@ import {
   SearchOutlined,
 } from "../../../components/icons";
 import { Mono, SearchInput, StateDot, useSearch } from "../../../components/ui";
-import { usePersistentState } from "../../../hooks/usePersistentState";
 import { queryKeys } from "../../../lib/queryClient";
 import { type ExecSession, execProbe, startExec } from "../../../services/tauriApi";
-import { type ThemePalette, useTheme } from "../../../theme/antdTheme";
+import { useAppearanceStore } from "../../../stores/appearanceStore";
+import { useExecPreferences } from "../../../stores/preferencesStore";
+import { getTheme, type ThemePalette } from "../../../theme/antdTheme";
 import { cheatSheet } from "./cheatsheet";
 import { containerName, type TabProps } from "./model";
 
@@ -42,7 +42,7 @@ function buildTermTheme(p: ThemePalette) {
 }
 
 export default function ExecTab({ ctr, onCopy }: TabProps) {
-  const { theme } = useTheme();
+  const theme = useAppearanceStore((state) => getTheme(state.themeId));
   const termTheme = useMemo(() => buildTermTheme(theme.palette), [theme.palette]);
   const termThemeRef = useRef(termTheme);
   const id = ctr.Id;
@@ -50,7 +50,7 @@ export default function ExecTab({ ctr, onCopy }: TabProps) {
   const [shell, setShell] = useState<string | null>(null);
   const [user, setUser] = useState<string | null>(null);
   const [status, setStatus] = useState<"idle" | "attached" | "ended">("idle");
-  const [showSheet, setShowSheet] = usePersistentState("exec.cheatsheet", z.boolean(), true);
+  const { cheatsheet: showSheet, setExec } = useExecPreferences();
   const search = useSearch();
   const [session, setSession] = useState(0);
   const hostRef = useRef<HTMLDivElement>(null);
@@ -242,7 +242,7 @@ export default function ExecTab({ ctr, onCopy }: TabProps) {
           <Button
             aria-label="Toggle cheat sheet"
             icon={showSheet ? <MenuUnfoldOutlined /> : <MenuFoldOutlined />}
-            onClick={() => setShowSheet(!showSheet)}
+            onClick={() => setExec({ cheatsheet: !showSheet })}
           />
         </Tooltip>
       </div>

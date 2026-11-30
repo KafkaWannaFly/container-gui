@@ -4,7 +4,8 @@ import { Empty } from "antd";
 import { useMemo, useState } from "react";
 import { queryKeys } from "../lib/queryClient";
 import { metricsSeries } from "../services/tauriApi";
-import { type AppTheme, useTheme } from "../theme/antdTheme";
+import { useAppearanceStore } from "../stores/appearanceStore";
+import { type AppTheme, getTheme } from "../theme/antdTheme";
 import type { MetricSample } from "../types/docker";
 import { formatBytes, formatRate } from "../types/docker";
 
@@ -176,7 +177,7 @@ export default function MetricCharts({
   minutes: number;
   totalLabel?: string;
 }) {
-  const { theme } = useTheme();
+  const theme = useAppearanceStore((state) => getTheme(state.themeId));
   const query = useQuery({
     queryKey: [...queryKeys.metricsSeries(ids, MAX_POINTS), minutes] as const,
     queryFn: () => metricsSeries(ids, { since: Date.now() - minutes * 60_000, maxPoints: MAX_POINTS }),

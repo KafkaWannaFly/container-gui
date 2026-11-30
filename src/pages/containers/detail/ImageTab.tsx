@@ -13,16 +13,15 @@ import {
 import { format } from "date-fns";
 import { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
-import { z } from "zod";
 import CodeView from "../../../components/CodeView";
 import { CopyOutlined, DownloadOutlined, InfoCircleOutlined } from "../../../components/icons";
 import { CollapseAllButton, Section, useSections } from "../../../components/Section";
 import { Mono, Pill } from "../../../components/ui";
-import { usePersistentState } from "../../../hooks/usePersistentState";
 import { useSaveFile } from "../../../hooks/useSaveFile";
 import { localTime } from "../../../lib/format";
 import { queryKeys } from "../../../lib/queryClient";
 import { imageHistory, saveTextToFile } from "../../../services/tauriApi";
+import { type ImageLayers, type ImageView, useImagePreferences } from "../../../stores/preferencesStore";
 import { formatBytes, type LayerHistoryItem, shortId } from "../../../types/docker";
 import { baseBoundary, historyText, oldestFirst, reconstructDockerfile, toInstruction } from "./dockerfile";
 import { platformOf, type TabProps } from "./model";
@@ -30,17 +29,12 @@ import { platformOf, type TabProps } from "./model";
 const IMAGE_SECTIONS = ["summary", "build"] as const;
 const BASE_LABEL = "org.opencontainers.image.base.name";
 
-const View = z.enum(["dockerfile", "layers"]);
-const LayersStyle = z.enum(["table", "raw"]);
-
 const size = (n: number) => (n ? formatBytes(n) : "0 B");
 const time = (unix: number) => format(new Date(unix * 1000), "yyyy-MM-dd HH:mm");
 
 export default function ImageTab({ ctr, image, onCopy }: TabProps) {
   const { section, allClosed, toggleAll } = useSections("image.sections", IMAGE_SECTIONS);
-  const [view, setView] = usePersistentState("image.view", View, "dockerfile");
-  const [layersStyle, setLayersStyle] = usePersistentState("image.layers", LayersStyle, "table");
-  const [wrap, setWrap] = usePersistentState("image.wrap", z.boolean(), false);
+  const { view, layers: layersStyle, wrap, setImage } = useImagePreferences();
   const [expanded, setExpanded] = useState<string[]>([]);
   const save = useSaveFile();
 
@@ -208,7 +202,7 @@ export default function ImageTab({ ctr, image, onCopy }: TabProps) {
         <div className="toolbar" style={{ marginBottom: 12 }}>
           <Segmented
             value={view}
-            onChange={(v) => setView(v as z.infer<typeof View>)}
+            onChange={(v) => setImage({ view: v as ImageView })}
             options={[
               { label: "Dockerfile", value: "dockerfile" },
               { label: `Layers ${layers.length}`, value: "layers" },
@@ -218,7 +212,7 @@ export default function ImageTab({ ctr, image, onCopy }: TabProps) {
             <Segmented
               size="small"
               value={layersStyle}
-              onChange={(v) => setLayersStyle(v as z.infer<typeof LayersStyle>)}
+              onChange={(v) => setImage({ layers: v as ImageLayers })}
               options={[
                 { label: "Expandable", value: "table" },
                 { label: "Raw text", value: "raw" },
@@ -232,7 +226,7 @@ export default function ImageTab({ ctr, image, onCopy }: TabProps) {
           {view === "dockerfile" || layersStyle === "raw" ? (
             <>
               <span className="switch-label" style={{ marginRight: 4 }}>
-                <Switch size="small" checked={wrap} onChange={setWrap} />
+                <Switch size="small" checked={wrap} onChange={(value) => setImage({ wrap: value })} />
                 <span className="dim">Wrap</span>
               </span>
               <Tooltip title="Copy">

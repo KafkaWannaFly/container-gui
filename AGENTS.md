@@ -10,7 +10,7 @@
 
 - Layers, top to bottom; a layer only calls the layer(s) below it:
   - `commands/` — controllers. Thin `#[tauri::command]` handlers that take `State<'_, AppState>` and call one service method. No business logic, defaults, engine, database, or file access.
-  - `services/` — business layer. One module per service: an `I…Service` trait plus its implementation (`services/<name>.rs`, or `services/<name>/{mod.rs,service.rs}` when it needs helpers). Engine and infrastructure code are services too, and other services may depend on them:
+  - `services/` — business layer. One module per service: an `I…Service` trait plus its implementation (`services/<name>.rs`, or `services/<name>/{mod.rs,<name>_service.rs}` when it needs helpers; name the implementation file after its main type, never a generic `service.rs`). Engine and infrastructure code are services too, and other services may depend on them:
     - `services/engine/` — engine gateway (`IEngineConnector`, `IEngine`, and per-resource `IContainerGateway`, `IImageGateway`, `IVolumeGateway`, `IExecGateway`, `ISystemGateway`, `IEventSource`). `services/engine/docker/` is the Docker adapter and the **only** code that may import `bollard`; it maps wire types into the engine-neutral records in `models/engine.rs`. A new engine (e.g. Podman) adds a sibling adapter implementing the same traits; services must not change.
     - `services/session/` — `IEngineSession` holds the active `Arc<dyn IEngine>`; call `session.engine().await?` (errors with `NotConnected`) instead of reaching for a client.
     - `services/infrastructure/` — side effects: `IEventPublisher` (Tauri events), `IEventSink<T>` (implemented for `tauri::ipc::Channel<T>`), `IFileWriter` (user-chosen paths), `IComposeRunner` (`docker compose`/`wsl.exe`). Only this module may use `tauri::AppHandle`, `tauri::ipc::Channel`, `tokio::process`, or write user files.
@@ -37,6 +37,7 @@
 - For a new Tauri command: add the method to the service trait and implementation (and any gateway/repository trait it needs), wire new instances in `app/bootstrap.rs`, add the thin handler under `src-tauri/src/commands/`, export its module from `commands/mod.rs`, and register it in `tauri::generate_handler![]` in `lib.rs`. Keep frontend argument names camelCase; Tauri maps them to Rust snake_case parameters.
 - Streaming commands use Tauri `Channel` objects, passed to services as `Arc<dyn IEventSink<T>>`, and must have cancellation/lifecycle handling through `IStreamRegistry`; the shared `openStream` wrapper cancels with `stop_stream` using a unique stream ID.
 - Keep React Query cache keys centralized in `src/lib/queryClient.ts`; extend `useDockerEvents` when Docker changes must invalidate newly cached data.
+- Shared or persisted client state lives in `src/stores/` as small Zustand stores. Keep server data in React Query and page-local UI state in `useState`; validate persisted values with Zod through `stores/persist.ts`.
 
 ## Data, Configuration, and Release Gotchas
 

@@ -13,7 +13,6 @@ import {
 } from "antd";
 import { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
-import { usePageCommands } from "../../components/CommandPalette";
 import { ClearOutlined, CopyOutlined, DeleteOutlined } from "../../components/icons";
 import {
   MetricCard,
@@ -26,6 +25,7 @@ import {
   useRowContextMenu,
   useSearch,
 } from "../../components/ui";
+import { usePageCommands } from "../../hooks/usePageCommands";
 import { queryKeys } from "../../lib/queryClient";
 import { listVolumes, pruneVolumes, refreshVolumeSizes, removeVolume } from "../../services/tauriApi";
 import { formatBytes, middleEllipsis, type VolumeItem } from "../../types/docker";

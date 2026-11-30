@@ -14,7 +14,6 @@ import { formatDistanceToNow } from "date-fns";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { useAnimatedTree } from "../../components/AnimatedTree";
-import { usePageCommands } from "../../components/CommandPalette";
 import {
   ClearOutlined,
   CloudDownloadOutlined,
@@ -36,6 +35,7 @@ import {
   useRowContextMenu,
   useSearch,
 } from "../../components/ui";
+import { usePageCommands } from "../../hooks/usePageCommands";
 import { queryKeys } from "../../lib/queryClient";
 import { listContainers, listImages, pruneImages, removeImage } from "../../services/tauriApi";
 import { formatBytes, type ImageItem, middleEllipsis, shortId } from "../../types/docker";

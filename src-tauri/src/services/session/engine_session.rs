@@ -11,6 +11,10 @@ use crate::services::engine::target::{ConnectionTarget, target_from_config};
 use crate::services::engine::{IEngine, IEngineConnector};
 use crate::services::infrastructure::IEventPublisher;
 
+/// Upper bound for waiting on the connect lock; a healthy switch() never
+/// needs close to this, so exceeding it means a previous attempt wedged.
+const CONNECT_LOCK_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(30);
+
 struct Session {
     engine: Option<Arc<dyn IEngine>>,
     status: DockerStatusDto,
@@ -28,8 +32,11 @@ pub struct EngineSession {
 #[bon]
 impl EngineSession {
     #[builder]
-    pub fn new(connector: Arc<dyn IEngineConnector>, publisher: Arc<dyn IEventPublisher>) -> Self {
-        let target = connector.default_target();
+    pub async fn new(
+        connector: Arc<dyn IEngineConnector>,
+        publisher: Arc<dyn IEventPublisher>,
+    ) -> Self {
+        let target = connector.default_target().await;
         let status = DockerStatusDto::standby(
             target.endpoint(),
             target.kind().to_string(),
@@ -54,7 +61,11 @@ impl EngineSession {
     /// Swap the active endpoint, emit status and bump the generation so
     /// workers resubscribe.
     async fn switch(&self, target: ConnectionTarget) -> AppResult<DockerStatusDto> {
-        let _guard = self.connect_lock.lock().await;
+        let _guard = tokio::time::timeout(CONNECT_LOCK_TIMEOUT, self.connect_lock.lock())
+            .await
+            .map_err(|_| AppError::DaemonUnreachable {
+                message: "another connection attempt is stuck; try again".to_string(),
+            })?;
         let endpoint = target.endpoint();
         let kind = target.kind().to_string();
 
@@ -107,7 +118,7 @@ impl IEngineSession for EngineSession {
     }
 
     async fn connect_default(&self) {
-        let target = self.connector.default_target();
+        let target = self.connector.default_target().await;
         if let Err(err) = self.switch(target).await {
             self.mark_standby(err.to_string()).await;
         }

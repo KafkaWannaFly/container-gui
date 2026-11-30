@@ -1,16 +1,19 @@
 import { HotkeysProvider, useHotkey } from "@tanstack/react-hotkeys";
 import { useQuery } from "@tanstack/react-query";
 import { getCurrentWindow } from "@tauri-apps/api/window";
-import { Button, Result, Spin, Tooltip } from "antd";
-import { useEffect, useMemo, useState } from "react";
-import { NavLink, Outlet, useLocation } from "react-router-dom";
-import { CommandPaletteProvider, useCommandPalette } from "../components/CommandPalette";
+import { Button, Dropdown, Result, Spin, Tooltip } from "antd";
+import { type ReactNode, useEffect, useMemo, useState } from "react";
+import { NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
+import CommandPalette from "../components/CommandPalette";
+import ConnectionDot from "../components/ConnectionDot";
+import EngineSetupWizard from "../components/EngineSetupWizard";
 import {
   BlockOutlined,
   BorderOutlined,
   CloseOutlined,
   CodeSandboxOutlined,
   CommandOutlined,
+  DownOutlined,
   HddOutlined,
   MinusOutlined,
   ReloadOutlined,
@@ -20,8 +23,12 @@ import {
 import { Glyph } from "../components/ui";
 import UpdateNotifier from "../components/UpdateNotifier";
 import { useDockerEvents } from "../hooks/useDockerEvents";
+import { useEndpointSwitcher } from "../hooks/useEndpointSwitcher";
+import { endpointOrigin } from "../lib/endpointOrigin";
 import { queryKeys } from "../lib/queryClient";
 import { getDockerStatus } from "../services/tauriApi";
+import { useCommandPaletteStore } from "../stores/commandPaletteStore";
+import { useConnectionStore } from "../stores/connectionStore";
 
 const NAV = [
   { key: "/containers", label: "Containers", icon: CodeSandboxOutlined },
@@ -92,7 +99,7 @@ function WindowControls() {
 }
 
 function CommandButton() {
-  const { togglePalette } = useCommandPalette();
+  const togglePalette = useCommandPaletteStore((state) => state.togglePalette);
   return (
     <Tooltip title="Command palette (F1)">
       <Button
@@ -106,8 +113,55 @@ function CommandButton() {
   );
 }
 
+function EndpointDropUp({ children, header }: { children: ReactNode; header: ReactNode }) {
+  const navigate = useNavigate();
+  const { options, value, switchTo, onDropdownOpenChange } = useEndpointSwitcher();
+
+  return (
+    <Dropdown
+      trigger={["click"]}
+      placement="topRight"
+      popupRender={(menu) => (
+        <div className="endpoint-dropup">
+          {header}
+          {menu}
+        </div>
+      )}
+      onOpenChange={onDropdownOpenChange}
+      menu={{
+        selectable: true,
+        selectedKeys: value ? [value] : [],
+        items: [
+          ...options.map((opt) => ({
+            key: opt.value,
+            label: (
+              <span style={{ display: "inline-flex", alignItems: "center", gap: 6, maxWidth: 420 }}>
+                <ConnectionDot reachable={opt.reachable} />
+                <span>{opt.name}</span>
+                <span className="dim">·</span>
+                <span className="mono" style={{ overflow: "hidden", textOverflow: "ellipsis" }}>
+                  {opt.host}
+                </span>
+              </span>
+            ),
+          })),
+          { type: "divider" as const },
+          { key: "__settings", label: "Manage endpoints…", icon: <SettingOutlined /> },
+        ],
+        onClick: ({ key }) => {
+          if (key === "__settings") navigate("/settings");
+          else if (key !== value) switchTo(key);
+        },
+      }}
+    >
+      {children}
+    </Dropdown>
+  );
+}
+
 export default function MainLayout() {
   const location = useLocation();
+  const [setupOpen, setSetupOpen] = useState(false);
 
   const {
     data: status,
@@ -124,6 +178,22 @@ export default function MainLayout() {
   const preferences = `/${location.pathname.split("/")[1] ?? ""}` === "/settings";
   const showStandby = standby && !preferences;
   const showSpinner = status == null && !preferences;
+
+  // The settings dropdown can pick an endpoint whose engine is down; the
+  // session then targets the pick in standby. The bar shows the pick and,
+  // while a switch is in flight, whether the session has caught up with it.
+  const selected = useConnectionStore((state) => state.selection);
+  const shownEndpoint = selected?.endpoint ?? status?.endpoint ?? null;
+  const linked = selected == null || selected.endpoint === status?.endpoint;
+  const connected = linked && status?.state === "connected";
+  // Linked: the live engine's own OS names it. Otherwise echo the dropdown
+  // label the user picked.
+  const shownName = shownEndpoint
+    ? linked
+      ? endpointOrigin(shownEndpoint, status?.os)
+      : (selected?.name ?? endpointOrigin(shownEndpoint))
+    : null;
+  const endpointLabel = shownName ?? "connecting…";
   useDockerEvents(preferences);
   // Suppress WebView2's native browser find bar on every route; mounted search inputs
   // register their own `Mod+F` handler via `useSearchHotkey`.
@@ -167,73 +237,117 @@ export default function MainLayout() {
 
   return (
     <HotkeysProvider>
-      <CommandPaletteProvider>
-        <div className="app-shell">
-          <UpdateNotifier />
-          <header className="topbar" data-tauri-drag-region>
-            <div className="topbar-brand" data-tauri-drag-region>
-              <Glyph />
-            </div>
-            <div className="topbar-right" data-tauri-drag-region>
-              <CommandButton />
-              <WindowControls />
-            </div>
-          </header>
+      <CommandPalette />
+      <div className="app-shell">
+        <UpdateNotifier />
+        <EngineSetupWizard open={setupOpen} onClose={() => setSetupOpen(false)} />
+        <header className="topbar" data-tauri-drag-region>
+          <div className="topbar-brand" data-tauri-drag-region>
+            <Glyph />
+          </div>
+          <div className="topbar-right" data-tauri-drag-region>
+            <CommandButton />
+            <WindowControls />
+          </div>
+        </header>
 
-          <aside className="side">{nav}</aside>
+        <aside className="side">{nav}</aside>
 
-          <main className="main">
-            <div className="main-body">
-              {showStandby ? (
-                <div style={{ display: "flex", justifyContent: "center", paddingTop: 80 }}>
-                  <Result
-                    status="warning"
-                    title="Docker Daemon Not Reachable"
-                    subTitle={
-                      status?.message ??
-                      "Start Docker Desktop or check the WSL2 backend. Retrying automatically…"
-                    }
-                    extra={
+        <main className="main">
+          <div className="main-body">
+            {showStandby ? (
+              <div style={{ display: "flex", justifyContent: "center", paddingTop: 80 }}>
+                <Result
+                  status="warning"
+                  title="Container engine not reachable"
+                  subTitle={
+                    status?.message ??
+                    "No Docker-compatible engine is running. Install a backend-only engine, or retry if it is starting up."
+                  }
+                  extra={
+                    <div style={{ display: "flex", gap: 8, justifyContent: "center" }}>
+                      <Button type="primary" onClick={() => setSetupOpen(true)}>
+                        Set up container engine
+                      </Button>
                       <Button icon={<ReloadOutlined />} onClick={() => void refetch()}>
                         Retry now
                       </Button>
-                    }
-                  />
-                </div>
-              ) : showSpinner ? (
-                <div style={{ display: "flex", justifyContent: "center", paddingTop: 120 }}>
-                  <Spin />
-                </div>
-              ) : (
-                <Outlet />
-              )}
-            </div>
-          </main>
+                    </div>
+                  }
+                />
+              </div>
+            ) : showSpinner ? (
+              <div style={{ display: "flex", justifyContent: "center", paddingTop: 120 }}>
+                <Spin />
+              </div>
+            ) : (
+              // Remount pages on endpoint switch so open streams restart
+              // against the new engine.
+              <Outlet key={status?.endpoint ?? ""} />
+            )}
+          </div>
+        </main>
 
-          <footer className="statusbar">
-            <div className="statusbar-item">
-              <span
-                style={{
-                  width: 6,
-                  height: 6,
-                  flex: "0 0 auto",
-                  borderRadius: 99,
-                  background:
-                    status?.state === "connected"
-                      ? "var(--green)"
-                      : (status?.state ?? "connecting") === "connecting"
-                        ? "var(--amber)"
-                        : "var(--coral)",
-                }}
-              />
-              <span className="mono statusbar-endpoint" title={status?.endpoint}>
-                {status?.endpoint ?? "connecting…"}
-              </span>
-              {status?.pingMs != null ? <span className="mono statusbar-ping">{status.pingMs}ms</span> : null}
-            </div>
-          </footer>
-        </div>
-      </CommandPaletteProvider>
+        <footer className="statusbar">
+          <div className="statusbar-item">
+            <span
+              style={{
+                width: 6,
+                height: 6,
+                flex: "0 0 auto",
+                borderRadius: 99,
+                background: connected ? "var(--green)" : "var(--fog)",
+              }}
+            />
+            {status && shownEndpoint ? (
+              <EndpointDropUp
+                header={
+                  <div className="endpoint-dropup-header">
+                    <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
+                      <ConnectionDot reachable={connected} />
+                      <span style={{ color: "var(--paper)", flex: 1, minWidth: 0 }}>{endpointLabel}</span>
+                      {connected && status.pingMs != null ? (
+                        <span className="mono dim">{status.pingMs} ms</span>
+                      ) : null}
+                    </div>
+                    <div className="mono dim" style={{ overflowWrap: "anywhere" }}>
+                      {shownEndpoint}
+                    </div>
+                    {connected ? (
+                      <div className="mono dim">
+                        Engine {status.engineVersion ?? "—"} · API {status.apiVersion ?? "—"} ·{" "}
+                        {status.os ?? "—"}/{status.arch ?? "—"}
+                      </div>
+                    ) : linked ? (
+                      <div className="ping-bad" style={{ textTransform: "capitalize" }}>
+                        {status.message ?? status.state}
+                      </div>
+                    ) : (
+                      <div className="ping-bad">
+                        Not connected · session is on {endpointOrigin(status.endpoint, status.os)}
+                      </div>
+                    )}
+                  </div>
+                }
+              >
+                <button
+                  type="button"
+                  className="mono statusbar-endpoint statusbar-endpoint-switch"
+                  title="Switch endpoint"
+                >
+                  {endpointLabel}
+                  <DownOutlined style={{ fontSize: 8, marginLeft: 4, transform: "rotate(180deg)" }} />
+                </button>
+              </EndpointDropUp>
+            ) : (
+              <span className="mono statusbar-endpoint">{endpointLabel}</span>
+            )}
+            {connected && status?.pingMs != null ? (
+              <span className="mono statusbar-ping">{status.pingMs}ms</span>
+            ) : null}
+          </div>
+        </footer>
+      </div>
     </HotkeysProvider>
   );
 }

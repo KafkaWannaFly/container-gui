@@ -1,4 +1,5 @@
 import { Channel } from "@tauri-apps/api/core";
+import * as logger from "@tauri-apps/plugin-log";
 import { z } from "zod";
 import {
   type ComposeActionRequest,
@@ -20,6 +21,8 @@ import {
   DockerContextSchema,
   type DockerStatus,
   DockerStatusSchema,
+  type EnvironmentReport,
+  EnvironmentReportSchema,
   type ExecEvent,
   ExecEventSchema,
   type ExecProbe,
@@ -35,6 +38,9 @@ import {
   ImageItemSchema,
   type ImagePullProgress,
   ImagePullProgressSchema,
+  type InstallEvent,
+  InstallEventSchema,
+  type InstallRequest,
   type LayerHistoryItem,
   LayerHistoryItemSchema,
   LogEventSchema,
@@ -137,7 +143,22 @@ function openStream<T>(
     recordChannelMessage(cmd, raw);
     if (!active) return;
     const parsed = schema.safeParse(raw);
-    if (parsed.success) onMessage(parsed.data);
+    if (parsed.success) {
+      onMessage(parsed.data);
+    } else {
+      // Never drop terminal/stream events silently — it leaves the UI stuck
+      // with no error to find. Log schema/wire mismatches through the Rust
+      // log plugin so they also land in the log file in release builds.
+      const detail = `${JSON.stringify(raw)} :: ${JSON.stringify(parsed.error.issues)}`;
+      void logger.warn(`[${cmd}] malformed stream message dropped: ${detail}`);
+      // A malformed terminal event would otherwise leave the caller waiting
+      // forever for an end that already happened.
+      const kind = typeof raw === "object" && raw !== null ? (raw as { kind?: unknown }).kind : undefined;
+      if (kind === "end" || kind === "exit") {
+        active = false;
+        onError?.(new Error(`Malformed ${String(kind)} event from ${cmd}`));
+      }
+    }
   };
   timedInvoke(cmd, { ...args, streamId, [channelArg]: channel }, { stream: true }).catch((err) => {
     if (active) onError?.(toError(err));
@@ -309,6 +330,31 @@ export function testConnection(config: ConnectionConfig): Promise<DockerStatus> 
 export function switchDockerEndpoint(config: ConnectionConfig): Promise<DockerStatus> {
   const parsed = ConnectionConfigSchema.parse(config);
   return call("switch_docker_endpoint", { config: parsed }, DockerStatusSchema);
+}
+
+/* ------------------------------ onboarding ----------------------------- */
+
+/** Host capabilities the setup wizard checks before offering an install. */
+export function getEnvironmentReport(): Promise<EnvironmentReport> {
+  return call("environment_report", {}, EnvironmentReportSchema);
+}
+
+/** Endpoint persisted by the setup wizard / last applied connection. */
+export function getInstalledEndpoint(): Promise<string | null> {
+  return call("get_installed_endpoint", {}, z.string().nullable());
+}
+
+/**
+ * Install a backend-only engine, streaming phases/output into `onEvent`.
+ * Returns a disposer that cancels the backend install (call it on unmount or
+ * when the user aborts). The final event is always `{ kind: "end" }`.
+ */
+export function installEngine(
+  request: InstallRequest,
+  onEvent: (event: InstallEvent) => void,
+  onError?: (err: Error) => void,
+): () => void {
+  return openStream("install_engine", { request }, "onEvent", InstallEventSchema, onEvent, onError);
 }
 
 /* --------------------------------- exec -------------------------------- */

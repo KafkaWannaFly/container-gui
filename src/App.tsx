@@ -11,12 +11,14 @@ import ImageListPage from "./pages/images/ImageListPage";
 import SettingsPage from "./pages/settings/SettingsPage";
 import VolumeDetailPage from "./pages/volumes/VolumeDetailPage";
 import VolumeListPage from "./pages/volumes/VolumeListPage";
-import { ThemeProvider, useTheme } from "./theme/antdTheme";
+import { useAppearanceStore } from "./stores/appearanceStore";
+import { getTheme } from "./theme/antdTheme";
+import ThemeEffects from "./theme/ThemeEffects";
 
 function ThemedApp() {
-  const { theme } = useTheme();
+  const antdTheme = useAppearanceStore((state) => getTheme(state.themeId).antd);
   return (
-    <ConfigProvider theme={theme.antd}>
+    <ConfigProvider theme={antdTheme}>
       <AntApp>
         <QueryClientProvider client={queryClient}>
           <HashRouter>
@@ -42,8 +44,9 @@ function ThemedApp() {
 
 export default function App() {
   return (
-    <ThemeProvider>
+    <>
+      <ThemeEffects />
       <ThemedApp />
-    </ThemeProvider>
+    </>
   );
 }

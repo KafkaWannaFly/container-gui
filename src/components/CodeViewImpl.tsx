@@ -11,7 +11,8 @@ import { toml } from "@codemirror/legacy-modes/mode/toml";
 import { html, xml } from "@codemirror/legacy-modes/mode/xml";
 import CodeMirror, { EditorState, EditorView, Prec } from "@uiw/react-codemirror";
 import { useMemo } from "react";
-import { useTheme } from "../theme/antdTheme";
+import { useAppearanceStore } from "../stores/appearanceStore";
+import { getTheme } from "../theme/antdTheme";
 
 const jsonMode: StreamParser<unknown> = {
   name: "json",
@@ -229,7 +230,7 @@ export default function CodeView({
   lineNumbers?: boolean;
   height?: string;
 }) {
-  const { theme: appTheme } = useTheme();
+  const appTheme = useAppearanceStore((state) => getTheme(state.themeId));
   const extensions = useMemo(
     () => [
       // Above the built-in theme, so our background and gutter colors win.

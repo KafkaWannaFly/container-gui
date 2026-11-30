@@ -1,6 +1,7 @@
 import { addCollection, Icon } from "@iconify/react";
 import { type ComponentType, type CSSProperties, type HTMLAttributes, useSyncExternalStore } from "react";
-import { type IconPackId, useTheme } from "../theme/antdTheme";
+import { useAppearanceStore } from "../stores/appearanceStore";
+import type { IconPackId } from "../theme/antdTheme";
 import type { FsEntry } from "../types/docker";
 
 type IconSpec = string | { icon: string; color?: string };
@@ -628,7 +629,7 @@ function IconifySpan({
 
 function createPackIcon(name: IconName): ComponentType<AppIconProps> {
   function PackIcon({ packOverride, ...props }: AppIconProps) {
-    const { iconPackId } = useTheme();
+    const iconPackId = useAppearanceStore((state) => state.iconPackId);
     const activePack = packOverride ?? iconPackId;
     useIconPackReady(activePack);
     return <IconifySpan spec={ICON_MAP[name][activePack]} {...props} />;
@@ -947,7 +948,7 @@ export function FolderEntryIcon({
   isRoot?: boolean;
   style?: CSSProperties;
 }) {
-  const { iconPackId } = useTheme();
+  const iconPackId = useAppearanceStore((state) => state.iconPackId);
   const ready = useIconPackReady(iconPackId);
   if (ready && isRichFsPack(iconPackId)) {
     const spec = resolveFolderSpec(iconPackId, name, open, isRoot);
@@ -958,7 +959,7 @@ export function FolderEntryIcon({
 }
 
 export function FileEntryIcon({ entry }: { entry: FsEntry }) {
-  const { iconPackId } = useTheme();
+  const iconPackId = useAppearanceStore((state) => state.iconPackId);
   const ready = useIconPackReady(iconPackId);
   const richPack = ready && isRichFsPack(iconPackId) ? iconPackId : null;
 

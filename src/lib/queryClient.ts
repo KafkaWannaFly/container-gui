@@ -24,7 +24,9 @@ export const queryKeys = {
   volumeDetail: (name: string) => ["volumes", name] as const,
   status: () => ["docker-status"] as const,
   system: () => ["system-info"] as const,
+  environment: () => ["environment-report"] as const,
   contexts: () => ["docker-contexts"] as const,
+  installedEndpoint: () => ["installed-endpoint"] as const,
   appInfo: () => ["app-info"] as const,
   containerChanges: (id: string) => ["container-changes", id] as const,
   containerFile: (id: string, path: string | null) => ["container-file", id, path] as const,
@@ -32,5 +34,23 @@ export const queryKeys = {
   containerDir: (id: string, startedAt: string | undefined, path: string, limit: number) =>
     ["container-dir", id, startedAt, path, limit] as const,
   execProbe: (id: string) => ["exec-probe", id] as const,
-  updaterCheck: () => ["updater-check"] as const,
+  endpointProbe: (host: string) => ["endpoint-probe", host] as const,
 };
+
+// Queries whose data does not come from the connected engine.
+const APP_SCOPED_ROOTS = new Set<unknown>([
+  queryKeys.appInfo()[0],
+  queryKeys.endpointProbe("")[0],
+  queryKeys.contexts()[0],
+  queryKeys.environment()[0],
+]);
+
+/**
+ * Reset every engine-scoped query after the session switches endpoint, so no
+ * page keeps showing data from the previous engine.
+ */
+export function resetEngineQueries(client: QueryClient) {
+  return client.resetQueries({
+    predicate: (query) => !APP_SCOPED_ROOTS.has(query.queryKey[0]),
+  });
+}
