@@ -1,10 +1,11 @@
 import { HotkeysProvider, useHotkey } from "@tanstack/react-hotkeys";
 import { useQuery } from "@tanstack/react-query";
 import { getCurrentWindow } from "@tauri-apps/api/window";
-import { Button, Result, Spin, Tooltip } from "antd";
-import { useEffect, useMemo, useState } from "react";
-import { NavLink, Outlet, useLocation } from "react-router-dom";
+import { Button, Dropdown, Result, Spin, Tooltip } from "antd";
+import { type ReactNode, useEffect, useMemo, useState } from "react";
+import { NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
 import CommandPalette from "../components/CommandPalette";
+import ConnectionDot from "../components/ConnectionDot";
 import EngineSetupWizard from "../components/EngineSetupWizard";
 import {
   BlockOutlined,
@@ -12,6 +13,7 @@ import {
   CloseOutlined,
   CodeSandboxOutlined,
   CommandOutlined,
+  DownOutlined,
   HddOutlined,
   MinusOutlined,
   ReloadOutlined,
@@ -21,6 +23,7 @@ import {
 import { Glyph } from "../components/ui";
 import UpdateNotifier from "../components/UpdateNotifier";
 import { useDockerEvents } from "../hooks/useDockerEvents";
+import { useEndpointSwitcher } from "../hooks/useEndpointSwitcher";
 import { endpointOrigin } from "../lib/endpointOrigin";
 import { queryKeys } from "../lib/queryClient";
 import { getDockerStatus } from "../services/tauriApi";
@@ -107,6 +110,54 @@ function CommandButton() {
         onClick={togglePalette}
       />
     </Tooltip>
+  );
+}
+
+function EndpointDropUp({ children, header }: { children: ReactNode; header: ReactNode }) {
+  const navigate = useNavigate();
+  const { options, value, switchTo, probeEndpoints } = useEndpointSwitcher();
+
+  return (
+    <Dropdown
+      trigger={["click"]}
+      placement="topRight"
+      popupRender={(menu) => (
+        <div className="endpoint-dropup">
+          {header}
+          {menu}
+        </div>
+      )}
+      onOpenChange={(open) => {
+        if (open) probeEndpoints();
+      }}
+      menu={{
+        selectable: true,
+        selectedKeys: value ? [value] : [],
+        items: [
+          ...options.map((opt) => ({
+            key: opt.value,
+            label: (
+              <span style={{ display: "inline-flex", alignItems: "center", gap: 6, maxWidth: 420 }}>
+                <ConnectionDot reachable={opt.reachable} />
+                <span>{opt.name}</span>
+                <span className="dim">·</span>
+                <span className="mono" style={{ overflow: "hidden", textOverflow: "ellipsis" }}>
+                  {opt.host}
+                </span>
+              </span>
+            ),
+          })),
+          { type: "divider" as const },
+          { key: "__settings", label: "Manage endpoints…", icon: <SettingOutlined /> },
+        ],
+        onClick: ({ key }) => {
+          if (key === "__settings") navigate("/settings");
+          else if (key !== value) switchTo(key);
+        },
+      }}
+    >
+      {children}
+    </Dropdown>
   );
 }
 
@@ -249,56 +300,45 @@ export default function MainLayout() {
               }}
             />
             {status && shownEndpoint ? (
-              <Tooltip
-                placement="topRight"
-                title={
-                  <div
-                    style={{
-                      display: "grid",
-                      gridTemplateColumns: "auto minmax(0, 1fr)",
-                      columnGap: 12,
-                      rowGap: 2,
-                      fontSize: 12,
-                      maxWidth: 340,
-                      overflowWrap: "anywhere",
-                      wordBreak: "break-word",
-                    }}
-                  >
-                    <span style={{ opacity: 0.6 }}>Endpoint</span>
-                    <span className="mono">{shownEndpoint}</span>
-                    <span style={{ opacity: 0.6 }}>State</span>
-                    <span style={{ textTransform: "capitalize" }}>
-                      {linked ? status.state : "not connected"}
-                    </span>
+              <EndpointDropUp
+                header={
+                  <div className="endpoint-dropup-header">
+                    <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
+                      <ConnectionDot reachable={connected} />
+                      <span style={{ color: "var(--paper)", flex: 1, minWidth: 0 }}>{endpointLabel}</span>
+                      {connected && status.pingMs != null ? (
+                        <span className="mono dim">{status.pingMs} ms</span>
+                      ) : null}
+                    </div>
+                    <div className="mono dim" style={{ overflowWrap: "anywhere" }}>
+                      {shownEndpoint}
+                    </div>
                     {connected ? (
-                      <>
-                        <span style={{ opacity: 0.6 }}>Engine</span>
-                        <span className="mono">{status.engineVersion ?? "—"}</span>
-                        <span style={{ opacity: 0.6 }}>API</span>
-                        <span className="mono">{status.apiVersion ?? "—"}</span>
-                        <span style={{ opacity: 0.6 }}>OS</span>
-                        <span>{status.os ?? "—"}</span>
-                        <span style={{ opacity: 0.6 }}>Arch</span>
-                        <span className="mono">{status.arch ?? "—"}</span>
-                        <span style={{ opacity: 0.6 }}>Ping</span>
-                        <span className="mono">{status.pingMs != null ? `${status.pingMs} ms` : "—"}</span>
-                      </>
-                    ) : linked && status.message ? (
-                      <>
-                        <span style={{ opacity: 0.6 }}>Message</span>
-                        <span>{status.message}</span>
-                      </>
-                    ) : !linked ? (
-                      <>
-                        <span style={{ opacity: 0.6 }}>Active engine</span>
-                        <span>{endpointOrigin(status.endpoint, status.os)}</span>
-                      </>
-                    ) : null}
+                      <div className="mono dim">
+                        Engine {status.engineVersion ?? "—"} · API {status.apiVersion ?? "—"} ·{" "}
+                        {status.os ?? "—"}/{status.arch ?? "—"}
+                      </div>
+                    ) : linked ? (
+                      <div className="ping-bad" style={{ textTransform: "capitalize" }}>
+                        {status.message ?? status.state}
+                      </div>
+                    ) : (
+                      <div className="ping-bad">
+                        Not connected · still using {endpointOrigin(status.endpoint, status.os)}
+                      </div>
+                    )}
                   </div>
                 }
               >
-                <span className="mono statusbar-endpoint">{endpointLabel}</span>
-              </Tooltip>
+                <button
+                  type="button"
+                  className="mono statusbar-endpoint statusbar-endpoint-switch"
+                  title="Switch endpoint"
+                >
+                  {endpointLabel}
+                  <DownOutlined style={{ fontSize: 8, marginLeft: 4, transform: "rotate(180deg)" }} />
+                </button>
+              </EndpointDropUp>
             ) : (
               <span className="mono statusbar-endpoint">{endpointLabel}</span>
             )}

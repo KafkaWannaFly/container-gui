@@ -259,6 +259,43 @@ body {
   white-space: nowrap;
 }
 
+.statusbar-endpoint-switch {
+  cursor: pointer;
+  border: none;
+  background: transparent;
+  color: inherit;
+  font-family: inherit;
+  line-height: inherit;
+  border-radius: 3px;
+  padding: 1px 4px;
+}
+
+.statusbar-endpoint-switch:hover {
+  background: var(--obsidian);
+  color: var(--paper);
+}
+
+.endpoint-dropup {
+  background: var(--ant-color-bg-elevated);
+  border-radius: var(--ant-border-radius-lg);
+  box-shadow: var(--ant-box-shadow-secondary);
+  max-width: 480px;
+}
+
+.endpoint-dropup > .ant-dropdown-menu {
+  box-shadow: none;
+  background: transparent;
+}
+
+.endpoint-dropup-header {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 10px 12px 8px;
+  font-size: 12px;
+  border-bottom: 1px solid var(--graphite);
+}
+
 .statusbar-ping {
   font-size: 11px;
   color: var(--fog);
