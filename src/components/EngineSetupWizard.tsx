@@ -407,7 +407,7 @@ function Wizard({ onClose }: { onClose: () => void }) {
             type="error"
             showIcon
             style={{ marginTop: 12 }}
-            message="Virtualization is disabled"
+            title="Virtualization is disabled"
             description="WSL2 requires hardware virtualization. Enable Intel VT-x or AMD SVM in your firmware (BIOS/UEFI), restart, then re-check. On managed devices, contact your IT administrator."
             action={
               <Button size="small" icon={<ReloadOutlined />} onClick={() => void env.refetch()}>
@@ -420,7 +420,7 @@ function Wizard({ onClose }: { onClose: () => void }) {
             type="warning"
             showIcon
             style={{ marginTop: 12 }}
-            message="WSL2 is required"
+            title="WSL2 is required"
             description={
               <span>
                 The engine runs inside a lightweight WSL2 Linux environment. Install it from an elevated
@@ -502,7 +502,7 @@ function Wizard({ onClose }: { onClose: () => void }) {
             type="error"
             showIcon
             style={{ marginBottom: 14 }}
-            message="Install failed"
+            title="Install failed"
             description={error}
           />
         ) : null}

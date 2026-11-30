@@ -33,14 +33,47 @@ type RowAnim = {
 
 const RowAnimContext = createContext<RowAnim | null>(null);
 
-type TreeRowProps = HTMLAttributes<HTMLTableRowElement> & { treeAnim?: RowAnim };
+type GroupCaret = { open: boolean; toggle: () => void };
 
-function TreeRow({ treeAnim, ...props }: TreeRowProps) {
+const GroupCaretContext = createContext<GroupCaret | null>(null);
+
+type TreeRowProps = HTMLAttributes<HTMLTableRowElement> & { treeAnim?: RowAnim; treeGroup?: GroupCaret };
+
+function TreeRow({ treeAnim, treeGroup, ...props }: TreeRowProps) {
+  if (treeGroup) {
+    return (
+      <GroupCaretContext.Provider value={treeGroup}>
+        <tr {...props} />
+      </GroupCaretContext.Provider>
+    );
+  }
   if (!treeAnim) return <tr {...props} />;
   return (
     <RowAnimContext.Provider value={treeAnim}>
       <tr {...props} />
     </RowAnimContext.Provider>
+  );
+}
+
+function TreeExpandIcon() {
+  const group = useContext(GroupCaretContext);
+  if (!group) return null;
+  const { open, toggle } = group;
+  return (
+    <CaretRightOutlined
+      onClick={(event) => {
+        event.stopPropagation();
+        toggle();
+      }}
+      style={{
+        cursor: "pointer",
+        fontSize: 12,
+        color: "var(--fog)",
+        marginRight: 2,
+        transform: open ? "rotate(90deg)" : "none",
+        transition: "transform 0.25s cubic-bezier(0.22, 1, 0.36, 1)",
+      }}
+    />
   );
 }
 
@@ -79,7 +112,7 @@ function TreeCell({ children, className, ...props }: TdHTMLAttributes<HTMLTableC
   );
 }
 
-const TREE_COMPONENTS = { body: { row: TreeRow, cell: TreeCell } };
+const TREE_COMPONENTS = { ExpandIcon: TreeExpandIcon, body: { row: TreeRow, cell: TreeCell } };
 
 function childrenOf<T>(row: T): readonly T[] {
   const children = (row as { children?: readonly T[] }).children;
@@ -149,26 +182,16 @@ export function useAnimatedTree<T extends { key: Key }>({
     expandedRowKeys: [...expanded, ...closing],
     rowExpandable: isGroup,
     indentSize: 20,
-    expandIcon: ({ record }) =>
-      isGroup(record) ? (
-        <CaretRightOutlined
-          onClick={(event) => {
-            event.stopPropagation();
-            toggle(record.key);
-          }}
-          style={{
-            cursor: "pointer",
-            fontSize: 12,
-            color: "var(--fog)",
-            marginRight: 2,
-            transform: expanded.includes(record.key) ? "rotate(90deg)" : "none",
-            transition: "transform 0.25s cubic-bezier(0.22, 1, 0.36, 1)",
-          }}
-        />
-      ) : null,
   };
 
   const onRow = (record: T) => {
+    if (isGroup(record)) {
+      const treeGroup: GroupCaret = {
+        open: expanded.includes(record.key),
+        toggle: () => toggle(record.key),
+      };
+      return { treeGroup } as HTMLAttributes<HTMLElement>;
+    }
     const parent = parentOf.get(record.key);
     if (parent === undefined) return {};
     const treeAnim: RowAnim = {

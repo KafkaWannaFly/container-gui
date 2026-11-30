@@ -95,7 +95,7 @@ export function useDockerEvents(quiet = false) {
       if (!quiet && lastStandby.current !== status.message) {
         lastStandby.current = status.message ?? null;
         notification.error({
-          message: "Docker engine unreachable",
+          title: "Docker engine unreachable",
           description: status.message ?? "Retrying in the background…",
           placement: "bottomRight",
         });

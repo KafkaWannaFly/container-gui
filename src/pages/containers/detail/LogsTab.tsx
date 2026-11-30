@@ -335,7 +335,7 @@ export default function LogsTab({ ctr }: TabProps) {
           type="warning"
           showIcon
           style={{ marginBottom: 12 }}
-          message="Logs unavailable"
+          title="Logs unavailable"
           description={`${ended.error}${
             ctr.HostConfig?.LogConfig?.Type ? ` (log driver: ${ctr.HostConfig.LogConfig.Type})` : ""
           }`}
