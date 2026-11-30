@@ -15,8 +15,9 @@ import {
 } from "antd";
 import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { queryKeys } from "../lib/queryClient";
+import { queryKeys, resetEngineQueries } from "../lib/queryClient";
 import { getEnvironmentReport, installEngine } from "../services/tauriApi";
+import { useConnectionStore } from "../stores/connectionStore";
 import type { EnvironmentReport, InstallEngine, InstallEvent } from "../types/docker";
 import {
   CheckOutlined,
@@ -112,7 +113,7 @@ export default function EngineSetupWizard({ open, onClose }: Props) {
 }
 
 function Wizard({ onClose }: { onClose: () => void }) {
-  const { message } = App.useApp();
+  const { message, modal } = App.useApp();
   const queryClient = useQueryClient();
   const navigate = useNavigate();
 
@@ -164,6 +165,22 @@ function Wizard({ onClose }: { onClose: () => void }) {
     onClose();
   };
 
+  // Closing mid-install cancels it, so ask first.
+  const requestClose = () => {
+    if (!installing) {
+      handleClose();
+      return;
+    }
+    modal.confirm({
+      title: "Cancel the install?",
+      content: "Closing stops the install that is in progress.",
+      okText: "Stop install",
+      okButtonProps: { danger: true },
+      cancelText: "Keep installing",
+      onOk: handleClose,
+    });
+  };
+
   const selectEngine = (next: InstallEngine) => {
     setEngine(next);
     setUnitName(ENGINE_META[next].defaultUnit);
@@ -171,12 +188,10 @@ function Wizard({ onClose }: { onClose: () => void }) {
   };
 
   const invalidateConnected = () => {
-    void queryClient.invalidateQueries({ queryKey: queryKeys.status() });
-    void queryClient.invalidateQueries({ queryKey: queryKeys.installedEndpoint() });
-    void queryClient.invalidateQueries({ queryKey: queryKeys.containersPrefix() });
-    void queryClient.invalidateQueries({ queryKey: queryKeys.images() });
-    void queryClient.invalidateQueries({ queryKey: queryKeys.volumes() });
-    void queryClient.invalidateQueries({ queryKey: queryKeys.system() });
+    // The session now runs on the freshly installed engine: drop the stale
+    // dropdown pick so the status bar follows the live endpoint.
+    useConnectionStore.getState().select(null);
+    void resetEngineQueries(queryClient);
     void queryClient.invalidateQueries({ queryKey: queryKeys.environment() });
   };
 
@@ -209,6 +224,7 @@ function Wizard({ onClose }: { onClose: () => void }) {
   };
 
   const beginInstall = () => {
+    if (disposeRef.current) return;
     const name = (targetDistro ?? unitName).trim();
     if (!name) {
       message.warning("Give the machine/distribution a name first.");
@@ -348,7 +364,7 @@ function Wizard({ onClose }: { onClose: () => void }) {
     ) : (
       <div style={{ display: "flex", justifyContent: "flex-end", gap: 8 }}>
         <Button onClick={() => setStep(1)}>Back</Button>
-        <Button type="primary" icon={<CloudDownloadOutlined />} onClick={beginInstall}>
+        <Button type="primary" icon={<CloudDownloadOutlined />} disabled={installing} onClick={beginInstall}>
           {error ? "Retry install" : "Begin install"}
         </Button>
       </div>
@@ -621,11 +637,12 @@ function Wizard({ onClose }: { onClose: () => void }) {
   return (
     <Modal
       open
-      onCancel={handleClose}
+      onCancel={requestClose}
       title="Set up container engine"
       width={680}
       footer={footer}
       mask={{ closable: false }}
+      keyboard={!installing}
       destroyOnHidden
     >
       <Steps

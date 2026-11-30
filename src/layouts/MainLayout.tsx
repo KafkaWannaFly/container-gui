@@ -115,7 +115,7 @@ function CommandButton() {
 
 function EndpointDropUp({ children, header }: { children: ReactNode; header: ReactNode }) {
   const navigate = useNavigate();
-  const { options, value, switchTo, probeEndpoints } = useEndpointSwitcher();
+  const { options, value, switchTo, onDropdownOpenChange } = useEndpointSwitcher();
 
   return (
     <Dropdown
@@ -127,9 +127,7 @@ function EndpointDropUp({ children, header }: { children: ReactNode; header: Rea
           {menu}
         </div>
       )}
-      onOpenChange={(open) => {
-        if (open) probeEndpoints();
-      }}
+      onOpenChange={onDropdownOpenChange}
       menu={{
         selectable: true,
         selectedKeys: value ? [value] : [],
@@ -182,8 +180,8 @@ export default function MainLayout() {
   const showSpinner = status == null && !preferences;
 
   // The settings dropdown can pick an endpoint whose engine is down; the
-  // session then keeps the previous engine, so the bar shows the pick and
-  // whether it is the one actually linked.
+  // session then targets the pick in standby. The bar shows the pick and,
+  // while a switch is in flight, whether the session has caught up with it.
   const selected = useConnectionStore((state) => state.selection);
   const shownEndpoint = selected?.endpoint ?? status?.endpoint ?? null;
   const linked = selected == null || selected.endpoint === status?.endpoint;
@@ -283,7 +281,9 @@ export default function MainLayout() {
                 <Spin />
               </div>
             ) : (
-              <Outlet />
+              // Remount pages on endpoint switch so open streams restart
+              // against the new engine.
+              <Outlet key={status?.endpoint ?? ""} />
             )}
           </div>
         </main>
@@ -324,7 +324,7 @@ export default function MainLayout() {
                       </div>
                     ) : (
                       <div className="ping-bad">
-                        Not connected · still using {endpointOrigin(status.endpoint, status.os)}
+                        Not connected · session is on {endpointOrigin(status.endpoint, status.os)}
                       </div>
                     )}
                   </div>

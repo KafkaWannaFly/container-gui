@@ -1,7 +1,7 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useCallback, useMemo, useRef, useState } from "react";
+import { useMutation, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useCallback, useMemo, useState } from "react";
 import { endpointOrigin } from "../lib/endpointOrigin";
-import { queryKeys } from "../lib/queryClient";
+import { queryKeys, resetEngineQueries } from "../lib/queryClient";
 import {
   getDockerStatus,
   getInstalledEndpoint,
@@ -30,6 +30,26 @@ export function kindFromHost(host: string): ConnectionConfig["kind"] {
   return "unix";
 }
 
+const PROBE_STALE_MS = 30_000;
+const PROBE_TIMEOUT_MS = 5_000;
+
+/** Reported engine OS behind `host`, or null when nothing answers in time. */
+async function probeEndpoint(host: string): Promise<string | null> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const timeout = new Promise<null>((resolve) => {
+    timer = setTimeout(() => resolve(null), PROBE_TIMEOUT_MS);
+  });
+  try {
+    const result = await Promise.race([testConnection({ kind: kindFromHost(host), value: host }), timeout]);
+    return result && result.state === "connected" && result.os ? result.os : null;
+  } catch {
+    // Unreachable endpoints keep their derived origin label.
+    return null;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 export interface EndpointOption {
   value: string;
   label: string;
@@ -49,6 +69,9 @@ export function useEndpointSwitcher() {
   const setSelection = useConnectionStore((state) => state.select);
   const customEndpoints = useConnectionStore((state) => state.customEndpoints);
   const removedEndpoints = useConnectionStore((state) => state.removedEndpoints);
+  const beginSwitch = useConnectionStore((state) => state.beginSwitch);
+  // Probes run only while this instance's dropdown is open.
+  const [probing, setProbing] = useState(false);
 
   const contexts = useQuery({ queryKey: queryKeys.contexts(), queryFn: listDockerContexts });
   const status = useQuery({ queryKey: queryKeys.status(), queryFn: getDockerStatus });
@@ -56,111 +79,82 @@ export function useEndpointSwitcher() {
 
   const endpoint = status.data?.endpoint;
 
-  // Engine identity learned by probing endpoints on demand (host -> reported
-  // OS from `docker info`). Kept in component state only: endpoints like a TCP
-  // loopback port can be re-pointed at another engine externally, so nothing
-  // is cached longer than this view lives.
-  const [probedOs, setProbedOs] = useState<Record<string, string>>({});
-  const probing = useRef(new Map<string, Promise<void>>());
+  // Every listed endpoint with the raw names it is known by, in display order.
+  const entries = useMemo(() => {
+    const removed = new Set(removedEndpoints);
+    const byHost = new Map<string, (string | undefined)[]>();
+    const put = (host: string, raw?: string) => {
+      if (removed.has(host)) return;
+      const names = byHost.get(host);
+      if (names) names.push(raw);
+      else byHost.set(host, [raw]);
+    };
+    if (installed.data) put(installed.data, "Installed");
+    for (const ctx of contexts.data ?? []) put(ctx.host, ctx.name);
+    for (const host of customEndpoints) put(host);
+    if (endpoint && !byHost.has(endpoint)) put(endpoint);
+    return Array.from(byHost, ([host, names]) => ({ host, names }));
+  }, [contexts.data, customEndpoints, removedEndpoints, endpoint, installed.data]);
 
-  // Real engine OS per endpoint: the live connection is freshest, then the
-  // background probes triggered by opening the dropdown.
+  // Engine identity learned by probing each endpoint (host -> reported OS from
+  // `docker info`). Cached briefly only: endpoints like a TCP loopback port can
+  // be re-pointed at another engine externally.
+  const probedOs = useQueries({
+    queries: entries.map(({ host }) => ({
+      queryKey: queryKeys.endpointProbe(host),
+      queryFn: () => probeEndpoint(host),
+      staleTime: PROBE_STALE_MS,
+      retry: false,
+      enabled: probing,
+    })),
+    combine: (results) => results.map((probe) => probe.data ?? null),
+  });
+
+  // Real engine OS per endpoint: the live connection is freshest, then probes.
+
   const engineOs = useMemo(() => {
-    const map = new Map<string, string>(Object.entries(probedOs));
+    const map = new Map<string, string>();
+    entries.forEach(({ host }, index) => {
+      const os = probedOs[index];
+      if (os) map.set(host, os);
+    });
     const live = status.data;
-    if (live && live.state === "connected" && live.os) {
-      map.set(live.endpoint, live.os);
-    }
+    if (live && live.state === "connected" && live.os) map.set(live.endpoint, live.os);
     return map;
-  }, [status.data, probedOs]);
+  }, [entries, probedOs, status.data]);
 
   const options = useMemo(() => {
-    const removed = new Set(removedEndpoints);
     const connected = status.data?.state === "connected";
-    const byHost = new Map<string, EndpointOption>();
-
-    // Prefer a meaningful CLI context name; generic ones ("default", "Installed")
-    // are replaced with the origin derived from the connection string.
-    const shownName = (host: string, raw?: string) => {
+    return entries.map(({ host, names }): EndpointOption => {
+      // Prefer meaningful CLI context names; generic ones ("default",
+      // "Installed") are replaced with the origin derived from the host.
       const origin = endpointOrigin(host, engineOs.get(host));
-      return raw && !GENERIC_CONTEXT_NAMES.has(raw.toLowerCase()) ? raw : origin;
-    };
-
-    const put = (host: string, name: string) => {
-      const existing = byHost.get(host);
-      if (existing) {
-        if (existing.name !== name && !existing.name.split(", ").includes(name)) {
-          existing.name = `${existing.name}, ${name}`;
-        }
-        existing.label = `${existing.name} · ${host}`;
-        return;
+      const shown: string[] = [];
+      for (const raw of names) {
+        const name = raw && !GENERIC_CONTEXT_NAMES.has(raw.toLowerCase()) ? raw : origin;
+        if (!shown.includes(name)) shown.push(name);
       }
-      byHost.set(host, {
+      const name = shown.join(", ");
+      return {
         value: host,
         label: `${name} · ${host}`,
         name,
         host,
         // Green when the engine behind this endpoint answered a probe; the
-        // live session's endpoint always has. Gray when nothing answered —
+        // live session's endpoint always has. Gray when nothing answered -
         // even if it is the endpoint currently picked.
         reachable: engineOs.has(host) || (connected && host === endpoint),
-      });
-    };
+      };
+    });
+  }, [entries, engineOs, status.data?.state, endpoint]);
 
-    const saved = installed.data;
-    if (saved && !removed.has(saved)) {
-      put(saved, shownName(saved, "Installed"));
-    }
+  const onDropdownOpenChange = useCallback((open: boolean) => setProbing(open), []);
 
-    for (const ctx of contexts.data ?? []) {
-      if (removed.has(ctx.host)) continue;
-      put(ctx.host, shownName(ctx.host, ctx.name));
-    }
-
-    for (const host of customEndpoints) {
-      if (removed.has(host)) continue;
-      put(host, shownName(host));
-    }
-
-    if (endpoint && !removed.has(endpoint) && !byHost.has(endpoint)) {
-      put(endpoint, shownName(endpoint));
-    }
-
-    return Array.from(byHost.values());
-  }, [
-    contexts.data,
-    customEndpoints,
-    removedEndpoints,
-    endpoint,
-    installed.data,
-    engineOs,
-    status.data?.state,
-  ]);
-
-  // Probe every listed endpoint the app has not identified yet, so labels show
-  // the engine that actually answers each connection string right now.
-  const probeEndpoints = useCallback(() => {
-    for (const option of options) {
-      const host = option.host;
-      if (engineOs.has(host) || probing.current.has(host)) continue;
-      const probe = testConnection({ kind: kindFromHost(host), value: host })
-        .then((result) => {
-          if (result.state === "connected" && result.os) {
-            const os = result.os;
-            setProbedOs((prev) => (prev[host] === os ? prev : { ...prev, [host]: os }));
-          }
-        })
-        .catch(() => {
-          // Unreachable endpoints keep their derived origin label.
-        })
-        .finally(() => {
-          probing.current.delete(host);
-        });
-      probing.current.set(host, probe);
-    }
-  }, [options, engineOs]);
-
-  const resetProbes = useCallback(() => setProbedOs({}), []);
+  // Forget learned engine identities so the next dropdown open re-probes.
+  const resetProbes = useCallback(
+    () => queryClient.removeQueries({ queryKey: [queryKeys.endpointProbe("")[0]] }),
+    [queryClient],
+  );
 
   const picked = selection?.endpoint;
   const value =
@@ -177,35 +171,34 @@ export function useEndpointSwitcher() {
     setSelection({ endpoint: next, name });
   };
 
-  const refreshConnectionQueries = () => {
-    void queryClient.invalidateQueries({ queryKey: queryKeys.installedEndpoint() });
-    void queryClient.invalidateQueries({ queryKey: queryKeys.containersPrefix() });
-    void queryClient.invalidateQueries({ queryKey: queryKeys.images() });
-    void queryClient.invalidateQueries({ queryKey: queryKeys.volumes() });
-    void queryClient.invalidateQueries({ queryKey: queryKeys.system() });
-  };
+  // Settings and the status bar each own a hook instance; the sequence number
+  // lives in the shared store so a late reply to an older pick is ignored.
+  const isLatest = (seq: number) => useConnectionStore.getState().switchSeq === seq;
 
   const applyMutation = useMutation({
-    mutationFn: (config: ConnectionConfig) => switchDockerEndpoint(config),
-    onSuccess: (result) => {
-      selectEndpoint(result.endpoint);
+    mutationFn: ({ config }: { config: ConnectionConfig; seq: number }) => switchDockerEndpoint(config),
+    onSuccess: (result, { seq }) => {
+      if (!isLatest(seq)) return;
+      void resetEngineQueries(queryClient);
       queryClient.setQueryData(queryKeys.status(), result);
-      refreshConnectionQueries();
+      selectEndpoint(result.endpoint);
     },
-    onError: () => {
-      // The pick is applied even when the engine is down: the session now
-      // targets it, so drop every cache filled from the previous engine.
-      void queryClient.invalidateQueries({ queryKey: queryKeys.status() });
-      refreshConnectionQueries();
+    onError: (_err, { seq }) => {
+      if (!isLatest(seq)) return;
+      // The backend applies the pick even when its engine is down: the
+      // session now targets it in standby (no engine), so every cache filled
+      // from the previous engine is stale.
+      void resetEngineQueries(queryClient);
     },
   });
 
   // Picking an endpoint connects to it right away; no separate apply step.
-  // A failed switch keeps the previous engine connected but leaves the pick
-  // selected, so any endpoint can be chosen before its engine is up.
+  // A failed switch leaves the session on the pick in standby, so any
+  // endpoint can be chosen before its engine is up.
   const switchTo = (next: string) => {
     selectEndpoint(next);
-    applyMutation.mutate({ kind: kindFromHost(next), value: next });
+    const seq = beginSwitch();
+    applyMutation.mutate({ config: { kind: kindFromHost(next), value: next }, seq });
   };
 
   return {
@@ -213,7 +206,7 @@ export function useEndpointSwitcher() {
     value,
     switchTo,
     switching: applyMutation.isPending,
-    probeEndpoints,
+    onDropdownOpenChange,
     resetProbes,
     contexts,
     status,

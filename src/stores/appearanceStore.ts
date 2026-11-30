@@ -9,7 +9,7 @@ import {
   type ThemeId,
   ThemeIdSchema,
 } from "../theme/antdTheme";
-import { readLegacyJSON, zodStorage } from "./persist";
+import { migrateWith, readLegacyJSON, retireLegacyKeys, zodStorage } from "./persist";
 
 interface AppearanceState {
   themeId: ThemeId;
@@ -19,15 +19,17 @@ interface AppearanceState {
 }
 
 const AppearanceSchema = z.object({
-  themeId: ThemeIdSchema,
-  iconPackId: IconPackIdSchema,
+  themeId: ThemeIdSchema.catch(DEFAULT_THEME_ID),
+  iconPackId: IconPackIdSchema.catch(DEFAULT_ICON_PACK_ID),
 });
+const PERSIST_VERSION = 1;
+const LEGACY_KEYS = ["theme", "icon-pack"] as const;
 
 // Preferences originally lived under separate keys; read them once so the
 // first launch after this refactor keeps the user's choices.
 const legacy = {
-  themeId: readLegacyJSON("theme", ThemeIdSchema) ?? DEFAULT_THEME_ID,
-  iconPackId: readLegacyJSON("icon-pack", IconPackIdSchema) ?? DEFAULT_ICON_PACK_ID,
+  themeId: readLegacyJSON(LEGACY_KEYS[0], ThemeIdSchema) ?? DEFAULT_THEME_ID,
+  iconPackId: readLegacyJSON(LEGACY_KEYS[1], IconPackIdSchema) ?? DEFAULT_ICON_PACK_ID,
 };
 
 /** Theme and icon-pack selection, persisted across sessions. */
@@ -40,8 +42,12 @@ export const useAppearanceStore = create<AppearanceState>()(
     }),
     {
       name: "cgui:appearance",
-      storage: zodStorage(AppearanceSchema),
+      version: PERSIST_VERSION,
+      storage: zodStorage(AppearanceSchema, PERSIST_VERSION),
+      migrate: migrateWith(AppearanceSchema, () => legacy),
       partialize: (state) => ({ themeId: state.themeId, iconPackId: state.iconPackId }),
     },
   ),
 );
+
+retireLegacyKeys(useAppearanceStore, LEGACY_KEYS);

@@ -151,6 +151,13 @@ function openStream<T>(
       // log plugin so they also land in the log file in release builds.
       const detail = `${JSON.stringify(raw)} :: ${JSON.stringify(parsed.error.issues)}`;
       void logger.warn(`[${cmd}] malformed stream message dropped: ${detail}`);
+      // A malformed terminal event would otherwise leave the caller waiting
+      // forever for an end that already happened.
+      const kind = typeof raw === "object" && raw !== null ? (raw as { kind?: unknown }).kind : undefined;
+      if (kind === "end" || kind === "exit") {
+        active = false;
+        onError?.(new Error(`Malformed ${String(kind)} event from ${cmd}`));
+      }
     }
   };
   timedInvoke(cmd, { ...args, streamId, [channelArg]: channel }, { stream: true }).catch((err) => {

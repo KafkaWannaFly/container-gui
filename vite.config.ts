@@ -132,7 +132,7 @@ export default defineConfig(() => ({
   clearScreen: false,
   // Bundles ship inside the desktop app and load from disk, so large chunks are fine.
   build: {
-    chunkSizeWarningLimit: 2000,
+    chunkSizeWarningLimit: 1000,
   },
   // 2. tauri expects a fixed port, fail if that port is not available
   server: {

@@ -1,40 +1,52 @@
 import { z } from "zod";
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
-import { readLegacyJSON, zodStorage } from "./persist";
-
-const LogsPreferencesSchema = z.object({
-  stamps: z.string(),
-  wrap: z.boolean(),
-  pretty: z.boolean(),
-});
+import { useShallow } from "zustand/react/shallow";
+import { migrateWith, readLegacyJSON, retireLegacyKeys, zodStorage } from "./persist";
 
 const ImageViewSchema = z.enum(["dockerfile", "layers"]);
 const ImageLayersSchema = z.enum(["table", "raw"]);
 
+const DEFAULTS = {
+  logs: { stamps: "local", wrap: true, pretty: true },
+  image: { view: "dockerfile" as const, layers: "table" as const, wrap: false },
+  files: { hidden: false, wrap: false },
+  exec: { cheatsheet: true },
+  sections: {} as Record<string, string[]>,
+};
+
+// Every field falls back to its default on its own, so one bad value does not
+// discard the rest of the saved preferences.
+const LogsPreferencesSchema = z.object({
+  stamps: z.string().catch(DEFAULTS.logs.stamps),
+  wrap: z.boolean().catch(DEFAULTS.logs.wrap),
+  pretty: z.boolean().catch(DEFAULTS.logs.pretty),
+});
+
 const ImagePreferencesSchema = z.object({
-  view: ImageViewSchema,
-  layers: ImageLayersSchema,
-  wrap: z.boolean(),
+  view: ImageViewSchema.catch(DEFAULTS.image.view),
+  layers: ImageLayersSchema.catch(DEFAULTS.image.layers),
+  wrap: z.boolean().catch(DEFAULTS.image.wrap),
 });
 
 const FilesPreferencesSchema = z.object({
-  hidden: z.boolean(),
-  wrap: z.boolean(),
+  hidden: z.boolean().catch(DEFAULTS.files.hidden),
+  wrap: z.boolean().catch(DEFAULTS.files.wrap),
 });
 
 const ExecPreferencesSchema = z.object({
-  cheatsheet: z.boolean(),
+  cheatsheet: z.boolean().catch(DEFAULTS.exec.cheatsheet),
 });
 
 const PreferencesSchema = z.object({
-  logs: LogsPreferencesSchema,
-  image: ImagePreferencesSchema,
-  files: FilesPreferencesSchema,
-  exec: ExecPreferencesSchema,
-  sections: z.record(z.string(), z.array(z.string())),
+  logs: LogsPreferencesSchema.catch(DEFAULTS.logs),
+  image: ImagePreferencesSchema.catch(DEFAULTS.image),
+  files: FilesPreferencesSchema.catch(DEFAULTS.files),
+  exec: ExecPreferencesSchema.catch(DEFAULTS.exec),
+  sections: z.record(z.string(), z.array(z.string())).catch(DEFAULTS.sections),
 });
 
+const PERSIST_VERSION = 1;
 export type LogsPreferences = z.infer<typeof LogsPreferencesSchema>;
 export type ImageView = z.infer<typeof ImageViewSchema>;
 export type ImageLayers = z.infer<typeof ImageLayersSchema>;
@@ -53,14 +65,6 @@ interface PreferencesState extends Preferences {
   /** Replace the closed-section list for a page scope. */
   setSections: (scope: string, ids: string[]) => void;
 }
-
-const DEFAULTS: Preferences = {
-  logs: { stamps: "local", wrap: true, pretty: true },
-  image: { view: "dockerfile", layers: "table", wrap: false },
-  files: { hidden: false, wrap: false },
-  exec: { cheatsheet: true },
-  sections: {},
-};
 
 const LEGACY_SECTION_SCOPES = [
   "info.sections",
@@ -119,7 +123,9 @@ export const usePreferencesStore = create<PreferencesState>()(
     }),
     {
       name: "cgui:preferences",
-      storage: zodStorage(PreferencesSchema),
+      version: PERSIST_VERSION,
+      storage: zodStorage(PreferencesSchema, PERSIST_VERSION),
+      migrate: migrateWith(PreferencesSchema, () => legacy),
       partialize: (state) => ({
         logs: state.logs,
         image: state.image,
@@ -131,26 +137,31 @@ export const usePreferencesStore = create<PreferencesState>()(
   ),
 );
 
+retireLegacyKeys(usePreferencesStore, [
+  "logs.timestamps",
+  "logs.wrap",
+  "logs.pretty",
+  "image.view",
+  "image.layers",
+  "image.wrap",
+  "files.hidden",
+  "files.wrap",
+  "exec.cheatsheet",
+  ...LEGACY_SECTION_SCOPES,
+]);
+
 export function useLogsPreferences() {
-  const logs = usePreferencesStore((state) => state.logs);
-  const setLogs = usePreferencesStore((state) => state.setLogs);
-  return { ...logs, setLogs };
+  return usePreferencesStore(useShallow((state) => ({ ...state.logs, setLogs: state.setLogs })));
 }
 
 export function useImagePreferences() {
-  const image = usePreferencesStore((state) => state.image);
-  const setImage = usePreferencesStore((state) => state.setImage);
-  return { ...image, setImage };
+  return usePreferencesStore(useShallow((state) => ({ ...state.image, setImage: state.setImage })));
 }
 
 export function useFilesPreferences() {
-  const files = usePreferencesStore((state) => state.files);
-  const setFiles = usePreferencesStore((state) => state.setFiles);
-  return { ...files, setFiles };
+  return usePreferencesStore(useShallow((state) => ({ ...state.files, setFiles: state.setFiles })));
 }
 
 export function useExecPreferences() {
-  const exec = usePreferencesStore((state) => state.exec);
-  const setExec = usePreferencesStore((state) => state.setExec);
-  return { ...exec, setExec };
+  return usePreferencesStore(useShallow((state) => ({ ...state.exec, setExec: state.setExec })));
 }

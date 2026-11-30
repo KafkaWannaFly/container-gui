@@ -68,7 +68,7 @@ export default function SettingsPage() {
   const theme = getTheme(themeId);
   const iconPack = getIconPack(iconPackId);
   // Shared with the status bar drop-up: both follow the same stored pick.
-  const { options, value, switchTo, switching, probeEndpoints, resetProbes, contexts, status } =
+  const { options, value, switchTo, switching, onDropdownOpenChange, resetProbes, contexts, status } =
     useEndpointSwitcher();
   const addEndpoint = useConnectionStore((state) => state.addEndpoint);
   const removeEndpoint = useConnectionStore((state) => state.removeEndpoint);
@@ -100,7 +100,7 @@ export default function SettingsPage() {
   return (
     <div className="page">
       <EngineSetupWizard open={setupOpen} onClose={() => setSetupOpen(false)} />
-      {status.data && status.data.state !== "connected" ? (
+      {status.isError || status.data?.state === "standby" || status.data?.state === "error" ? (
         <div className="card">
           <div className="section-title">Container engine</div>
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 16 }}>
@@ -128,9 +128,7 @@ export default function SettingsPage() {
               value={value || undefined}
               placeholder="Select or add a Docker endpoint"
               onChange={switchTo}
-              onOpenChange={(open) => {
-                if (open) probeEndpoints();
-              }}
+              onOpenChange={onDropdownOpenChange}
               options={options}
               labelRender={({ value: val }) => {
                 const opt = options.find((o) => o.value === val);
