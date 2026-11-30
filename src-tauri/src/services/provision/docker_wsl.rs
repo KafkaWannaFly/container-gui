@@ -23,7 +23,18 @@ use crate::services::infrastructure::IEventSink;
 const TOTAL: u32 = 4;
 const ALPINE_RELEASES: &str =
     "https://dl-cdn.alpinelinux.org/alpine/latest-stable/releases/x86_64/";
+const ALPINE_RELEASES_YAML: &str =
+    "https://dl-cdn.alpinelinux.org/alpine/latest-stable/releases/x86_64/latest-releases.yaml";
+/// dockerd listen addresses. SECURITY: the TCP endpoint is plain HTTP with
+/// no TLS and no authentication — anyone who can reach it is effectively
+/// root in the distro. It must stay bound to 127.0.0.1 (WSL2 forwards
+/// loopback to the Windows host only), never 0.0.0.0. The install log warns
+/// about this. Embedded verbatim in the wsl.conf shell/sed scripts, so it
+/// must not contain quotes, backslashes or newlines (see [`merge_wsl_conf`]).
 const DOCKERD_HOSTS: &str = "-H unix:///var/run/docker.sock -H tcp://127.0.0.1:2375";
+/// How long a cold dockerd (starting its managed containerd) may take to
+/// serve the API.
+const DAEMON_READY_TIMEOUT: Duration = Duration::from_secs(45);
 
 pub(super) async fn install(ctx: &InstallCtx, req: &InstallRequest) -> AppResult<String> {
     // Which distro, and where it comes from.
@@ -62,12 +73,9 @@ pub(super) async fn install(ctx: &InstallCtx, req: &InstallRequest) -> AppResult
                 format!("Alpine distribution '{distro}' already registered — skipping import"),
             );
         } else {
-            let url = alpine_rootfs_url(ctx).await?;
-            let filename = url
-                .rsplit('/')
-                .next()
-                .unwrap_or("rootfs.tar.gz")
-                .to_string();
+            let rootfs = alpine_rootfs(ctx).await?;
+            let filename = rootfs.file;
+            let url = format!("{ALPINE_RELEASES}{filename}");
             distro = derive_alpine_name(&filename).ok_or_else(|| {
                 AppError::Message(format!(
                     "Could not derive an Alpine version from '{filename}'"
@@ -80,7 +88,11 @@ pub(super) async fn install(ctx: &InstallCtx, req: &InstallRequest) -> AppResult
             let adapter = Arc::new(DownloadAdapter {
                 sink: ctx.sink.clone(),
             });
-            ctx.downloader.download(&url, &tarball, adapter).await?;
+            ctx.track(|c| c.tarball = Some(tarball.clone()));
+            ctx.downloader
+                .download(&url, &tarball, Some(&rootfs.sha256), adapter)
+                .await?;
+            ctx.line("stdout", format!("Verified SHA-256 {}", rootfs.sha256));
 
             let install_dir = ctx.data_dir.join("wsl").join(&distro);
             // wsl --import does not create the install location (nor its
@@ -90,8 +102,9 @@ pub(super) async fn install(ctx: &InstallCtx, req: &InstallRequest) -> AppResult
                 .map_err(|err| {
                     AppError::Message(format!("Could not create {}: {err}", install_dir.display()))
                 })?;
-            let code = ctx
-                .run_stream(
+            ctx.track(|c| c.creating_distro = Some(distro.clone()));
+            let (code, output) = ctx
+                .run_stream_tail(
                     "wsl.exe",
                     &args(&[
                         "--import",
@@ -104,27 +117,36 @@ pub(super) async fn install(ctx: &InstallCtx, req: &InstallRequest) -> AppResult
                 )
                 .await?;
             if code != 0 {
-                return Err(AppError::Message(format!(
-                    "wsl --import exited with {code}"
+                return Err(AppError::Message(with_output(
+                    format!("wsl --import exited with {code}"),
+                    &output,
                 )));
             }
+            ctx.track(|c| c.creating_distro = None);
+            let _ = tokio::fs::remove_file(&tarball).await;
+            ctx.track(|c| c.tarball = None);
         }
     } else if mode == Some(DockerTargetKind::Install) {
         ctx.line(
             "stdout",
             format!("Registering '{distro}' — wsl --install -d {distro}"),
         );
-        let code = ctx
-            .run_stream(
+        ctx.track(|c| c.creating_distro = Some(distro.clone()));
+        let (code, output) = ctx
+            .run_stream_tail(
                 "wsl.exe",
                 &args(&["--install", "-d", &distro, "--no-launch"]),
             )
             .await?;
         if code != 0 || !distro_exists(ctx, &distro).await {
-            return Err(AppError::Message(format!(
-                "wsl --install -d {distro} failed (exit {code}) — is the name in 'wsl -l -o'?"
+            return Err(AppError::Message(with_output(
+                format!(
+                    "wsl --install -d {distro} failed (exit {code}) — is the name in 'wsl -l -o'?"
+                ),
+                &output,
             )));
         }
+        ctx.track(|c| c.creating_distro = None);
     } else if !distro_exists(ctx, &distro).await {
         return Err(AppError::Message(format!(
             "Distribution '{distro}' was not found on this machine"
@@ -132,6 +154,7 @@ pub(super) async fn install(ctx: &InstallCtx, req: &InstallRequest) -> AppResult
     } else {
         ctx.line("stdout", format!("Using existing distribution '{distro}'"));
     }
+    ctx.track(|c| c.active_distro = Some(distro.clone()));
 
     let (pkg, os_label) = detect_pkg(ctx, &distro).await?;
     ctx.line("stdout", format!("Target: {os_label}"));
@@ -161,6 +184,11 @@ pub(super) async fn install(ctx: &InstallCtx, req: &InstallRequest) -> AppResult
 
     // Phase 2 — configure the loopback API and autostart.
     ctx.phase(2, TOTAL, "Configure API");
+    ctx.line(
+        "stderr",
+        "Warning: the Docker API listens on tcp://127.0.0.1:2375 without TLS or authentication — \
+         any local process on this PC can control the engine (root in the distro)",
+    );
     let script = if systemd {
         &systemd_configure(DOCKERD_HOSTS)
     } else if is_import {
@@ -264,16 +292,29 @@ fn alpine_version_key(name: &str) -> (u32, u32) {
     (major, minor)
 }
 
+/// Docker's official apt repository (signed with Docker's key), per
+/// https://docs.docker.com/engine/install/ubuntu/ and .../debian/.
+/// Ubuntu derivatives use `UBUNTU_CODENAME`; other Debian derivatives fall
+/// back to their own `VERSION_CODENAME`.
 const APT_INSTALL: &str = concat!(
-    "command -v curl >/dev/null 2>&1 || ",
-    "(apt-get update && apt-get install -y curl ca-certificates); ",
-    "curl -fsSL https://get.docker.com -o /tmp/get-docker.sh && sh /tmp/get-docker.sh",
+    "set -e; export DEBIAN_FRONTEND=noninteractive; . /etc/os-release; ",
+    "case \" $ID $ID_LIKE \" in *\" ubuntu \"*) DIST=ubuntu;; *) DIST=debian;; esac; ",
+    "if [ \"$DIST\" = ubuntu ]; then CODENAME=\"${UBUNTU_CODENAME:-$VERSION_CODENAME}\"; ",
+    "else CODENAME=\"$VERSION_CODENAME\"; fi; ",
+    "apt-get update; apt-get install -y ca-certificates curl; ",
+    "install -m 0755 -d /etc/apt/keyrings; ",
+    "curl -fsSL \"https://download.docker.com/linux/$DIST/gpg\" -o /etc/apt/keyrings/docker.asc; ",
+    "chmod a+r /etc/apt/keyrings/docker.asc; ",
+    "echo \"deb [arch=$(dpkg --print-architecture) signed-by=/etc/apt/keyrings/docker.asc] ",
+    "https://download.docker.com/linux/$DIST $CODENAME stable\" ",
+    "> /etc/apt/sources.list.d/docker.list; ",
+    "apt-get update; apt-get install -y docker-ce docker-ce-cli containerd.io",
 );
 
 const APK_INSTALL: &str = concat!(
     "printf '%s\\n' ",
-    "'http://dl-cdn.alpinelinux.org/alpine/latest-stable/main' ",
-    "'http://dl-cdn.alpinelinux.org/alpine/latest-stable/community' ",
+    "'https://dl-cdn.alpinelinux.org/alpine/latest-stable/main' ",
+    "'https://dl-cdn.alpinelinux.org/alpine/latest-stable/community' ",
     "> /etc/apk/repositories && ",
     "apk update && apk add --no-cache docker docker-cli containerd",
 );
@@ -316,7 +357,16 @@ fn write_wsl_conf(hosts: &str) -> String {
 }
 
 /// Existing user distro: add our boot command only when wsl.conf has none.
+///
+/// `hosts` lands inside a single-quoted `sh -c` string, a double-quoted
+/// wsl.conf value and sed `a` text, so quotes, backslashes and newlines
+/// would break out of (or corrupt) the script. `/` is safe: sed's `a` text
+/// is not delimiter-terminated, and `printf` only interprets `%`/`\`.
 fn merge_wsl_conf(hosts: &str) -> String {
+    debug_assert!(
+        !hosts.contains(['\'', '"', '\\', '\n', '%']),
+        "dockerd hosts must not contain quotes, backslashes, newlines or '%'"
+    );
     format!(
         "if [ -f /etc/wsl.conf ] && grep -q '^\\[boot\\]' /etc/wsl.conf; then \
              if grep -qE '^[[:space:]]*command[[:space:]]*=' /etc/wsl.conf; then \
@@ -417,47 +467,96 @@ async fn distro_exists(ctx: &InstallCtx, name: &str) -> bool {
         .any(|distro| distro.eq_ignore_ascii_case(name))
 }
 
-/// Discover the current Alpine minirootfs tarball from the release listing.
-async fn alpine_rootfs_url(ctx: &InstallCtx) -> AppResult<String> {
-    let listing = ctx.downloader.text(ALPINE_RELEASES).await?;
-    let filename = extract_minirootfs(&listing).ok_or_else(|| {
-        AppError::Message("Could not locate an Alpine minirootfs image".to_string())
-    })?;
-    Ok(format!("{ALPINE_RELEASES}{filename}"))
+/// The current Alpine minirootfs tarball and its published checksum.
+#[derive(Debug, PartialEq, Eq)]
+pub(super) struct AlpineRootfs {
+    pub file: String,
+    pub sha256: String,
 }
 
-pub(super) fn extract_minirootfs(listing: &str) -> Option<String> {
-    let start = listing.find("alpine-minirootfs-")?;
-    let rest = &listing[start..];
-    let end = rest.find(".tar.gz")? + ".tar.gz".len();
-    let name = &rest[..end];
-    if name.contains('"') || name.contains(char::is_whitespace) {
-        return None;
-    }
-    Some(name.to_string())
+/// Resolve the current minirootfs from Alpine's release manifest.
+async fn alpine_rootfs(ctx: &InstallCtx) -> AppResult<AlpineRootfs> {
+    let manifest = ctx.downloader.text(ALPINE_RELEASES_YAML).await?;
+    parse_latest_releases(&manifest)
+        .ok_or_else(|| AppError::Message("Could not locate an Alpine minirootfs image".to_string()))
 }
 
-/// dockerd takes a moment to bind; retry the connection briefly.
-async fn connect_tcp(ctx: &InstallCtx) -> AppResult<crate::models::dto::DockerStatusDto> {
-    // A cold dockerd (starting its managed containerd) needs ~20-30s to
-    // serve the API, so allow a generous window.
-    let mut last = None;
-    for _ in 0..45 {
-        match ctx
-            .connect(
-                loopback_tcp_config(),
-                Some("tcp://127.0.0.1:2375".to_string()),
-            )
-            .await
-        {
-            Ok(status) => return Ok(status),
-            Err(err) => {
-                last = Some(err);
-                tokio::time::sleep(Duration::from_millis(1_000)).await;
-            }
+/// Parse `latest-releases.yaml` (a YAML list of flat `key: value` maps)
+/// without a YAML dependency: pick the `flavor: alpine-minirootfs` entry and
+/// return its `file` and `sha256`. Rejects file names that are not a plain
+/// `alpine-minirootfs-*.tar.gz` and checksums that are not 64 hex digits.
+pub(super) fn parse_latest_releases(yaml: &str) -> Option<AlpineRootfs> {
+    let mut entries: Vec<Vec<(String, String)>> = Vec::new();
+    for raw in yaml.lines() {
+        let line = raw.trim_end();
+        let trimmed = line.trim_start();
+        if trimmed == "---" || trimmed.is_empty() || trimmed.starts_with('#') {
+            continue;
+        }
+        let field = if let Some(rest) = trimmed.strip_prefix('-') {
+            entries.push(Vec::new());
+            rest.trim_start()
+        } else {
+            trimmed
+        };
+        let Some((key, value)) = field.split_once(':') else {
+            continue;
+        };
+        let value = value.trim().trim_matches(['"', '\'']).to_string();
+        if let Some(entry) = entries.last_mut() {
+            entry.push((key.trim().to_string(), value));
         }
     }
-    Err(last.unwrap_or_else(|| AppError::Message("dockerd did not become reachable".to_string())))
+    entries.into_iter().find_map(|entry| {
+        let get = |name: &str| {
+            entry
+                .iter()
+                .find(|(key, _)| key == name)
+                .map(|(_, value)| value.clone())
+        };
+        if get("flavor")? != "alpine-minirootfs" {
+            return None;
+        }
+        let file = get("file")?;
+        let sha256 = get("sha256")?.to_ascii_lowercase();
+        let file_ok = file.starts_with("alpine-minirootfs-")
+            && file.ends_with(".tar.gz")
+            && file
+                .chars()
+                .all(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '_' | '-'));
+        let sha_ok = sha256.len() == 64 && sha256.chars().all(|c| c.is_ascii_hexdigit());
+        (file_ok && sha_ok).then_some(AlpineRootfs { file, sha256 })
+    })
+}
+
+/// dockerd takes a moment to bind: poll readiness with throwaway clients
+/// (leaving the session alone), then switch the session over exactly once.
+async fn connect_tcp(ctx: &InstallCtx) -> AppResult<crate::models::dto::DockerStatusDto> {
+    let config = loopback_tcp_config();
+    let deadline = tokio::time::Instant::now() + DAEMON_READY_TIMEOUT;
+    loop {
+        match ctx.ready(&config).await {
+            Ok(_) => break,
+            Err(err) if tokio::time::Instant::now() >= deadline => {
+                return Err(AppError::Message(format!(
+                    "dockerd did not become reachable on 127.0.0.1:2375: {err}"
+                )));
+            }
+            Err(_) => tokio::time::sleep(Duration::from_secs(1)).await,
+        }
+    }
+    ctx.connect(config, Some("tcp://127.0.0.1:2375".to_string()))
+        .await
+}
+
+/// Append captured command output to an error message.
+fn with_output(message: String, output: &str) -> String {
+    let output = output.trim();
+    if output.is_empty() {
+        message
+    } else {
+        format!("{message}:\n{output}")
+    }
 }
 
 /// Forwards download progress into the install event sink.
@@ -479,17 +578,47 @@ mod tests {
     use super::*;
 
     #[test]
-    fn extracts_minirootfs_from_listing() {
-        let html = r#"<a href="alpine-minirootfs-3.20.3-x86_64.tar.gz">alpine-minirootfs-3.20.3-x86_64.tar.gz</a>"#;
+    fn parses_minirootfs_from_release_manifest() {
+        let yaml = "---\n\
+-\n  title: \"Standard\"\n  flavor: alpine-standard\n  file: alpine-standard-3.22.1-x86_64.iso\n  sha256: 1111111111111111111111111111111111111111111111111111111111111111\n\
+-\n  title: \"Mini root filesystem\"\n  branch: v3.22\n  arch: x86_64\n  version: 3.22.1\n  flavor: alpine-minirootfs\n  file: alpine-minirootfs-3.22.1-x86_64.tar.gz\n  sha256: ABCDEF0123456789abcdef0123456789abcdef0123456789abcdef0123456789\n";
         assert_eq!(
-            extract_minirootfs(html).as_deref(),
-            Some("alpine-minirootfs-3.20.3-x86_64.tar.gz")
+            parse_latest_releases(yaml),
+            Some(AlpineRootfs {
+                file: "alpine-minirootfs-3.22.1-x86_64.tar.gz".into(),
+                sha256: "abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789".into(),
+            })
         );
     }
 
     #[test]
-    fn missing_minirootfs_is_none() {
-        assert!(extract_minirootfs("<html>nothing here</html>").is_none());
+    fn rejects_missing_or_unsafe_minirootfs_entries() {
+        assert!(parse_latest_releases("<html>nothing here</html>").is_none());
+        let no_sha =
+            "-\n  flavor: alpine-minirootfs\n  file: alpine-minirootfs-3.22.1-x86_64.tar.gz\n";
+        assert!(parse_latest_releases(no_sha).is_none());
+        let bad_file = format!(
+            "- flavor: alpine-minirootfs\n  file: ../evil.tar.gz\n  sha256: {}\n",
+            "a".repeat(64)
+        );
+        assert!(parse_latest_releases(&bad_file).is_none());
+        let short_sha = "- flavor: alpine-minirootfs\n  file: alpine-minirootfs-3.22.1-x86_64.tar.gz\n  sha256: abc\n";
+        assert!(parse_latest_releases(short_sha).is_none());
+    }
+
+    #[test]
+    fn package_scripts_use_https_and_signed_repos() {
+        assert!(!APK_INSTALL.contains("http://"));
+        assert!(APT_INSTALL.contains("signed-by=/etc/apt/keyrings/docker.asc"));
+        assert!(APT_INSTALL.contains("https://download.docker.com/linux/$DIST/gpg"));
+        assert!(APT_INSTALL.contains("docker-ce docker-ce-cli containerd.io"));
+        assert!(!APT_INSTALL.contains("get.docker.com"));
+    }
+
+    #[test]
+    fn install_errors_include_command_output() {
+        assert_eq!(with_output("failed".into(), "  "), "failed");
+        assert_eq!(with_output("failed".into(), "boom\n"), "failed:\nboom");
     }
 
     #[test]

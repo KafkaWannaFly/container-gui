@@ -109,6 +109,7 @@ pub async fn build(app: &AppHandle, data_dir: &Path) -> Composition {
         .runner(process_runner)
         .downloader(downloader)
         .session(session.clone())
+        .connector(connector.clone())
         .preference(preference.clone())
         .streams(streams.clone())
         .data_dir(data_dir.to_path_buf())

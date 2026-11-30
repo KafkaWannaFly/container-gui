@@ -9,12 +9,14 @@ use std::time::Duration;
 use async_trait::async_trait;
 use futures_util::future::join_all;
 
-use crate::error::AppError;
 use crate::models::dto::{EnvironmentReportDto, PodmanMachineDto, WslDistroDto, WslReportDto};
 use crate::services::infrastructure::{IProcessRunner, ProcessOutput};
 
 /// Booting a stopped distro to probe it must not hang the report.
 const WSL_DOCKER_PROBE_TIMEOUT: Duration = Duration::from_secs(20);
+
+/// `wsl --status` normally answers in well under a second.
+const WSL_STATUS_TIMEOUT: Duration = Duration::from_secs(10);
 
 /// Distros to offer when `wsl -l -o` is unavailable (older wsl.exe builds).
 const POPULAR_FALLBACK: &[&str] = &["Ubuntu-24.04", "Debian"];
@@ -66,15 +68,17 @@ impl IEnvironmentService for EnvironmentService {
 
 impl EnvironmentService {
     async fn probe(&self, program: &str, argv: &[&str]) -> Option<ProcessOutput> {
-        match self.runner.output(program, &args(argv)).await {
-            Ok(out) => Some(out),
-            Err(AppError::ProgramNotFound { .. }) => None,
-            Err(_) => None,
-        }
+        // A missing tool and a failed launch both just mean "not available".
+        self.runner.output(program, &args(argv)).await.ok()
     }
 
     async fn wsl(&self) -> WslReportDto {
-        let Some(status) = self.probe("wsl.exe", &["--status"]).await else {
+        // `wsl --status` can block on a wedged WSL service; bound it.
+        let status = tokio::time::timeout(WSL_STATUS_TIMEOUT, self.probe("wsl.exe", &["--status"]))
+            .await
+            .ok()
+            .flatten();
+        let Some(status) = status else {
             return WslReportDto {
                 installed: false,
                 default_version: None,
@@ -82,11 +86,7 @@ impl EnvironmentService {
                 installables: Vec::new(),
             };
         };
-        let default_version = status.stdout.lines().find_map(|line| {
-            let line = line.trim();
-            let rest = line.strip_prefix("Default Version:")?.trim();
-            rest.parse::<u32>().ok()
-        });
+        let default_version = parse_default_version(&status.stdout);
         let mut distros = self
             .probe("wsl.exe", &["-l", "-v"])
             .await
@@ -195,6 +195,30 @@ impl EnvironmentService {
         let out = self.probe("docker", &["--version"]).await?;
         out.success().then(|| out.stdout.trim().to_string())
     }
+}
+
+/// Parse the default WSL version from `wsl --status` in any UI language:
+/// the label is localized ("Default Version", "Standardversion", ...), so
+/// take the first line whose value after the last colon is exactly 1 or 2.
+/// Lines mentioning "version" win over others (e.g. a distro named "2").
+pub fn parse_default_version(text: &str) -> Option<u32> {
+    let value = |line: &str| -> Option<u32> {
+        let (_, rest) = line.rsplit_once([':', '：'])?;
+        match rest.trim().trim_matches('\0') {
+            "1" => Some(1),
+            "2" => Some(2),
+            _ => None,
+        }
+    };
+    let lines: Vec<&str> = text
+        .lines()
+        .map(|line| line.trim().trim_matches('\0'))
+        .collect();
+    lines
+        .iter()
+        .filter(|line| line.to_lowercase().contains("version"))
+        .find_map(|line| value(line))
+        .or_else(|| lines.iter().find_map(|line| value(line)))
 }
 
 /// Parse `wsl -l -v`: a header row, then `[*] NAME STATE VERSION`. The name
@@ -328,6 +352,21 @@ mod tests {
             parse_installables(text),
             vec!["Ubuntu-26.04", "Ubuntu-24.04", "Debian", "Alpine"]
         );
+    }
+
+    #[test]
+    fn parses_default_version_in_any_language() {
+        assert_eq!(
+            parse_default_version("Default Distribution: Ubuntu\nDefault Version: 2\n"),
+            Some(2)
+        );
+        assert_eq!(
+            parse_default_version("Standarddistribution: Ubuntu\nStandardversion: 1\n"),
+            Some(1)
+        );
+        assert_eq!(parse_default_version("Version par défaut : 2"), Some(2));
+        assert_eq!(parse_default_version("默认版本：2"), Some(2));
+        assert_eq!(parse_default_version("Default Distribution: Ubuntu"), None);
     }
 
     #[test]

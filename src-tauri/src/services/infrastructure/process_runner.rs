@@ -10,13 +10,13 @@ use async_trait::async_trait;
 use tokio::io::{AsyncBufReadExt, AsyncReadExt, BufReader};
 use tokio::process::Command;
 
-/// After the child exits, leftover pipe data gets at most this long to
-/// arrive before the read is cut short (see the pipe-EOF note on the trait).
-const PIPE_GRACE: Duration = Duration::from_millis(1_500);
-
 use crate::error::{AppError, AppResult};
 use crate::models::dto::ProcessLineDto;
 use crate::services::infrastructure::IEventSink;
+
+/// After the child exits, leftover pipe data gets at most this long to
+/// arrive before the read is cut short (see the pipe-EOF note on the trait).
+const PIPE_GRACE: Duration = Duration::from_millis(1_500);
 
 #[cfg(windows)]
 const CREATE_NO_WINDOW: u32 = 0x0800_0000;
@@ -131,8 +131,13 @@ impl IProcessRunner for TokioProcessRunner {
             .map_err(|err| map_io(program, err))?;
         let stdout = child.stdout.take().expect("piped stdout");
         let stderr = child.stderr.take().expect("piped stderr");
-        let mut out_lines = BufReader::new(stdout).lines();
-        let mut err_lines = BufReader::new(stderr).lines();
+        // Raw bytes per line (not `lines()`, which ends the stream on the
+        // first non-UTF-8 byte); `read_until` is cancel-safe because partial
+        // reads stay in the persistent buffers.
+        let mut out_reader = BufReader::new(stdout);
+        let mut err_reader = BufReader::new(stderr);
+        let mut out_buf: Vec<u8> = Vec::new();
+        let mut err_buf: Vec<u8> = Vec::new();
         let mut out_done = false;
         let mut err_done = false;
         // Some tools (notably wsl.exe, which hands work to wslservice) leave
@@ -144,17 +149,21 @@ impl IProcessRunner for TokioProcessRunner {
 
         loop {
             let line = tokio::select! {
-                line = out_lines.next_line(), if !out_done => match line {
-                    Ok(Some(text)) => Some(("stdout", text)),
-                    _ => { out_done = true; None }
+                read = out_reader.read_until(b'\n', &mut out_buf), if !out_done => {
+                    if !matches!(read, Ok(n) if n > 0) {
+                        out_done = true;
+                    }
+                    take_line(&mut out_buf).map(|text| ("stdout", text))
                 },
-                line = err_lines.next_line(), if !err_done => match line {
-                    Ok(Some(text)) => Some(("stderr", text)),
-                    _ => { err_done = true; None }
+                read = err_reader.read_until(b'\n', &mut err_buf), if !err_done => {
+                    if !matches!(read, Ok(n) if n > 0) {
+                        err_done = true;
+                    }
+                    take_line(&mut err_buf).map(|text| ("stderr", text))
                 },
                 _ = child.wait(), if !exited => {
                     exited = true;
-                    grace_end = tokio::time::Instant::now() + Duration::from_millis(1_500);
+                    grace_end = tokio::time::Instant::now() + PIPE_GRACE;
                     None
                 }
                 _ = tokio::time::sleep_until(grace_end), if exited => {
@@ -191,6 +200,23 @@ fn map_io(program: &str, err: std::io::Error) -> AppError {
     } else {
         AppError::Message(format!("Could not run {program}: {err}"))
     }
+}
+
+/// Drain one buffered line (or the unterminated tail at EOF) and decode it.
+/// UTF-16LE output splits on the `0x0A` byte of `\n\0`, which leaves the
+/// `\0` high byte at the start of the next line; an odd-length chunk with a
+/// leading NUL is realigned by dropping it. Blank lines are skipped.
+fn take_line(buf: &mut Vec<u8>) -> Option<String> {
+    let mut bytes = std::mem::take(buf);
+    if bytes.last() == Some(&b'\n') {
+        bytes.pop();
+    }
+    if bytes.first() == Some(&0) && bytes.len() % 2 == 1 {
+        bytes.remove(0);
+    }
+    let text = decode_console(&bytes);
+    let text = text.trim_end_matches(['\r', '\n', '\0']);
+    (!text.is_empty()).then(|| text.to_string())
 }
 
 /// Console output is UTF-8 with `WSL_UTF8=1`, but older wsl.exe builds print
@@ -236,6 +262,25 @@ mod tests {
             .collect();
         assert_eq!(decode_console(&wide), "Ubuntu\n");
         assert_eq!(decode_console(b"Ubuntu\n"), "Ubuntu\n");
+    }
+
+    #[test]
+    fn splits_utf8_and_utf16_lines() {
+        let mut buf = b"hello\r\n".to_vec();
+        assert_eq!(take_line(&mut buf).as_deref(), Some("hello"));
+        assert!(buf.is_empty());
+        let mut buf = vec![0xff, b'x', b'\n'];
+        assert!(take_line(&mut buf).unwrap().ends_with('x'));
+
+        let wide: Vec<u8> = "one\r\ntwo\r\n"
+            .encode_utf16()
+            .flat_map(u16::to_le_bytes)
+            .collect();
+        let split = wide.iter().position(|&b| b == b'\n').unwrap() + 1;
+        let mut first = wide[..split].to_vec();
+        let mut second = wide[split..].to_vec();
+        assert_eq!(take_line(&mut first).as_deref(), Some("one"));
+        assert_eq!(take_line(&mut second).as_deref(), Some("two"));
     }
 
     #[cfg(windows)]
