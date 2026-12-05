@@ -1,32 +1,49 @@
 version: 2
 
+# The Rust `tauri` crate and @tauri-apps/api must share major.minor or
+# `tauri build` fails. This group bumps them together in a single PR.
+multi-ecosystem-groups:
+  tauri:
+    schedule:
+      interval: weekly
+
 updates:
   - package-ecosystem: npm
     directory: "/"
     schedule:
       interval: weekly
-    # @tauri-apps/api and @tauri-apps/cli must share major.minor with the Rust
-    # `tauri` crate or `tauri build` fails; bump them alongside the crate.
+    # @tauri-apps/api and @tauri-apps/cli are handled by the tauri
+    # multi-ecosystem group below so they always move with the Rust crate.
     ignore:
       - dependency-name: "@tauri-apps/api"
-        update-types: ["version-update:semver-minor", "version-update:semver-major"]
       - dependency-name: "@tauri-apps/cli"
-        update-types: ["version-update:semver-minor", "version-update:semver-major"]
     groups:
       npm-minor-patch:
         patterns: ["*"]
         update-types: ["minor", "patch"]
 
-  # Tauri crates and its plugins must move together, so everything minor/patch
-  # lands in one PR.
+  - package-ecosystem: npm
+    directory: "/"
+    patterns: ["@tauri-apps/api", "@tauri-apps/cli"]
+    multi-ecosystem-group: tauri
+
+  # Tauri plugins move with the rest of the cargo minor/patch group; the
+  # `tauri` crate itself is handled by the tauri multi-ecosystem group.
   - package-ecosystem: cargo
     directory: "/src-tauri"
     schedule:
       interval: weekly
+    ignore:
+      - dependency-name: "tauri"
     groups:
       cargo-minor-patch:
         patterns: ["*"]
         update-types: ["minor", "patch"]
+
+  - package-ecosystem: cargo
+    directory: "/src-tauri"
+    patterns: ["tauri"]
+    multi-ecosystem-group: tauri
 
   - package-ecosystem: github-actions
     directory: "/"
