@@ -1,0 +1,1731 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Container GUI — Kubernetes Tree + Graph Prototype</title>
+<!--
+  Prototype: Kubernetes workspace as "tree + graph" over one node set.
+    · Tree  = ownership (ownerReferences), the place where actions live.
+    · Graph = references (services, mounts, config), scoped to one namespace.
+    · Selecting anywhere in either view syncs the other.
+  Self-contained, no build step, no external JS. Open in a browser.
+  Matches the app's default "Linear" theme tokens (src/theme/antdTheme.ts).
+-->
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap" rel="stylesheet" />
+<style>
+  :root {
+    --void: #08090a;
+    --carbon: #0f1011;
+    --obsidian: #161718;
+    --graphite: #23252a;
+    --smoke: #383b3f;
+    --ash: #62666d;
+    --fog: #8a8f98;
+    --mist: #d0d6e0;
+    --bone: #e5e5e6;
+    --paper: #ffffff;
+    --lime: #e4f222;
+    --green: #27a644;
+    --coral: #eb5757;
+    --teal: #02b8cc;
+    --violet: #6366f1;
+    --amber: #d9a441;
+    --font-ui: "Be Vietnam Pro", system-ui, -apple-system, sans-serif;
+    --font-mono: ui-monospace, "Cascadia Code", Consolas, monospace;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; }
+  body {
+    background: var(--void);
+    color: var(--mist);
+    font-family: var(--font-ui);
+    font-size: 13px;
+    line-height: 1.5;
+    overflow-x: hidden;
+    overflow-y: auto;
+  }
+  .mono { font-family: var(--font-mono); }
+  button { font-family: inherit; font-size: 13px; cursor: pointer; }
+  input, select { font-family: inherit; font-size: 13px; }
+
+  /* ---------- App shell ---------- */
+  .app-shell {
+    display: grid;
+    grid-template-columns: 224px minmax(0, 1fr);
+    grid-template-rows: 48px minmax(0, 1fr) auto;
+    width: 100%;
+    min-height: 100vh;
+    height: 100vh;
+  }
+
+  .topbar {
+    grid-column: 1 / 3;
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 0 12px;
+    border-bottom: 1px solid var(--graphite);
+    background: var(--carbon);
+  }
+  .brand { display: flex; align-items: center; gap: 8px; font-weight: 600; color: var(--bone); }
+  .topbar-right { display: flex; align-items: center; gap: 4px; }
+  .win-btn {
+    width: 36px; height: 28px; border: none; background: transparent;
+    color: var(--fog); border-radius: 4px; font-size: 11px; line-height: 1;
+  }
+  .win-btn:hover { background: var(--obsidian); color: var(--mist); }
+  .win-btn.close:hover { background: var(--coral); color: #fff; }
+
+  .side {
+    border-right: 1px solid var(--graphite);
+    background: var(--carbon);
+    padding: 10px 8px;
+    display: flex; flex-direction: column; gap: 2px;
+    overflow-y: auto;
+  }
+  .nav-item {
+    display: flex; align-items: center; gap: 9px;
+    padding: 7px 10px; border-radius: 6px;
+    color: var(--fog); text-decoration: none; border: none; background: transparent;
+    width: 100%; text-align: left;
+  }
+  .nav-item svg { flex: 0 0 auto; }
+  .nav-item:hover { background: var(--obsidian); color: var(--mist); }
+  .nav-item.active { background: var(--obsidian); color: var(--paper); }
+  .nav-item.active svg { color: var(--lime); }
+  .nav-spacer { flex: 1; }
+  .side-foot { padding: 8px 10px; font-size: 11px; color: var(--ash); }
+
+  .main {
+    display: flex; flex-direction: column; min-height: 0;
+    padding: 16px 18px 12px; gap: 12px; overflow: auto;
+  }
+  .statusbar {
+    grid-column: 1 / 3;
+    display: flex; align-items: center; gap: 8px;
+    border-top: 1px solid var(--graphite);
+    background: var(--carbon);
+    padding: 5px 12px;
+    font-size: 11.5px; color: var(--fog);
+  }
+  .statusbar .right { margin-left: auto; color: var(--ash); }
+  .dot { width: 6px; height: 6px; border-radius: 99px; flex: 0 0 auto; }
+  .dot.ok { background: var(--green); }
+  .dot.warn { background: var(--amber); }
+  .dot.err { background: var(--coral); }
+  .dot.idle { background: var(--ash); }
+
+  /* ---------- Primitives ---------- */
+  .btn {
+    display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+    height: 32px; padding: 0 12px;
+    border-radius: 6px; border: 1px solid var(--graphite);
+    background: transparent; color: var(--mist);
+    transition: border-color .12s, background .12s, color .12s;
+    white-space: nowrap;
+  }
+  .btn:hover { border-color: var(--smoke); color: var(--bone); }
+  .btn:disabled { opacity: .4; cursor: default; }
+  .btn:disabled:hover { border-color: var(--graphite); color: var(--mist); }
+  .btn.ghost { border-color: transparent; color: var(--fog); }
+  .btn.ghost:hover { background: var(--obsidian); color: var(--mist); }
+  .btn.sm { height: 26px; padding: 0 9px; font-size: 12px; }
+  .btn.danger { border-color: rgba(235,87,87,.35); color: var(--coral); }
+  .btn.danger:hover { border-color: var(--coral); background: rgba(235,87,87,.08); }
+  .btn svg { display: block; }
+
+  .tag {
+    display: inline-flex; align-items: center; gap: 5px;
+    padding: 1px 7px; border-radius: 5px;
+    background: rgba(255,255,255,.05);
+    color: var(--fog); font-size: 11px; font-weight: 500;
+    white-space: nowrap;
+  }
+  .tag.green { background: rgba(39,166,68,.14); color: #4fc96a; }
+  .tag.amber { background: rgba(217,164,65,.14); color: var(--amber); }
+  .tag.coral { background: rgba(235,87,87,.14); color: var(--coral); }
+  .tag.lime  { background: rgba(228,242,34,.12); color: var(--lime); }
+  .tag.teal  { background: rgba(2,184,204,.14); color: var(--teal); }
+  .muted { color: var(--fog); }
+  .dim { color: var(--ash); }
+  .label {
+    font-size: 10.5px; font-weight: 600; letter-spacing: .08em;
+    text-transform: uppercase; color: var(--ash);
+  }
+  .input {
+    height: 32px; padding: 0 10px;
+    background: rgba(255,255,255,.02);
+    border: 1px solid var(--graphite); border-radius: 6px;
+    color: var(--mist); outline: none;
+  }
+  .input:focus { border-color: var(--mist); }
+  .input::placeholder { color: var(--ash); }
+  select.input { padding-right: 26px; cursor: pointer; }
+
+  /* ---------- Page head ---------- */
+  .page-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; row-gap: 8px; }
+  .page-title { display: flex; align-items: baseline; gap: 10px; min-width: 0; }
+  .page-title h1 { font-size: 19px; font-weight: 600; color: var(--paper); }
+  .page-title .sub { color: var(--ash); font-size: 12px; white-space: nowrap; }
+  .page-head .spacer { flex: 1; }
+  .search { width: clamp(150px, 15vw, 240px); }
+  #ns-select { max-width: 190px; }
+
+  /* ---------- Workspace ---------- */
+  .workspace {
+    flex: 1; min-height: 480px;
+    display: grid;
+    grid-template-columns: clamp(300px, 26vw, 420px) minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr);
+    gap: 12px;
+  }
+
+  .panel-card {
+    background: var(--carbon);
+    border: 1px solid var(--graphite);
+    border-radius: 10px;
+    display: flex; flex-direction: column;
+    min-height: 0; overflow: hidden;
+  }
+  .panel-head {
+    display: flex; align-items: center; gap: 8px; flex-wrap: wrap; row-gap: 6px;
+    min-height: 40px; padding: 8px 12px;
+    border-bottom: 1px solid var(--graphite);
+    flex: 0 0 auto;
+  }
+  .panel-head h2 { font-size: 13px; font-weight: 600; color: var(--bone); }
+  .panel-head .spacer { flex: 1; }
+  .panel-head .hint { font-size: 11px; color: var(--ash); white-space: nowrap; }
+  .icon-btn {
+    width: 26px; height: 26px; border: none; border-radius: 5px;
+    background: transparent; color: var(--fog);
+    display: inline-flex; align-items: center; justify-content: center;
+  }
+  .icon-btn:hover { background: var(--obsidian); color: var(--bone); }
+  .icon-btn:disabled { opacity: .3; cursor: default; }
+  .icon-btn:disabled:hover { background: transparent; color: var(--fog); }
+
+  /* ---------- Tree ---------- */
+  .tree { flex: 1; min-height: 0; overflow: auto; padding: 6px 6px 10px; }
+  .trow {
+    display: flex; align-items: center; gap: 7px;
+    height: 32px; padding: 0 8px 0 4px;
+    border-radius: 6px; cursor: default; position: relative;
+    color: var(--mist);
+  }
+  .trow:hover { background: rgba(255,255,255,.035); }
+  .trow.sel {
+    background: rgba(228,242,34,.08);
+    box-shadow: inset 0 0 0 1px rgba(228,242,34,.32);
+  }
+  .trow.dimmed { opacity: .42; }
+  .trow.nsrow { height: 30px; color: var(--fog); }
+  .trow.nsrow .tname { color: var(--bone); font-weight: 600; }
+  .indents { display: flex; align-self: stretch; flex: 0 0 auto; }
+  .indents .g { width: 15px; border-left: 1px solid rgba(56,59,63,.55); }
+  .chev {
+    width: 16px; height: 16px; flex: 0 0 auto;
+    border: none; background: transparent; color: var(--ash);
+    display: inline-flex; align-items: center; justify-content: center;
+    border-radius: 4px; padding: 0;
+  }
+  .chev:hover { color: var(--bone); background: rgba(255,255,255,.05); }
+  .chev svg { transition: transform .12s; }
+  .chev.open svg { transform: rotate(90deg); }
+  .chev.leaf { visibility: hidden; }
+  .ticon { flex: 0 0 auto; width: 14px; height: 14px; display: inline-flex; }
+  .tname {
+    min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    font-size: 12.5px;
+  }
+  .trow .tmode {
+    font-size: 11px; color: var(--ash);
+    flex: 0 1 auto; min-width: 0;
+    overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  }
+  .trow .tmeta { font-size: 10.5px; color: var(--ash); flex: 0 0 auto; }
+  .trow .tright { margin-left: auto; display: flex; align-items: center; gap: 6px; flex: 0 0 auto; }
+  .trow .tbadge {
+    font-size: 10.5px; font-weight: 600;
+    padding: 0 6px; border-radius: 4px; flex: 0 0 auto;
+    background: rgba(39,166,68,.14); color: #4fc96a;
+  }
+  .trow .tbadge.warn { background: rgba(217,164,65,.14); color: var(--amber); }
+  .trow .tbadge.err { background: rgba(235,87,87,.14); color: var(--coral); }
+  .trow .tbadge + .tmeta { margin-left: 8px; }
+  .sdot { width: 7px; height: 7px; border-radius: 99px; flex: 0 0 auto; }
+
+  /* ---------- Graph ---------- */
+  .graph-wrap { flex: 1; min-height: 0; position: relative; }
+  .graph-wrap::before {
+    content: ""; position: absolute; inset: 0;
+    background-image: radial-gradient(rgba(255,255,255,.055) 1px, transparent 1px);
+    background-size: 18px 18px;
+    opacity: .55;
+  }
+  #graph { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .legend { display: flex; align-items: center; gap: 4px; }
+  .legend button {
+    display: inline-flex; align-items: center; gap: 6px;
+    height: 24px; padding: 0 8px; border-radius: 5px;
+    border: 1px solid transparent; background: transparent;
+    color: var(--fog); font-size: 11px;
+  }
+  .legend button:hover { background: var(--obsidian); color: var(--mist); }
+  .legend button.off { opacity: .35; }
+  .legend .swatch { width: 16px; height: 0; border-top: 1.6px solid var(--fog); border-radius: 2px; }
+  .legend .swatch.own { border-color: #62666d; }
+  .legend .swatch.target { border-color: var(--teal); border-top-style: dashed; }
+  .legend .swatch.use { border-color: #8b8cf7; border-top-style: dashed; }
+
+  .kinds { display: flex; align-items: center; gap: 4px; padding-left: 8px; border-left: 1px solid var(--graphite); }
+  .kchip {
+    height: 24px; padding: 0 8px; border-radius: 5px;
+    border: 1px dashed var(--graphite); background: transparent;
+    color: var(--ash); font-size: 11px; white-space: nowrap;
+    transition: color .12s, border-color .12s, background .12s;
+  }
+  .kchip:hover { border-color: var(--smoke); color: var(--mist); }
+  .kchip[aria-pressed="true"] {
+    border-style: solid; border-color: var(--smoke);
+    background: rgba(255,255,255,.05); color: var(--bone);
+  }
+  .kchip[aria-pressed="true"]::before { content: "✓ "; color: var(--lime); }
+
+  .gnode { cursor: pointer; }
+  .gnode .nbox {
+    fill: #101112; stroke: #2c2f34; stroke-width: 1;
+    transition: stroke .12s, fill .12s;
+  }
+  .gnode:hover .nbox { stroke: var(--smoke); }
+  .gnode.sel .nbox { stroke: var(--lime); fill: #15170d; }
+  .gnode.dim { opacity: .3; }
+  .gnode.hov .nbox { stroke: var(--fog); }
+  .nname { fill: var(--bone); font-size: 11.5px; font-family: var(--font-mono); }
+  .nsub { fill: var(--ash); font-size: 10px; font-family: var(--font-ui); }
+  .cap {
+    fill: #5a5f67; font-size: 8.5px; font-weight: 600;
+    letter-spacing: .13em; font-family: var(--font-ui); text-transform: uppercase;
+  }
+  .nico svg { display: block; }
+  .edge { fill: none; stroke-width: 1.4; transition: opacity .15s; }
+  .edge.own { stroke: #565b63; }
+  .edge.target { stroke: var(--teal); stroke-dasharray: 4 3; }
+  .edge.use { stroke: #8b8cf7; stroke-dasharray: 2 3; stroke-width: 1.3; }
+  .edge.dim { opacity: .07; }
+  .edge.fade { opacity: .12; }
+  .edge.hov { opacity: .95; }
+
+  .graph-empty[hidden] { display: none; }
+  .graph-empty {
+    position: absolute; inset: 0; display: flex; flex-direction: column;
+    align-items: center; justify-content: center; text-align: center; gap: 6px;
+    background: var(--carbon); z-index: 2;
+  }
+  .graph-empty .big {
+    width: 44px; height: 44px; border-radius: 12px; margin-bottom: 4px;
+    border: 1px solid var(--graphite); background: var(--obsidian);
+    display: flex; align-items: center; justify-content: center; color: var(--violet);
+  }
+  .graph-empty h3 { color: var(--bone); font-size: 13.5px; }
+  .graph-empty p { color: var(--ash); font-size: 12px; max-width: 340px; }
+  .graph-empty .row { display: flex; gap: 6px; margin-top: 8px; }
+
+  /* ---------- Hover card (graph nodes) ---------- */
+  .node-tip {
+    position: absolute; z-index: 3; pointer-events: none;
+    min-width: 210px; max-width: 340px;
+    background: rgba(13, 14, 15, .97);
+    border: 1px solid var(--smoke); border-radius: 8px;
+    padding: 9px 11px 10px;
+    box-shadow: 0 12px 32px rgba(0, 0, 0, .55);
+    opacity: 0; visibility: hidden; transition: opacity .1s;
+  }
+  .node-tip.show { opacity: 1; visibility: visible; }
+  .node-tip .tip-head {
+    display: flex; align-items: center; gap: 6px;
+    font-size: 10px; font-weight: 600; letter-spacing: .1em;
+    text-transform: uppercase; color: var(--ash);
+  }
+  .node-tip .tip-head .sw { width: 7px; height: 7px; border-radius: 2px; }
+  .node-tip .tip-name {
+    margin-top: 2px; font-size: 12.5px; color: var(--paper);
+    font-family: var(--font-mono); word-break: break-all;
+  }
+  .node-tip .tip-rows {
+    display: grid; grid-template-columns: 62px minmax(0, 1fr);
+    row-gap: 4px; column-gap: 8px; margin-top: 8px; font-size: 11.5px;
+  }
+  .node-tip .tip-rows .k { color: var(--ash); font-size: 10.5px; }
+  .node-tip .tip-rows .v {
+    color: var(--mist); overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  }
+  .node-tip .tip-rows .v.mono { font-family: var(--font-mono); font-size: 11px; }
+  .node-tip .tip-rel {
+    margin-top: 8px; padding-top: 7px; border-top: 1px solid var(--graphite);
+    display: flex; flex-direction: column; gap: 3px;
+    font-size: 10.5px; color: var(--ash);
+  }
+  .node-tip .tip-rel .rel { display: flex; align-items: baseline; gap: 6px; min-width: 0; }
+  .node-tip .tip-rel .fam {
+    flex: 0 0 auto; width: 44px;
+    font-size: 9px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase;
+  }
+  .node-tip .tip-rel .fam.own { color: #8a8f98; }
+  .node-tip .tip-rel .fam.target { color: var(--teal); }
+  .node-tip .tip-rel .fam.use { color: #9b9cf9; }
+  .node-tip .tip-rel .who {
+    flex: 0 1 auto; min-width: 0; color: var(--mist);
+    overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  }
+  .node-tip .tip-rel .why { flex: 0 0 auto; color: var(--ash); font-size: 9.5px; }
+  .node-tip .tip-hint { margin-top: 7px; font-size: 10px; color: #4c5158; }
+
+  /* ---------- Toast + prototype panel ---------- */
+  .toast {
+    position: fixed; top: 60px; left: 50%; transform: translateX(-50%);
+    z-index: 100; background: var(--obsidian); border: 1px solid var(--graphite);
+    color: var(--mist); border-radius: 8px; padding: 8px 15px; font-size: 12.5px;
+    box-shadow: 0 8px 24px rgba(0,0,0,.4);
+    opacity: 0; pointer-events: none; transition: opacity .18s;
+  }
+  .toast.show { opacity: 1; }
+
+  /* ---------- Docked design notes (bottom of the tree panel) ---------- */
+  .notes {
+    flex: 0 0 auto;
+    border-top: 1px solid var(--graphite);
+    background: rgba(255,255,255,.012);
+    padding: 8px 12px 10px;
+  }
+  .notes summary {
+    list-style: none; cursor: pointer;
+    display: flex; align-items: center; gap: 6px;
+  }
+  .notes summary::-webkit-details-marker { display: none; }
+  .notes summary .label { display: flex; align-items: center; gap: 6px; }
+  .notes summary .label::before { content: ""; width: 6px; height: 6px; border-radius: 99px; background: var(--violet); }
+  .notes summary .cnt { margin-left: auto; font-size: 10.5px; color: var(--ash); }
+  .notes summary svg { color: var(--ash); transition: transform .12s; }
+  .notes[open] summary { margin-bottom: 8px; }
+  .notes[open] summary svg { transform: rotate(90deg); }
+  .notes ul { list-style: none; display: flex; flex-direction: column; gap: 5px; margin-bottom: 9px; }
+  .notes li { font-size: 11.5px; color: var(--fog); line-height: 1.45; padding-left: 12px; position: relative; }
+  .notes li::before { content: "·"; position: absolute; left: 2px; color: var(--ash); }
+  .notes b { color: var(--mist); font-weight: 500; }
+  .notes .btn { width: 100%; }
+
+  /* ---------- Responsive ---------- */
+  @media (max-width: 1240px) {
+    .app-shell { grid-template-columns: 60px minmax(0, 1fr); }
+    .side { padding: 10px 6px; }
+    .nav-item { justify-content: center; gap: 0; padding: 9px 0; }
+    .nav-item .nl, .side-foot { display: none; }
+    .workspace { grid-template-columns: 300px minmax(0, 1fr); }
+    .graph-card .panel-head .hint { display: none; }
+  }
+
+  @media (max-width: 980px) {
+    .workspace {
+      flex: none;
+      grid-template-columns: minmax(0, 1fr);
+      grid-template-rows: auto auto;
+      min-height: 0;
+    }
+    .tree-card { height: 40vh; min-height: 240px; }
+    .graph-card { height: 52vh; min-height: 340px; }
+    .page-title h1 { font-size: 17px; }
+  }
+
+  @media (max-width: 640px) {
+    .main { padding: 12px; }
+    .page-head { align-items: stretch; }
+    .page-title .sub { display: none; }
+    .search { flex: 1 1 100%; width: auto; }
+  }
+
+  ::-webkit-scrollbar { width: 10px; height: 10px; }
+  ::-webkit-scrollbar-thumb { background: var(--graphite); border-radius: 99px; border: 2px solid var(--void); }
+  ::-webkit-scrollbar-track { background: transparent; }
+</style>
+</head>
+<body>
+
+<div class="app-shell">
+  <header class="topbar">
+    <div class="brand">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none">
+        <rect x="2" y="2" width="20" height="20" rx="5" fill="#e4f222"/>
+        <path d="M7 13.5h10M7 10h10M7 17h6" stroke="#08090a" stroke-width="1.8" stroke-linecap="round"/>
+      </svg>
+      Container GUI
+    </div>
+    <div class="topbar-right">
+      <button class="win-btn" title="Command palette">⌘</button>
+      <button class="win-btn">─</button>
+      <button class="win-btn" id="win-max" title="Fullscreen">▢</button>
+      <button class="win-btn close">✕</button>
+    </div>
+  </header>
+
+  <nav class="side">
+    <button class="nav-item" data-proto="Containers" title="Containers">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M21 8l-9-5-9 5 9 5 9-5zM3 8v8l9 5 9-5V8"/><path d="M12 13v8"/></svg>
+      <span class="nl">Containers</span>
+    </button>
+    <button class="nav-item" data-proto="Images" title="Images">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M9 21V9"/></svg>
+      <span class="nl">Images</span>
+    </button>
+    <button class="nav-item" data-proto="Volumes" title="Volumes">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M3 5v14c0 1.7 4 3 9 3s9-1.3 9-3V5"/><path d="M3 12c0 1.7 4 3 9 3s9-1.3 9-3"/></svg>
+      <span class="nl">Volumes</span>
+    </button>
+    <button class="nav-item active" title="Kubernetes">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 2.4 21 7.2v9.6L12 21.6 3 16.8V7.2z"/><circle cx="12" cy="12" r="2.6"/><path d="M12 9.4V4.8M14.2 13.3l4 2.3M9.8 13.3l-4 2.3"/></svg>
+      <span class="nl">Kubernetes</span>
+    </button>
+    <button class="nav-item" data-proto="Settings" title="Settings">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 00.33 1.82l.06.06a2 2 0 11-2.83 2.83l-.06-.06a1.65 1.65 0 00-1.82-.33 1.65 1.65 0 00-1 1.51V21a2 2 0 11-4 0v-.09a1.65 1.65 0 00-1-1.51 1.65 1.65 0 00-1.82.33l-.06.06a2 2 0 11-2.83-2.83l.06-.06a1.65 1.65 0 00.33-1.82 1.65 1.65 0 00-1.51-1H3a2 2 0 110-4h.09a1.65 1.65 0 001.51-1 1.65 1.65 0 00-.33-1.82l-.06-.06a2 2 0 112.83-2.83l.06.06a1.65 1.65 0 001.82.33h.01a1.65 1.65 0 001-1.51V3a2 2 0 114 0v.09a1.65 1.65 0 001 1.51h.01a1.65 1.65 0 001.82-.33l.06-.06a2 2 0 112.83 2.83l-.06.06a1.65 1.65 0 00-.33 1.82v.01a1.65 1.65 0 001.51 1H21a2 2 0 110 4h-.09a1.65 1.65 0 00-1.51 1z"/></svg>
+      <span class="nl">Settings</span>
+    </button>
+    <div class="nav-spacer"></div>
+    <div class="side-foot mono">v0.4.0 · prototype</div>
+  </nav>
+
+  <main class="main">
+    <div class="page-head">
+      <div class="page-title">
+        <h1>Kubernetes</h1>
+        <span class="sub" id="scope-sub">namespace shop</span>
+      </div>
+      <span class="spacer"></span>
+      <select class="input" id="ns-select" aria-label="Namespace">
+        <option value="shop">shop</option>
+        <option value="monitoring">monitoring</option>
+        <option value="kube-system">kube-system</option>
+        <option value="__all">All namespaces</option>
+      </select>
+      <input class="input search" id="search" placeholder="Search objects" />
+      <button class="icon-btn" id="refresh" title="Refresh">
+        <svg width="15" height="15" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.2"><path d="M12 7a5 5 0 1 1-1.5-3.6"/><path d="M12 1.8v3h-3"/></svg>
+      </button>
+    </div>
+
+    <div class="workspace" id="workspace">
+      <section class="panel-card tree-card">
+        <div class="panel-head">
+          <h2>Objects</h2>
+          <span class="hint" id="tree-count">—</span>
+          <span class="spacer"></span>
+          <button class="icon-btn" id="expand-all" title="Expand all">
+            <svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.2"><path d="M2 5h10M2 9h10"/><path d="M7 2v1.5M7 10.5V12"/></svg>
+          </button>
+          <button class="icon-btn" id="collapse-all" title="Collapse all">
+            <svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.2"><path d="M2 5h10M2 9h10"/></svg>
+          </button>
+        </div>
+        <div class="tree" id="tree"></div>
+        <details class="notes">
+          <summary>
+            <span class="label">Prototype</span>
+            <span class="cnt">4 notes</span>
+            <svg width="10" height="10" viewBox="0 0 10 10" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3.6 2.2 6.9 5 3.6 7.8"/></svg>
+          </summary>
+          <ul>
+            <li><b>One node set, two projections.</b> The tree is derived from ownership edges; the graph adds the rest.</li>
+            <li><b>Columns are roles, not kinds</b> — entry, routing, control, runtime, dependency.</li>
+            <li><b>Three families</b> — owns, targets, uses. Hover a node to see the mechanism behind each edge.</li>
+            <li><b>Hover a graph node</b> for details; click to focus, Esc to clear.</li>
+          </ul>
+          <button class="btn sm" id="reset-view">Reset view</button>
+        </details>
+      </section>
+
+      <section class="panel-card graph-card">
+        <div class="panel-head">
+          <h2>Relationships</h2>
+          <span class="hint" id="graph-hint">click a node to focus</span>
+          <span class="spacer"></span>
+          <div class="legend" id="legend">
+            <button data-type="own" aria-pressed="true" title="Owns — lifecycle ownership via ownerReferences. Deleting the owner garbage-collects this."><span class="swatch own"></span>owns</button>
+            <button data-type="target" aria-pressed="true" title="Targets — points at another object to route to, allow, protect or scale it: label selectors or named refs."><span class="swatch target"></span>targets</button>
+            <button data-type="use" aria-pressed="true" title="Uses — reads, mounts or authenticates with another object at runtime: ConfigMap, Secret, ServiceAccount, PVC."><span class="swatch use"></span>uses</button>
+          </div>
+          <div class="kinds" id="kinds">
+            <button class="kchip" data-kind="HPA" aria-pressed="false" title="Show HorizontalPodAutoscaler">+ HPA</button>
+            <button class="kchip" data-kind="NetworkPolicy" aria-pressed="false" title="Show NetworkPolicy">+ NetPol</button>
+            <button class="kchip" data-kind="ServiceAccount" aria-pressed="false" title="Show ServiceAccount">+ SA</button>
+          </div>
+          <button class="icon-btn" id="clear-focus" title="Clear focus" aria-label="Clear focus" disabled>
+            <svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M3 3l8 8M11 3l-8 8"/></svg>
+          </button>
+        </div>
+        <div class="graph-wrap">
+          <svg id="graph" aria-label="Object relationship graph" preserveAspectRatio="xMidYMid meet"></svg>
+          <div class="graph-empty" id="graph-empty" hidden>
+            <div class="big">
+              <svg width="20" height="20" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.2"><circle cx="3" cy="3" r="1.7"/><circle cx="11" cy="5" r="1.7"/><circle cx="5" cy="11" r="1.7"/><path d="M4.5 4.2 9.4 4.8M9.9 6.5 6.3 9.6"/></svg>
+            </div>
+            <h3>Pick a namespace</h3>
+            <p>The graph is scoped on purpose — a whole-cluster map is a hairball. The tree above still works across namespaces.</p>
+            <div class="row">
+              <button class="btn sm" data-ns="shop">shop</button>
+              <button class="btn sm" data-ns="monitoring">monitoring</button>
+              <button class="btn sm" data-ns="kube-system">kube-system</button>
+            </div>
+          </div>
+          <div class="node-tip" id="node-tip"></div>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <footer class="statusbar">
+    <span class="dot ok"></span>
+    <span id="status-left">watch connected · shop</span>
+    <span class="right" id="status-right">context docker-desktop · api 127.0.0.1:6443</span>
+  </footer>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+(function () {
+  "use strict";
+
+  /* ---------------------------------------------------------------------
+     Synthetic cluster data. In the real app these are engine-neutral
+     records (models/engine.rs) filled by a k8s adapter.
+     --------------------------------------------------------------------- */
+  var WORKLOAD_KINDS = ["Deployment", "StatefulSet", "DaemonSet", "Job"];
+
+  var NODES = [
+    /* ---------------- shop ---------------- */
+    { id: "ing:web", ns: "shop", kind: "Ingress", name: "web", age: "3d", sub: "nginx · shop.acme.dev",
+      klass: "nginx", host: "shop.acme.dev" },
+
+    { id: "svc:web", ns: "shop", kind: "Service", name: "web", age: "3d", sub: "ClusterIP · 10.96.12.4",
+      type: "ClusterIP", ip: "10.96.12.4", ports: "80 → 8080", selector: "app=web", endpoints: "2/2" },
+    { id: "svc:api", ns: "shop", kind: "Service", name: "api", age: "3d", sub: "ClusterIP · 10.96.12.9",
+      type: "ClusterIP", ip: "10.96.12.9", ports: "80 → 8080", selector: "app=api", endpoints: "2/3" },
+    { id: "svc:pg", ns: "shop", kind: "Service", name: "pg", age: "12d", sub: "Headless · None",
+      type: "ClusterIP (headless)", ip: "None", ports: "5432", selector: "app=pg", endpoints: "1/1" },
+
+    { id: "dep:web", ns: "shop", kind: "Deployment", name: "web", age: "3d", desired: 2, ready: 2,
+      strategy: "RollingUpdate", selector: "app=web", image: "ghcr.io/acme/web:2.4.1" },
+    { id: "dep:api", ns: "shop", kind: "Deployment", name: "api", age: "3d", desired: 3, ready: 2,
+      strategy: "RollingUpdate", selector: "app=api", image: "ghcr.io/acme/api:1.8.2" },
+    { id: "sts:pg", ns: "shop", kind: "StatefulSet", name: "pg", age: "12d", desired: 1, ready: 1,
+      strategy: "OnDelete", selector: "app=pg", image: "postgres:16-alpine" },
+    { id: "job:mig", ns: "shop", kind: "Job", name: "migrate", age: "2h", desired: 1, ready: 1,
+      strategy: "BackoffLimit 6", selector: "job-name=migrate", image: "ghcr.io/acme/api:1.8.2" },
+
+    { id: "pod:web1", ns: "shop", kind: "Pod", name: "web-7d4b9c-2xk9p", age: "4m",
+      state: "Running", node: "node-1", restarts: 0, image: "ghcr.io/acme/web:2.4.1",
+      containers: [{ name: "web", image: "ghcr.io/acme/web:2.4.1", ready: true, restarts: 0, state: "Running" }] },
+    { id: "pod:web2", ns: "shop", kind: "Pod", name: "web-7d4b9c-p4m2q", age: "4m",
+      state: "Running", node: "node-2", restarts: 0, image: "ghcr.io/acme/web:2.4.1",
+      containers: [{ name: "web", image: "ghcr.io/acme/web:2.4.1", ready: true, restarts: 0, state: "Running" }] },
+    { id: "pod:api1", ns: "shop", kind: "Pod", name: "api-58c9f7-9hds2", age: "2m",
+      state: "Running", node: "node-1", restarts: 1, image: "ghcr.io/acme/api:1.8.2",
+      containers: [
+        { name: "api", image: "ghcr.io/acme/api:1.8.2", ready: true, restarts: 1, state: "Running" },
+        { name: "envoy", image: "envoyproxy/envoy:v1.31", ready: true, restarts: 0, state: "Running" }
+      ] },
+    { id: "pod:api2", ns: "shop", kind: "Pod", name: "api-58c9f7-lk3vx", age: "2m",
+      state: "Running", node: "node-3", restarts: 0, image: "ghcr.io/acme/api:1.8.2",
+      containers: [{ name: "api", image: "ghcr.io/acme/api:1.8.2", ready: true, restarts: 0, state: "Running" }] },
+    { id: "pod:api3", ns: "shop", kind: "Pod", name: "api-58c9f7-t7wnb", age: "40s",
+      state: "Pending", node: "—", restarts: 0, image: "ghcr.io/acme/api:1.9.0-rc1",
+      reason: "ContainerCreating",
+      containers: [{ name: "api", image: "ghcr.io/acme/api:1.9.0-rc1", ready: false, restarts: 0, state: "Waiting" }] },
+    { id: "pod:pg0", ns: "shop", kind: "Pod", name: "pg-0", age: "12d",
+      state: "Running", node: "node-2", restarts: 0, image: "postgres:16-alpine",
+      containers: [{ name: "postgres", image: "postgres:16-alpine", ready: true, restarts: 0, state: "Running" }] },
+    { id: "pod:mig1", ns: "shop", kind: "Pod", name: "migrate-x7k2d", age: "2h",
+      state: "Succeeded", node: "node-3", restarts: 0, image: "ghcr.io/acme/api:1.8.2",
+      containers: [{ name: "migrate", image: "ghcr.io/acme/api:1.8.2", ready: false, restarts: 0, state: "Succeeded" }] },
+
+    { id: "cm:webcfg", ns: "shop", kind: "ConfigMap", name: "web-config", age: "3d", sub: "3 keys", keys: "3" },
+    { id: "cm:apicfg", ns: "shop", kind: "ConfigMap", name: "api-config", age: "3d", sub: "5 keys", keys: "5" },
+    { id: "sec:pgcreds", ns: "shop", kind: "Secret", name: "pg-credentials", age: "12d", sub: "2 keys", keys: "2" },
+    { id: "pvc:pgdata", ns: "shop", kind: "PVC", name: "pg-data", age: "12d", sub: "5Gi · Bound",
+      capacity: "5Gi", access: "RWO", storageClass: "standard", pv: "pvc-9f2c1d" },
+
+    /* opt-in kinds: off until the user asks for them */
+    { id: "hpa:api", ns: "shop", kind: "HPA", name: "api", age: "6d", sub: "2–6 · 68% cpu",
+      min: 2, max: 6, current: 3, target: "Deployment/api", metric: "cpu 68% / 80%" },
+    { id: "netpol:api", ns: "shop", kind: "NetworkPolicy", name: "api-allow-web", age: "3d",
+      sub: "from app=web", selector: "app=api", rules: "ingress 1 rule" },
+    { id: "sa:api", ns: "shop", kind: "ServiceAccount", name: "api", age: "3d", sub: "token automount" },
+
+    /* ---------------- monitoring ---------------- */
+    { id: "svc:prom", ns: "monitoring", kind: "Service", name: "prometheus", age: "21d", sub: "ClusterIP · 10.96.20.2",
+      type: "ClusterIP", ip: "10.96.20.2", ports: "9090", selector: "app=prometheus", endpoints: "1/1" },
+    { id: "sts:prom", ns: "monitoring", kind: "StatefulSet", name: "prometheus", age: "21d", desired: 1, ready: 1,
+      strategy: "RollingUpdate", selector: "app=prometheus", image: "prom/prometheus:v2.55.0" },
+    { id: "pod:prom0", ns: "monitoring", kind: "Pod", name: "prometheus-0", age: "21d",
+      state: "Running", node: "node-1", restarts: 2, image: "prom/prometheus:v2.55.0",
+      containers: [{ name: "prometheus", image: "prom/prometheus:v2.55.0", ready: true, restarts: 2, state: "Running" }] },
+    { id: "cm:promcfg", ns: "monitoring", kind: "ConfigMap", name: "prometheus-config", age: "21d", sub: "1 key", keys: "1" },
+
+    { id: "svc:graf", ns: "monitoring", kind: "Service", name: "grafana", age: "21d", sub: "ClusterIP · 10.96.20.8",
+      type: "ClusterIP", ip: "10.96.20.8", ports: "80 → 3000", selector: "app=grafana", endpoints: "1/1" },
+    { id: "dep:graf", ns: "monitoring", kind: "Deployment", name: "grafana", age: "21d", desired: 1, ready: 1,
+      strategy: "RollingUpdate", selector: "app=grafana", image: "grafana/grafana:11.3.0" },
+    { id: "pod:graf1", ns: "monitoring", kind: "Pod", name: "grafana-6f9c8-2vqrd", age: "6d",
+      state: "Running", node: "node-2", restarts: 0, image: "grafana/grafana:11.3.0",
+      containers: [{ name: "grafana", image: "grafana/grafana:11.3.0", ready: true, restarts: 0, state: "Running" }] },
+
+    /* ---------------- kube-system ---------------- */
+    { id: "svc:dns", ns: "kube-system", kind: "Service", name: "kube-dns", age: "34d", sub: "ClusterIP · 10.96.0.10",
+      type: "ClusterIP", ip: "10.96.0.10", ports: "53", selector: "k8s-app=kube-dns", endpoints: "2/2" },
+    { id: "dep:dns", ns: "kube-system", kind: "Deployment", name: "coredns", age: "34d", desired: 2, ready: 2,
+      strategy: "RollingUpdate", selector: "k8s-app=kube-dns", image: "registry.k8s.io/coredns/coredns:v1.11.3" },
+    { id: "pod:dns1", ns: "kube-system", kind: "Pod", name: "coredns-7db6d8ff4d-4pvqn", age: "34d",
+      state: "Running", node: "node-1", restarts: 0, image: "registry.k8s.io/coredns/coredns:v1.11.3",
+      containers: [{ name: "coredns", image: "registry.k8s.io/coredns/coredns:v1.11.3", ready: true, restarts: 0, state: "Running" }] },
+    { id: "pod:dns2", ns: "kube-system", kind: "Pod", name: "coredns-7db6d8ff4d-9zt4w", age: "34d",
+      state: "Running", node: "node-3", restarts: 0, image: "registry.k8s.io/coredns/coredns:v1.11.3",
+      containers: [{ name: "coredns", image: "registry.k8s.io/coredns/coredns:v1.11.3", ready: true, restarts: 0, state: "Running" }] }
+  ];
+
+  var EDGES = [
+    /* ownership */
+    { from: "dep:web", to: "pod:web1", type: "own" },
+    { from: "dep:web", to: "pod:web2", type: "own" },
+    { from: "dep:api", to: "pod:api1", type: "own" },
+    { from: "dep:api", to: "pod:api2", type: "own" },
+    { from: "dep:api", to: "pod:api3", type: "own" },
+    { from: "sts:pg", to: "pod:pg0", type: "own" },
+    { from: "job:mig", to: "pod:mig1", type: "own" },
+
+    /* targeting: selectors and named backends */
+    { from: "ing:web", to: "svc:web", type: "target" },
+    { from: "svc:web", to: "pod:web1", type: "target" },
+    { from: "svc:web", to: "pod:web2", type: "target" },
+    { from: "svc:api", to: "pod:api1", type: "target" },
+    { from: "svc:api", to: "pod:api2", type: "target" },
+    { from: "svc:api", to: "pod:api3", type: "target" },
+    { from: "svc:pg", to: "pod:pg0", type: "target" },
+
+    /* references */
+    { from: "pod:web1", to: "cm:webcfg", type: "use" },
+    { from: "pod:web2", to: "cm:webcfg", type: "use" },
+    { from: "pod:api1", to: "cm:apicfg", type: "use" },
+    { from: "pod:api2", to: "cm:apicfg", type: "use" },
+    { from: "pod:api3", to: "cm:apicfg", type: "use" },
+    { from: "pod:pg0", to: "sec:pgcreds", type: "use" },
+    { from: "pod:pg0", to: "pvc:pgdata", type: "use" },
+
+    /* opt-in relationships */
+    { from: "hpa:api", to: "dep:api", type: "target", verb: "scales" },
+    { from: "netpol:api", to: "pod:api1", type: "target", verb: "selects" },
+    { from: "netpol:api", to: "pod:api2", type: "target", verb: "selects" },
+    { from: "netpol:api", to: "pod:api3", type: "target", verb: "selects" },
+    { from: "pod:api1", to: "sa:api", type: "use", verb: "uses" },
+    { from: "pod:api2", to: "sa:api", type: "use", verb: "uses" },
+    { from: "pod:api3", to: "sa:api", type: "use", verb: "uses" },
+
+    /* monitoring */
+    { from: "sts:prom", to: "pod:prom0", type: "own" },
+    { from: "dep:graf", to: "pod:graf1", type: "own" },
+    { from: "svc:prom", to: "pod:prom0", type: "target" },
+    { from: "svc:graf", to: "pod:graf1", type: "target" },
+    { from: "pod:prom0", to: "cm:promcfg", type: "use" },
+
+    /* kube-system */
+    { from: "dep:dns", to: "pod:dns1", type: "own" },
+    { from: "dep:dns", to: "pod:dns2", type: "own" },
+    { from: "svc:dns", to: "pod:dns1", type: "target" },
+    { from: "svc:dns", to: "pod:dns2", type: "target" }
+  ];
+
+  /* ---------------------------------------------------------------------
+     Indexes
+     --------------------------------------------------------------------- */
+  var byId = new Map();
+  NODES.forEach(function (n) { byId.set(n.id, n); });
+
+  var INC = new Map();
+  NODES.forEach(function (n) { INC.set(n.id, []); });
+  EDGES.forEach(function (e) {
+    if (INC.has(e.from)) INC.get(e.from).push(e);
+    if (INC.has(e.to)) INC.get(e.to).push(e);
+  });
+
+  function ownerOf(id) {
+    for (var i = 0; i < EDGES.length; i++) {
+      if (EDGES[i].type === "own" && EDGES[i].to === id) return EDGES[i].from;
+    }
+    return null;
+  }
+  function childrenOwnedBy(id) {
+    return EDGES.filter(function (e) { return e.type === "own" && e.from === id; })
+      .map(function (e) { return byId.get(e.to); })
+      .filter(Boolean);
+  }
+  function podsOfWorkload(w) {
+    return childrenOwnedBy(w.id).filter(function (n) { return n.kind === "Pod"; });
+  }
+  function workloadsOf(ns) {
+    return NODES.filter(function (n) {
+      return n.ns === ns && WORKLOAD_KINDS.indexOf(n.kind) !== -1;
+    });
+  }
+  function serviceTargets(svc) {
+    return EDGES.filter(function (e) { return e.type === "target" && e.from === svc.id; })
+      .map(function (e) { return byId.get(e.to); })
+      .filter(Boolean);
+  }
+
+  /* ---------------------------------------------------------------------
+     Presentation helpers
+     --------------------------------------------------------------------- */
+  var KIND_COLOR = {
+    Ingress: "#8b8cf7",
+    Service: "var(--teal)",
+    Deployment: "var(--lime)",
+    StatefulSet: "var(--lime)",
+    DaemonSet: "var(--lime)",
+    Job: "var(--amber)",
+    HPA: "var(--amber)",
+    Pod: "var(--mist)",
+    ConfigMap: "var(--teal)",
+    Secret: "var(--coral)",
+    PVC: "var(--amber)",
+    NetworkPolicy: "var(--coral)",
+    ServiceAccount: "var(--fog)"
+  };
+
+  var KIND_LABEL = {
+    Deployment: "Deployment", StatefulSet: "StatefulSet", DaemonSet: "DaemonSet",
+    Job: "Job", Pod: "Pod", Service: "Service", Ingress: "Ingress",
+    ConfigMap: "ConfigMap", Secret: "Secret", PVC: "PersistentVolumeClaim",
+    HPA: "HorizontalPodAutoscaler", NetworkPolicy: "NetworkPolicy", ServiceAccount: "ServiceAccount"
+  };
+
+  var STATE_COLOR = {
+    Running: "var(--green)",
+    Pending: "var(--amber)",
+    Succeeded: "var(--teal)",
+    Failed: "var(--coral)",
+    Waiting: "var(--amber)"
+  };
+
+  var ICONS = {
+    Ingress: '<circle cx="7" cy="7" r="5.2"/><path d="M1.8 7h10.4M7 1.8c2.6 2.9 2.6 7.5 0 10.4M7 1.8c-2.6 2.9-2.6 7.5 0 10.4"/>',
+    Service: '<path d="M7 1.4 12.3 4.3v5.4L7 12.6 1.7 9.7V4.3z"/>',
+    Deployment: '<rect x="2" y="2" width="10" height="3" rx="1"/><rect x="2" y="6.5" width="10" height="3" rx="1"/><rect x="2" y="11" width="10" height="1.6" rx=".8"/>',
+    StatefulSet: '<ellipse cx="7" cy="3.4" rx="4.6" ry="1.8"/><path d="M2.4 3.4v7c0 1 2 1.8 4.6 1.8s4.6-.8 4.6-1.8v-7M2.4 7c0 1 2 1.8 4.6 1.8S11.6 8 11.6 7"/>',
+    DaemonSet: '<circle cx="3.2" cy="3.4" r="1.6"/><circle cx="10.8" cy="3.4" r="1.6"/><circle cx="3.2" cy="10.6" r="1.6"/><circle cx="10.8" cy="10.6" r="1.6"/><path d="M4.8 3.4h4.4M3.2 5v4M10.8 5v4M4.8 10.6h4.4"/>',
+    Job: '<circle cx="7" cy="7" r="5.3"/><path d="M4.4 7.2 6.1 8.9l3.5-3.6"/>',
+    Pod: '<path d="M7 1.2 12.4 4v6L7 12.8 1.6 10V4z"/><circle cx="7" cy="7" r="1.6"/>',
+    HPA: '<path d="M2.6 11.4V7.2M7 11.4V3.4M11.4 11.4V8.6"/><path d="M1.6 11.4h10.8"/>',
+    NetworkPolicy: '<path d="M7 1.5 12 3.4v4.1c0 3-2.3 5-5 5.9-2.7-.9-5-2.9-5-5.9V3.4z"/><path d="M4.8 6.8 6.4 8.4l3-3.1"/>',
+    ServiceAccount: '<circle cx="7" cy="5" r="2.4"/><path d="M2.8 12.4c0-2.4 1.9-3.7 4.2-3.7s4.2 1.3 4.2 3.7"/>',
+    ConfigMap: '<path d="M3 1.6h5.6L11.4 4.4V12.4H3z"/><path d="M8.4 1.7v2.9h2.9M4.8 7h4.6M4.8 9.4h4.6"/>',
+    Secret: '<rect x="2.6" y="6" width="8.8" height="6" rx="1.4"/><path d="M4.6 6V4.4a2.4 2.4 0 0 1 4.8 0V6"/>',
+    PVC: '<ellipse cx="7" cy="3.2" rx="4.4" ry="1.7"/><path d="M2.6 3.2v7.4c0 .9 2 1.7 4.4 1.7s4.4-.8 4.4-1.7V3.2"/>',
+    Namespace: '<path d="M1.8 3.4h3.7l1.3 1.5h5.4v6.6H1.8z"/>',
+    Container: '<rect x="2" y="2.6" width="10" height="8.8" rx="1.6"/><path d="M2 5.8h10"/>'
+  };
+
+  function icon(kind, size) {
+    return '<svg width="' + size + '" height="' + size + '" viewBox="0 0 14 14" fill="none" ' +
+      'stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round">' +
+      (ICONS[kind] || ICONS.Pod) + "</svg>";
+  }
+
+  function esc(value) {
+    return String(value).replace(/[&<>"']/g, function (c) {
+      return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
+    });
+  }
+
+  function trunc(text, max) {
+    return text.length > max ? text.slice(0, max - 1) + "…" : text;
+  }
+
+  function podReady(pod) {
+    var cs = pod.containers || [];
+    var ready = cs.filter(function (c) { return c.ready; }).length;
+    return { ready: ready, total: cs.length };
+  }
+
+  function stateColor(state) {
+    return STATE_COLOR[state] || "var(--fog)";
+  }
+
+  function mean(values) {
+    return values.reduce(function (a, b) { return a + b; }, 0) / values.length;
+  }
+
+  /* ---------------------------------------------------------------------
+     State
+     --------------------------------------------------------------------- */
+  var state = {
+    ns: "shop",
+    query: "",
+    selected: null,          /* { id, container } */
+    expanded: new Set(),
+    hiddenTypes: new Set(),
+    hiddenKinds: new Set(["HPA", "NetworkPolicy", "ServiceAccount"])
+  };
+
+  var NAMESPACES = ["shop", "monitoring", "kube-system"];
+
+  /* default: workloads + namespace groups open, pods closed */
+  NODES.forEach(function (n) {
+    if (WORKLOAD_KINDS.indexOf(n.kind) !== -1) state.expanded.add("w:" + n.id);
+  });
+  NAMESPACES.forEach(function (ns) { state.expanded.add("ns:" + ns); });
+
+  function isWorkloadKind(kind) { return WORKLOAD_KINDS.indexOf(kind) !== -1; }
+
+  /* ---------------------------------------------------------------------
+     Focus (2 hops through pods, 1 otherwise)
+     --------------------------------------------------------------------- */
+  function focusSet() {
+    if (!state.selected) return null;
+    var start = state.selected.id;
+    var startNode = byId.get(start);
+    if (!startNode) return null;
+
+    var depth = startNode.kind === "Pod" || startNode.kind === "ConfigMap" ||
+      startNode.kind === "Secret" || startNode.kind === "PVC" ? 1 : 2;
+
+    var set = new Set([start]);
+    var frontier = [start];
+    for (var d = 0; d < depth; d++) {
+      var next = [];
+      frontier.forEach(function (id) {
+        (INC.get(id) || []).forEach(function (e) {
+          var other = e.from === id ? e.to : e.from;
+          if (!set.has(other)) { set.add(other); next.push(other); }
+        });
+      });
+      /* only keep walking through pods, so a workload doesn't pull in the cluster */
+      frontier = next.filter(function (id) {
+        var n = byId.get(id);
+        return n && n.kind === "Pod";
+      });
+    }
+    return set;
+  }
+
+  /* ---------------------------------------------------------------------
+     Role-lane layout. x encodes the role an object plays, not its kind:
+     a lane holds every kind that plays that role, so the column count
+     never grows with the API surface.
+     --------------------------------------------------------------------- */
+  var LANE_OF = {
+    Ingress: 0,
+    Service: 1,
+    Deployment: 2, StatefulSet: 2, DaemonSet: 2, Job: 2, CronJob: 2, HPA: 2,
+    Pod: 3,
+    ConfigMap: 4, Secret: 4, PVC: 4, ServiceAccount: 4, NetworkPolicy: 4
+  };
+  var LANE_X = [14, 166, 346, 576, 796];
+  var LANE_W = [122, 130, 166, 172, 152];
+  var LANE_NAME = ["ENTRY", "ROUTING", "CONTROL", "RUNTIME", "DEPENDENCY"];
+  var ROW_H = {
+    Ingress: 46, Service: 44, Deployment: 52, StatefulSet: 52, DaemonSet: 52, Job: 52, HPA: 46,
+    Pod: 46, ConfigMap: 38, Secret: 38, PVC: 38, ServiceAccount: 38, NetworkPolicy: 46
+  };
+
+  function kindHidden(kind) { return state.hiddenKinds.has(kind); }
+
+  function visibleNodes(ns) {
+    return NODES.filter(function (n) { return n.ns === ns && !kindHidden(n.kind); });
+  }
+
+  function visibleEdges(ids) {
+    return EDGES.filter(function (e) {
+      return ids.has(e.from) && ids.has(e.to) && !state.hiddenTypes.has(e.type);
+    });
+  }
+
+  function layoutGraph(ns) {
+    var list = visibleNodes(ns);
+    var ids = new Set(list.map(function (n) { return n.id; }));
+    var edges = visibleEdges(ids);
+    var pos = new Map();
+    var want = new Map();
+
+    function center(id) {
+      var p = pos.get(id);
+      return p ? p.y + p.h / 2 : null;
+    }
+
+    function neighborsOf(id) {
+      /* layout anchors use every edge; hiding a legend type only hides the
+         line, it must not move the nodes */
+      return (INC.get(id) || [])
+        .map(function (e) { return e.from === id ? e.to : e.from; })
+        .filter(function (nid) { return ids.has(nid); });
+    }
+
+    function meanCenter(id) {
+      var ys = neighborsOf(id).map(center).filter(function (v) { return v != null; });
+      return ys.length ? mean(ys) : null;
+    }
+
+    function setWant(n, centerY) {
+      want.set(n.id, centerY == null ? null : centerY - ROW_H[n.kind] / 2);
+    }
+
+    function placeLane(lane, nodes, gap) {
+      gap = gap || 8;
+      var items = nodes.slice().sort(function (a, b) {
+        var da = want.get(a.id), db = want.get(b.id);
+        if (da == null && db == null) return 0;
+        if (da == null) return 1;
+        if (db == null) return -1;
+        return da - db;
+      });
+      var cursor = -Infinity;
+      items.forEach(function (n) {
+        var h = ROW_H[n.kind];
+        var desired = want.get(n.id);
+        var top = Math.max(desired == null ? 30 : desired, cursor + gap, 12);
+        pos.set(n.id, { x: LANE_X[lane], y: top, w: LANE_W[lane], h: h });
+        cursor = top + h;
+      });
+    }
+
+    /* runtime lane first: pods are the anchor every other lane hangs off */
+    var y = 30;
+    var prevOwner = null;
+    list.filter(function (n) { return n.kind === "Pod"; }).forEach(function (pod) {
+      var owner = ownerOf(pod.id);
+      if (prevOwner !== null && owner !== prevOwner) y += 14;
+      pos.set(pod.id, { x: LANE_X[3], y: y, w: LANE_W[3], h: ROW_H.Pod });
+      y += ROW_H.Pod + 8;
+      prevOwner = owner;
+    });
+
+    /* control lane: owners sit on their pods, controllers (HPA) just below */
+    var control = list.filter(function (n) { return LANE_OF[n.kind] === 2; });
+    var owners = control.filter(function (n) { return n.kind !== "HPA"; });
+    var controllers = control.filter(function (n) { return n.kind === "HPA"; });
+
+    owners.forEach(function (w) { setWant(w, meanCenter(w.id)); });
+    owners.forEach(function (w) {
+      var d = want.get(w.id);
+      if (d != null) pos.set(w.id, { x: LANE_X[2], y: d, w: LANE_W[2], h: ROW_H[w.kind] });
+    });
+    controllers.forEach(function (h) { setWant(h, meanCenter(h.id) == null ? null : meanCenter(h.id) + 46); });
+    placeLane(2, control, 10);
+
+    /* routing lane, then entry lane, both centred on their targets */
+    var services = list.filter(function (n) { return LANE_OF[n.kind] === 1; });
+    services.forEach(function (s) { setWant(s, meanCenter(s.id)); });
+    placeLane(1, services);
+
+    var entry = list.filter(function (n) { return LANE_OF[n.kind] === 0; });
+    entry.forEach(function (e) { setWant(e, meanCenter(e.id)); });
+    placeLane(0, entry);
+
+    /* dependency lane: config, storage, identity, policy */
+    var deps = list.filter(function (n) { return LANE_OF[n.kind] === 4; });
+    deps.forEach(function (d) { setWant(d, meanCenter(d.id)); });
+    placeLane(4, deps);
+
+    var width = 16;
+    var height = 16;
+    pos.forEach(function (p) {
+      width = Math.max(width, p.x + p.w + 16);
+      height = Math.max(height, p.y + p.h + 16);
+    });
+
+    var routed = edges.map(function (e) {
+      var s = pos.get(e.from);
+      var t = pos.get(e.to);
+      var path;
+
+      if (s.x === t.x) {
+        /* same lane (HPA → its owner): run it vertically */
+        var x = s.x + s.w / 2;
+        var down = t.y > s.y;
+        var y1 = down ? s.y + s.h : s.y;
+        var y2 = down ? t.y : t.y + t.h;
+        var dir = down ? 1 : -1;
+        path = "M" + x + "," + y1 + " C" + x + "," + (y1 + dir * 22) + " " +
+          x + "," + (y2 - dir * 22) + " " + x + "," + y2;
+      } else {
+        var x1 = s.x + s.w, y1 = s.y + s.h / 2;
+        var x2 = t.x, y2 = t.y + t.h / 2;
+        var dx = Math.max(36, (x2 - x1) * 0.55);
+        path = "M" + x1 + "," + y1 + " C" + (x1 + dx) + "," + y1 + " " +
+          (x2 - dx) + "," + y2 + " " + x2 + "," + y2;
+      }
+
+      return { edge: e, path: path };
+    });
+
+    return { pos: pos, edges: routed, width: width, height: height };
+  }
+
+  /* ---------------------------------------------------------------------
+     DOM refs
+     --------------------------------------------------------------------- */
+  var treeEl = document.getElementById("tree");
+  var svgEl = document.getElementById("graph");
+  var graphEmptyEl = document.getElementById("graph-empty");
+  var treeCountEl = document.getElementById("tree-count");
+  var statusLeftEl = document.getElementById("status-left");
+  var scopeSubEl = document.getElementById("scope-sub");
+  var clearFocusBtn = document.getElementById("clear-focus");
+  var graphHintEl = document.getElementById("graph-hint");
+  var toastEl = document.getElementById("toast");
+  var toastTimer = null;
+  var hoveredId = null;
+
+  function toast(message) {
+    toastEl.textContent = message;
+    toastEl.classList.add("show");
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { toastEl.classList.remove("show"); }, 1600);
+  }
+
+  /* ---------------------------------------------------------------------
+     Selection
+     --------------------------------------------------------------------- */
+  function select(id, container) {
+    if (!id) {
+      state.selected = null;
+    } else {
+      state.selected = { id: id, container: container || null };
+      reveal(id);
+    }
+    render();
+  }
+
+  function reveal(id) {
+    var node = byId.get(id);
+    if (!node) return;
+    state.expanded.add("ns:" + node.ns);
+    var owner = ownerOf(id);
+    if (owner) state.expanded.add("w:" + owner);
+    if (node.kind === "Pod") state.expanded.add("p:" + node.id);
+  }
+
+  /* ---------------------------------------------------------------------
+     Tree
+     --------------------------------------------------------------------- */
+  function queryHits(node) {
+    if (!state.query) return true;
+    var q = state.query.toLowerCase();
+    var hay = (node.name + " " + (node.image || "") + " " + (node.kind || "")).toLowerCase();
+    if (hay.indexOf(q) !== -1) return true;
+    if (node.containers) {
+      return node.containers.some(function (c) {
+        return (c.name + " " + c.image).toLowerCase().indexOf(q) !== -1;
+      });
+    }
+    return false;
+  }
+
+  function flattenTree() {
+    var rows = [];
+    var nss = state.ns === "all" ? NAMESPACES : [state.ns];
+    var q = state.query.trim();
+
+    nss.forEach(function (ns) {
+      var workloads = workloadsOf(ns);
+      var visibleWorkloads = workloads.filter(function (w) {
+        if (!q) return true;
+        if (queryHits(w)) return true;
+        return podsOfWorkload(w).some(function (p) { return queryHits(p); });
+      });
+      if (!visibleWorkloads.length) return;
+
+      var nsDepth = 0;
+      if (state.ns === "all") {
+        rows.push({ type: "ns", ns: ns, depth: 0, count: visibleWorkloads.length });
+        if (!state.expanded.has("ns:" + ns)) return;
+        nsDepth = 1;
+      }
+
+      visibleWorkloads.forEach(function (w) {
+        rows.push({ type: "workload", node: w, depth: nsDepth });
+        var open = state.expanded.has("w:" + w.id) || !!q;
+        if (!open) return;
+
+        podsOfWorkload(w).forEach(function (pod) {
+          if (q && !queryHits(pod) && !queryHits(w)) return;
+          rows.push({ type: "pod", node: pod, depth: nsDepth + 1 });
+
+          var containerHit = !!q && pod.containers && pod.containers.some(function (c) {
+            return queryHits({ name: c.name, image: c.image, kind: "Container" });
+          });
+          var podOpen = state.expanded.has("p:" + pod.id) || containerHit;
+          if (!podOpen || !pod.containers) return;
+
+          pod.containers.forEach(function (c) {
+            var child = { name: c.name, image: c.image, kind: "Container", container: c };
+            if (q && !queryHits(child) && !queryHits(w)) return;
+            rows.push({ type: "container", node: child, pod: pod, depth: nsDepth + 2 });
+          });
+        });
+
+        /* a pod without containers still needs a child row? no: keep leaf */
+      });
+    });
+
+    return rows;
+  }
+
+  function chevIcon(open) {
+    return '<svg width="10" height="10" viewBox="0 0 10 10" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3.6 2.2 6.9 5 3.6 7.8"/></svg>';
+  }
+
+  function rowHtml(row) {
+    var depth = row.depth;
+    var indents = "";
+    for (var i = 0; i < depth; i++) indents += '<span class="g"></span>';
+
+    var focus = focusSet();
+    var nodeId = row.node && row.node.id;
+    var dimmed = focus && nodeId && !focus.has(nodeId) ? " dimmed" : "";
+
+    if (row.type === "ns") {
+      var open = state.expanded.has("ns:" + row.ns);
+      return '<div class="trow nsrow' + dimmed + '" data-ns-row="' + row.ns + '" title="namespace ' + esc(row.ns) + '">' +
+        '<span class="indents">' + indents + "</span>" +
+        '<button class="chev' + (open ? " open" : "") + '" data-chev="ns:' + row.ns + '">' + chevIcon(open) + "</button>" +
+        '<span class="ticon" style="color:var(--fog)">' + icon("Namespace", 14) + "</span>" +
+        '<span class="tname mono">' + esc(row.ns) + "</span>" +
+        '<span class="tag">' + row.count + " workloads</span>" +
+        "</div>";
+    }
+
+    if (row.type === "workload") {
+      var w = row.node;
+      var isOpen = state.expanded.has("w:" + w.id) || !!state.query;
+      var stateClass = w.ready >= w.desired ? "" : " warn";
+      var selected = state.selected && state.selected.id === w.id;
+      return '<div class="trow' + (selected ? " sel" : "") + dimmed + '" data-id="' + w.id + '" title="' + esc(w.kind + " " + w.name) + '">' +
+        '<span class="indents">' + indents + "</span>" +
+        '<button class="chev' + (isOpen ? " open" : "") + '" data-chev="w:' + w.id + '">' + chevIcon(isOpen) + "</button>" +
+        '<span class="ticon" style="color:' + KIND_COLOR[w.kind] + '">' + icon(w.kind, 14) + "</span>" +
+        '<span class="tname">' + esc(w.name) + "</span>" +
+        '<span class="tmode">' + w.kind + "</span>" +
+        '<span class="tright"><span class="tbadge' + stateClass + '">' + w.ready + "/" + w.desired + "</span>" +
+        '<span class="tmeta">' + esc(w.age) + "</span></span>" +
+        "</div>";
+    }
+
+    if (row.type === "pod") {
+      var pod = row.node;
+      var ready = podReady(pod);
+      var sel = state.selected && state.selected.id === pod.id;
+      var hasKids = pod.containers && pod.containers.length > 0;
+      var podOpen = state.expanded.has("p:" + pod.id);
+      var restarts = (pod.containers || []).reduce(function (a, c) { return a + (c.restarts || 0); }, 0);
+      return '<div class="trow' + (sel ? " sel" : "") + dimmed + '" data-id="' + pod.id + '" title="' + esc(pod.name) + '">' +
+        '<span class="indents">' + indents + "</span>" +
+        (hasKids
+          ? '<button class="chev' + (podOpen ? " open" : "") + '" data-chev="p:' + pod.id + '">' + chevIcon(podOpen) + "</button>"
+          : '<button class="chev leaf"></button>') +
+        '<span class="sdot" style="background:' + stateColor(pod.state) + '"></span>' +
+        '<span class="tname mono">' + esc(pod.name) + "</span>" +
+        '<span class="tright">' +
+        (restarts > 0 ? '<span class="tbadge warn">↻ ' + restarts + "</span>" : "") +
+        (ready.total > 1
+          ? '<span class="tbadge' + (ready.ready < ready.total ? " warn" : "") + '">' + ready.ready + "/" + ready.total + "</span>"
+          : "") +
+        '<span class="tmeta">' + esc(pod.age) + "</span></span>" +
+        "</div>";
+    }
+
+    /* container */
+    var c = row.node;
+    var isSel = state.selected && state.selected.id === row.pod.id && state.selected.container === c.name;
+    return '<div class="trow' + (isSel ? " sel" : "") + dimmed + '" data-id="' + row.pod.id + '" data-container="' + esc(c.name) + '" title="' + esc(c.name + " · " + c.image) + '">' +
+      '<span class="indents">' + indents + "</span>" +
+      '<button class="chev leaf"></button>' +
+      '<span class="ticon" style="color:' + (c.container.ready ? "var(--fog)" : "var(--amber)") + '">' + icon("Container", 13) + "</span>" +
+      '<span class="tname mono">' + esc(c.name) + "</span>" +
+      '<span class="tmode mono" style="color:var(--ash)">' + esc(c.image) + "</span>" +
+      '<span class="tright">' +
+      (c.container.restarts > 0 ? '<span class="tbadge warn">↻ ' + c.container.restarts + "</span>" : "") +
+      "</span></div>";
+  }
+
+  function renderTree() {
+    var rows = flattenTree();
+    treeEl.innerHTML = rows.map(rowHtml).join("");
+    treeCountEl.textContent = rows.filter(function (r) { return r.type === "pod"; }).length + " pods · " +
+      rows.filter(function (r) { return r.type === "workload"; }).length + " workloads";
+
+    var selectedRow = treeEl.querySelector(".trow.sel");
+    if (selectedRow && selectedRow.scrollIntoView) {
+      selectedRow.scrollIntoView({ block: "nearest" });
+    }
+  }
+
+  /* ---------------------------------------------------------------------
+     Graph
+     --------------------------------------------------------------------- */
+  function nodeSub(n) {
+    if (n.kind === "Pod") {
+      var where = n.node && n.node !== "—" ? n.node : "unscheduled";
+      return where + (n.restarts ? " · ↻ " + n.restarts : "");
+    }
+    if (isWorkloadKind(n.kind)) return n.kind + " · " + n.ready + "/" + n.desired + " ready";
+    return n.sub || n.kind;
+  }
+
+  function renderGraph() {
+    if (state.ns === "all") {
+      svgEl.innerHTML = "";
+      graphEmptyEl.hidden = false;
+      graphHintEl.textContent = "scope: all namespaces";
+      clearFocusBtn.disabled = !state.selected;
+      return;
+    }
+    graphEmptyEl.hidden = true;
+
+    var model = layoutGraph(state.ns);
+    var focus = focusSet();
+
+    var defs = '<defs>' +
+      ["own", "target", "use"].map(function (t) {
+        var color = t === "own" ? "#565b63" : t === "target" ? "#02b8cc" : "#8b8cf7";
+        return '<marker id="m-' + t + '" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="5" markerHeight="5" orient="auto">' +
+          '<path d="M0,0 L8,4 L0,8 z" fill="' + color + '"/></marker>';
+      }).join("") + "</defs>";
+
+    var edgeHtml = model.edges.map(function (routed) {
+      var e = routed.edge;
+      if (state.hiddenTypes.has(e.type)) return "";
+      var isFocus = focus && focus.has(e.from) && focus.has(e.to);
+      var opacityClass = focus ? (isFocus ? "" : " dim") : "";
+      return '<path class="edge ' + e.type + opacityClass + '" d="' + routed.path + '" data-a="' + e.from + '" data-b="' + e.to + '" marker-end="url(#m-' + e.type + ')"></path>';
+    }).join("");
+
+    var nodeHtml = "";
+    var captions = LANE_NAME.map(function (label, i) {
+      return '<text class="cap" x="' + (LANE_X[i] + 2) + '" y="16">' + label + "</text>";
+    }).join("");
+
+    model.pos.forEach(function (p, id) {
+      var n = byId.get(id);
+      if (!n) return;
+      var sel = state.selected && state.selected.id === id;
+      var dim = focus && !focus.has(id) ? " dim" : "";
+      var color = KIND_COLOR[n.kind] || "var(--fog)";
+      var sub = trunc(nodeSub(n), n.kind === "Pod" ? 21 : 24);
+      var isPod = n.kind === "Pod";
+      var nameY = isPod ? 19 : 22;
+      var subY = isPod ? 33 : 38;
+
+      nodeHtml += '<g class="gnode' + (sel ? " sel" : "") + dim + '" data-id="' + id + '" ' +
+        'transform="translate(' + p.x + "," + p.y + ')">' +
+        '<rect class="nbox" width="' + p.w + '" height="' + p.h + '" rx="8"></rect>' +
+        '<g class="nico" transform="translate(10,' + (p.h / 2 - 7) + ')" style="color:' + color + '">' +
+        icon(n.kind, 14) + "</g>" +
+        '<text class="nname" x="32" y="' + nameY + '">' + esc(trunc(n.name, 20)) + "</text>" +
+        '<text class="nsub" x="32" y="' + subY + '">' + esc(sub) + "</text>" +
+        (isPod ? '<circle cx="' + (p.w - 12) + '" cy="16" r="3.4" fill="' + stateColor(n.state) + '"></circle>' : "") +
+        "</g>";
+    });
+
+    svgEl.setAttribute("viewBox", "0 0 " + model.width + " " + model.height);
+    svgEl.innerHTML = defs + captions + edgeHtml + nodeHtml;
+
+    graphHintEl.textContent = state.ns + " · " + model.pos.size;
+    clearFocusBtn.disabled = !state.selected;
+  }
+
+  /* ---------------------------------------------------------------------
+     Hover card. The graph itself is the detail surface now: the tooltip
+     follows the pointer, and a dedicated detail page comes later.
+     --------------------------------------------------------------------- */
+  var VERB = {
+    own: { out: "owns", in: "owned by" },
+    target: { out: "targets", in: "targeted by" },
+    use: { out: "uses", in: "used by" }
+  };
+
+  var FAMILY = {
+    own: "owns",
+    target: "targets",
+    use: "uses"
+  };
+
+  function kvPairs(n) {
+    if (n.kind === "Pod") {
+      var ready = podReady(n);
+      return [
+        ["State", n.state || "—"],
+        ["Ready", ready.ready + "/" + ready.total],
+        ["Restarts", String((n.containers || []).reduce(function (a, c) { return a + (c.restarts || 0); }, 0))],
+        ["Node", n.node && n.node !== "—" ? n.node : "unscheduled"]
+      ];
+    }
+    if (isWorkloadKind(n.kind)) {
+      return [
+        ["Ready", n.ready + "/" + n.desired],
+        ["Strategy", n.strategy || "—"],
+        ["Selector", n.selector || "—", "mono"],
+        ["Age", n.age || "—"]
+      ];
+    }
+    if (n.kind === "Service") {
+      return [
+        ["Type", n.type || "—"],
+        ["Cluster IP", n.ip || "—", "mono"],
+        ["Ports", n.ports || "—"],
+        ["Endpoints", n.endpoints || "—"]
+      ];
+    }
+    if (n.kind === "Ingress") {
+      return [
+        ["Class", n.klass || "—"],
+        ["Host", n.host || "—", "mono"],
+        ["Backend", "web:80", "mono"],
+        ["Age", n.age || "—"]
+      ];
+    }
+    if (n.kind === "HPA") {
+      return [
+        ["Replicas", n.current + " (" + n.min + "–" + n.max + ")"],
+        ["Target", n.target, "mono"],
+        ["Metric", n.metric]
+      ];
+    }
+    if (n.kind === "NetworkPolicy") {
+      return [
+        ["Selects", n.selector, "mono"],
+        ["Rules", n.rules],
+        ["Age", n.age || "—"]
+      ];
+    }
+    if (n.kind === "ServiceAccount") {
+      return [
+        ["Automount", "true"],
+        ["Age", n.age || "—"]
+      ];
+    }
+    if (n.kind === "PVC") {
+      return [
+        ["Capacity", n.capacity || "—"],
+        ["Access", n.access || "—"],
+        ["Status", "Bound"]
+      ];
+    }
+    return [
+      ["Keys", n.keys || "—"],
+      ["Type", n.kind === "Secret" ? "Opaque" : "—"],
+      ["Age", n.age || "—"]
+    ];
+  }
+
+  function mechanismOf(e) {
+    var from = byId.get(e.from);
+    var to = byId.get(e.to);
+    if (e.type === "own") {
+      return from && from.kind === "Deployment" ? "via ReplicaSet" : "ownerReference";
+    }
+    if (e.type === "target") {
+      if (!from) return "reference";
+      if (from.kind === "Service") return "label selector";
+      if (from.kind === "Ingress") return "backend service";
+      if (from.kind === "HPA") return "scaleTargetRef";
+      if (from.kind === "NetworkPolicy") return "podSelector";
+      return "reference";
+    }
+    if (to && to.kind === "ServiceAccount") return "serviceAccountName";
+    if (from && from.kind === "Pod") return "volume mount";
+    return "reference";
+  }
+
+  function tipRelations(n) {
+    var out = [];
+    (INC.get(n.id) || []).forEach(function (e) {
+      if (state.hiddenTypes.has(e.type)) return;
+      var outgoing = e.from === n.id;
+      var other = byId.get(outgoing ? e.to : e.from);
+      if (!other || kindHidden(other.kind)) return;
+      out.push({
+        type: e.type,
+        family: FAMILY[e.type],
+        verb: e.verb || (outgoing ? VERB[e.type].out : VERB[e.type].in),
+        custom: !!e.verb,
+        name: other.name,
+        kind: other.kind,
+        why: mechanismOf(e)
+      });
+    });
+    return out.slice(0, 4);
+  }
+
+  var tipEl = document.getElementById("node-tip");
+  var tipId = null;
+
+  function showTip(id) {
+    var n = byId.get(id);
+    if (!n) { hideTip(); return; }
+    tipId = id;
+    var rows = kvPairs(n).map(function (p) {
+      return '<span class="k">' + esc(p[0]) + '</span><span class="v' + (p[2] === "mono" ? " mono" : "") + '">' +
+        esc(p[1]) + "</span>";
+    }).join("");
+    var rels = tipRelations(n).map(function (r) {
+      return '<div class="rel">' +
+        '<span class="fam ' + r.type + '">' + esc(r.family) + "</span>" +
+        '<span class="who">' + esc(r.kind) + "/" + esc(r.name) + "</span>" +
+        '<span class="why">' + (r.custom ? esc(r.verb) + " · " : "") + esc(r.why) + "</span>" +
+        "</div>";
+    }).join("");
+    tipEl.innerHTML =
+      '<div class="tip-head"><span class="sw" style="background:' + (KIND_COLOR[n.kind] || "var(--fog)") + '"></span>' +
+      esc(KIND_LABEL[n.kind] || n.kind) + " · " + esc(n.ns) + "</div>" +
+      '<div class="tip-name">' + esc(n.name) + "</div>" +
+      '<div class="tip-rows">' + rows + "</div>" +
+      (rels ? '<div class="tip-rel">' + rels + "</div>" : "") +
+      '<div class="tip-hint">click to focus · Esc to clear</div>';
+    tipEl.classList.add("show");
+  }
+
+  function positionTip(event) {
+    if (!tipId || !tipEl) return;
+    var wrap = document.querySelector(".graph-wrap");
+    var rect = wrap.getBoundingClientRect();
+    var x = event.clientX - rect.left + 14;
+    var y = event.clientY - rect.top + 14;
+    var w = tipEl.offsetWidth;
+    var h = tipEl.offsetHeight;
+    if (x + w > rect.width - 8) x = Math.max(8, event.clientX - rect.left - w - 14);
+    if (y + h > rect.height - 8) y = Math.max(8, event.clientY - rect.top - h - 14);
+    tipEl.style.left = x + "px";
+    tipEl.style.top = y + "px";
+  }
+
+  function hideTip() {
+    tipId = null;
+    if (tipEl) tipEl.classList.remove("show");
+  }
+
+  /* ---------------------------------------------------------------------
+     Status
+     --------------------------------------------------------------------- */
+  function renderStatus() {
+    var ns = state.ns === "all" ? "all namespaces" : state.ns;
+    var pods = NODES.filter(function (n) {
+      return (state.ns === "all" || n.ns === state.ns) && n.kind === "Pod";
+    });
+    var ready = pods.filter(function (p) { return p.state === "Running"; }).length;
+    var restarts = pods.reduce(function (a, p) {
+      return a + (p.containers || []).reduce(function (x, c) { return x + (c.restarts || 0); }, 0);
+    }, 0);
+    var wls = NODES.filter(function (n) {
+      return (state.ns === "all" || n.ns === state.ns) && isWorkloadKind(n.kind);
+    }).length;
+
+    statusLeftEl.textContent = "watch connected · " + ns + " · " + wls + " workloads · " +
+      ready + "/" + pods.length + " pods running · " + restarts + " restarts";
+    scopeSubEl.textContent = state.ns === "all" ? "across 3 namespaces" : "namespace " + state.ns;
+  }
+
+  /* ---------------------------------------------------------------------
+     Render orchestration
+     --------------------------------------------------------------------- */
+  function render() {
+    hideTip();
+    renderTree();
+    renderGraph();
+    renderStatus();
+  }
+
+  /* ---------------------------------------------------------------------
+     Events
+     --------------------------------------------------------------------- */
+  treeEl.addEventListener("click", function (event) {
+    var chev = event.target.closest("[data-chev]");
+    if (chev) {
+      var key = chev.getAttribute("data-chev");
+      if (state.expanded.has(key)) state.expanded.delete(key);
+      else state.expanded.add(key);
+      renderTree();
+      return;
+    }
+    var nsRow = event.target.closest("[data-ns-row]");
+    if (nsRow) {
+      var ns = nsRow.getAttribute("data-ns-row");
+      var nk = "ns:" + ns;
+      if (state.expanded.has(nk)) state.expanded.delete(nk);
+      else state.expanded.add(nk);
+      renderTree();
+      return;
+    }
+    var row = event.target.closest("[data-id]");
+    if (!row) return;
+    select(row.getAttribute("data-id"), row.getAttribute("data-container"));
+  });
+
+  svgEl.addEventListener("click", function (event) {
+    var g = event.target.closest("g.gnode");
+    if (!g) return;
+    select(g.getAttribute("data-id"), null);
+  });
+
+  svgEl.addEventListener("mouseover", function (event) {
+    var g = event.target.closest("g.gnode");
+    if (!g) {
+      hoveredId = null;
+      Array.prototype.forEach.call(svgEl.querySelectorAll("g.gnode, .edge"), function (node) {
+        node.classList.remove("hov", "fade");
+      });
+      hideTip();
+      return;
+    }
+    var id = g.getAttribute("data-id");
+    if (id !== hoveredId) {
+      hoveredId = id;
+      Array.prototype.forEach.call(svgEl.querySelectorAll("g.gnode"), function (node) {
+        node.classList.toggle("hov", node === g);
+      });
+      Array.prototype.forEach.call(svgEl.querySelectorAll(".edge"), function (edge) {
+        var hit = edge.getAttribute("data-a") === id || edge.getAttribute("data-b") === id;
+        edge.classList.toggle("hov", hit);
+        edge.classList.toggle("fade", !hit);
+      });
+      showTip(id);
+    }
+    positionTip(event);
+  });
+
+  svgEl.addEventListener("mousemove", function (event) {
+    if (hoveredId) positionTip(event);
+  });
+
+  svgEl.addEventListener("mouseleave", function () {
+    hoveredId = null;
+    Array.prototype.forEach.call(svgEl.querySelectorAll("g.gnode, .edge"), function (node) {
+      node.classList.remove("hov", "fade");
+    });
+    hideTip();
+  });
+
+  document.getElementById("legend").addEventListener("click", function (event) {
+    var btn = event.target.closest("[data-type]");
+    if (!btn) return;
+    var type = btn.getAttribute("data-type");
+    if (state.hiddenTypes.has(type)) state.hiddenTypes.delete(type);
+    else state.hiddenTypes.add(type);
+    btn.classList.toggle("off");
+    btn.setAttribute("aria-pressed", String(!state.hiddenTypes.has(type)));
+    render();
+  });
+
+  document.getElementById("kinds").addEventListener("click", function (event) {
+    var chip = event.target.closest("[data-kind]");
+    if (!chip) return;
+    var kind = chip.getAttribute("data-kind");
+    if (state.hiddenKinds.has(kind)) state.hiddenKinds.delete(kind);
+    else state.hiddenKinds.add(kind);
+    chip.setAttribute("aria-pressed", String(!state.hiddenKinds.has(kind)));
+    if (state.selected) {
+      var sel = byId.get(state.selected.id);
+      if (sel && kindHidden(sel.kind)) state.selected = null;
+    }
+    render();
+  });
+
+  var nsSelect = document.getElementById("ns-select");
+  nsSelect.addEventListener("change", function () {
+    var value = nsSelect.value;
+    state.ns = value === "__all" ? "all" : value;
+    state.selected = null;
+    state.query = "";
+    document.getElementById("search").value = "";
+    if (state.ns !== "all") state.expanded.add("ns:" + state.ns);
+    render();
+  });
+
+  document.getElementById("graph-empty").addEventListener("click", function (event) {
+    var btn = event.target.closest("[data-ns]");
+    if (!btn) return;
+    nsSelect.value = btn.getAttribute("data-ns");
+    nsSelect.dispatchEvent(new Event("change"));
+  });
+
+  document.getElementById("search").addEventListener("input", function (event) {
+    state.query = event.target.value.trim();
+    renderTree();
+  });
+
+  document.getElementById("expand-all").addEventListener("click", function () {
+    NODES.forEach(function (n) {
+      if (isWorkloadKind(n.kind)) state.expanded.add("w:" + n.id);
+      if (n.kind === "Pod") state.expanded.add("p:" + n.id);
+    });
+    NAMESPACES.forEach(function (ns) { state.expanded.add("ns:" + ns); });
+    renderTree();
+  });
+
+  document.getElementById("collapse-all").addEventListener("click", function () {
+    state.expanded.clear();
+    if (state.ns !== "all") state.expanded.add("ns:" + state.ns);
+    renderTree();
+  });
+
+  clearFocusBtn.addEventListener("click", function () { select(null); });
+
+  document.getElementById("refresh").addEventListener("click", function () {
+    toast("Refetching from API server…");
+    setTimeout(function () { toast("Synced · 17 objects"); }, 650);
+  });
+
+  document.getElementById("reset-view").addEventListener("click", function () {
+    state.selected = null;
+    state.query = "";
+    document.getElementById("search").value = "";
+    state.hiddenTypes.clear();
+    document.querySelectorAll("#legend button").forEach(function (btn) {
+      btn.classList.remove("off");
+      btn.setAttribute("aria-pressed", "true");
+    });
+    state.expanded.clear();
+    NODES.forEach(function (n) {
+      if (isWorkloadKind(n.kind)) state.expanded.add("w:" + n.id);
+    });
+    NAMESPACES.forEach(function (ns) { state.expanded.add("ns:" + ns); });
+    render();
+  });
+
+  document.querySelectorAll("[data-proto]").forEach(function (btn) {
+    btn.addEventListener("click", function () {
+      toast(btn.getAttribute("data-proto") + " — not part of this prototype");
+    });
+  });
+
+  document.addEventListener("keydown", function (event) {
+    if (event.key === "Escape" && state.selected) select(null);
+  });
+
+  var maxBtn = document.getElementById("win-max");
+  if (maxBtn) {
+    maxBtn.addEventListener("click", function () {
+      if (document.fullscreenElement) {
+        document.exitFullscreen();
+      } else if (document.documentElement.requestFullscreen) {
+        document.documentElement.requestFullscreen().catch(function () {
+          toast("Fullscreen was blocked by the browser");
+        });
+      }
+    });
+  }
+
+  /* Boot: nothing selected — the whole graph reads first, then clicking
+     anywhere dims the rest and syncs the tree. */
+  render();
+})();
+</script>
+</body>
+</html>

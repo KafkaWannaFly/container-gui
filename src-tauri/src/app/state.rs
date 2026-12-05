@@ -7,6 +7,7 @@ use crate::services::environment::IEnvironmentService;
 use crate::services::exec::IExecService;
 use crate::services::files::IFilesService;
 use crate::services::image::IImageService;
+use crate::services::infrastructure::{IAutostartService, ITrayService};
 use crate::services::metrics::IMetricsService;
 use crate::services::provision::IProvisionService;
 use crate::services::stream::IStreamService;
@@ -16,6 +17,7 @@ use crate::services::volume::IVolumeService;
 /// Managed Tauri state: the services commands may call, behind their traits.
 #[derive(bon::Builder)]
 pub struct AppState {
+    pub autostart: Arc<dyn IAutostartService>,
     pub compose: Arc<dyn IComposeService>,
     pub connection: Arc<dyn IConnectionService>,
     pub containers: Arc<dyn IContainerService>,
@@ -27,5 +29,6 @@ pub struct AppState {
     pub provision: Arc<dyn IProvisionService>,
     pub streams: Arc<dyn IStreamService>,
     pub system: Arc<dyn ISystemService>,
+    pub tray: Arc<dyn ITrayService>,
     pub volumes: Arc<dyn IVolumeService>,
 }

@@ -43,11 +43,13 @@ impl IContainerGateway for DockerEngine {
     async fn action(&self, id: &str, action: ContainerAction) -> AppResult<()> {
         let client = &self.client;
         match action {
-            ContainerAction::Start => client.start_container(id, None).await?,
+            ContainerAction::Start => {
+                client.start_container(id, None).await?;
+            }
             ContainerAction::Stop => {
                 client
                     .stop_container(id, Some(StopContainerOptionsBuilder::new().t(10).build()))
-                    .await?
+                    .await?;
             }
             ContainerAction::Restart => {
                 client

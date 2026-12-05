@@ -5,5 +5,6 @@ pub mod exec;
 pub mod files;
 pub mod images;
 pub mod provision;
+pub mod settings;
 pub mod system;
 pub mod volumes;
