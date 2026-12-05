@@ -93,17 +93,44 @@ jobs:
       - name: Test backend
         run: cargo test --manifest-path src-tauri/Cargo.toml --lib
 
+  # Runs on every PR (even cargo-only ones, where Frontend is skipped) so a
+  # Tauri crate/npm mismatch can never reach main and break the release build.
+  tauri-versions:
+    name: Tauri version alignment
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+
+      - name: Set up pnpm
+        uses: pnpm/action-setup@v6
+        with:
+          version: 10
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - name: Install frontend dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Check Tauri package alignment
+        run: node scripts/check-tauri-versions.mjs
+
   check:
     name: Check
-    needs: [changes, frontend, backend]
+    needs: [changes, frontend, backend, tauri-versions]
     if: always()
     runs-on: ubuntu-latest
     steps:
       - name: Fail if any job failed or was cancelled
         run: |
           if [[ "${{ needs.changes.result }}" != "success" \
+             || "${{ needs.tauri-versions.result }}" != "success" \
              || "${{ needs.frontend.result }}" == "failure" || "${{ needs.frontend.result }}" == "cancelled" \
              || "${{ needs.backend.result }}" == "failure" || "${{ needs.backend.result }}" == "cancelled" ]]; then
-            echo "::error::Change detection, frontend, or backend check failed"
+            echo "::error::Change detection, Tauri version alignment, frontend, or backend check failed"
             exit 1
           fi
