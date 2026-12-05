@@ -56,4 +56,4 @@ tauri-plugin-updater = "2.14.1"
 # Pinned to the same minor as Tauri/wry so `PlatformWebview::controller()`
 # types line up; used to suspend the WebView2 while hidden in the tray.
 webview2-com = "0.39"
-windows-core = "0.62"
+windows-core = "0.101"
