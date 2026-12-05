@@ -45,7 +45,12 @@ pub fn run() {
     #[cfg(desktop)]
     let builder = builder
         .plugin(tauri_plugin_updater::Builder::new().build())
-        .plugin(tauri_plugin_process::init());
+        .plugin(tauri_plugin_process::init())
+        .plugin(
+            tauri_plugin_autostart::Builder::new()
+                .args(["--tray"])
+                .build(),
+        );
 
     // Debug-only UI automation bridge for agents (`tauri-pilot`). The plugin
     // opens a named pipe; it is never compiled into release builds.
@@ -67,7 +72,34 @@ pub fn run() {
                 tauri::async_runtime::block_on(app::bootstrap::build(app.handle(), &data_dir));
             composition.start_workers();
             app.manage(composition.state);
+            // Autostart launches carry `--tray`: start hidden in the tray.
+            if std::env::args().any(|arg| arg == "--tray") {
+                services::infrastructure::tray::hide_at_startup(app.handle());
+            }
             Ok(())
+        })
+        .on_page_load(|webview, payload| {
+            // A load that finished while hidden (autostart into tray, or a
+            // reload) still needs its webview suspended now that it is idle.
+            if matches!(payload.event(), tauri::webview::PageLoadEvent::Finished) {
+                services::infrastructure::tray::suspend_if_hidden(webview.app_handle());
+            }
+        })
+        .on_window_event(|window, event| match event {
+            tauri::WindowEvent::CloseRequested { api, .. } => {
+                if let Some(state) = window.try_state::<app::AppState>()
+                    && state.tray.close_to_tray()
+                {
+                    api.prevent_close();
+                    state.tray.hide_to_tray();
+                }
+            }
+            // Restored by any path (tray, taskbar, alt-tab): unfreeze the webview.
+            // Only when actually visible — hiding also emits focus churn.
+            tauri::WindowEvent::Focused(true) if window.is_visible().unwrap_or(false) => {
+                services::infrastructure::tray::resume_webview(window.app_handle());
+            }
+            _ => {}
         })
         .invoke_handler(tauri::generate_handler![
             commands::compose::compose_project,
@@ -110,6 +142,9 @@ pub fn run() {
             commands::context::get_installed_endpoint,
             commands::provision::environment_report,
             commands::provision::install_engine,
+            commands::settings::set_close_to_tray,
+            commands::settings::set_autostart,
+            commands::settings::autostart_enabled,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

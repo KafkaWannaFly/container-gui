@@ -28,6 +28,7 @@ export const queryKeys = {
   contexts: () => ["docker-contexts"] as const,
   installedEndpoint: () => ["installed-endpoint"] as const,
   appInfo: () => ["app-info"] as const,
+  autostart: () => ["autostart"] as const,
   containerChanges: (id: string) => ["container-changes", id] as const,
   containerFile: (id: string, path: string | null) => ["container-file", id, path] as const,
   containerDirs: (id: string) => ["container-dir", id] as const,
@@ -40,6 +41,7 @@ export const queryKeys = {
 // Queries whose data does not come from the connected engine.
 const APP_SCOPED_ROOTS = new Set<unknown>([
   queryKeys.appInfo()[0],
+  queryKeys.autostart()[0],
   queryKeys.endpointProbe("")[0],
   queryKeys.contexts()[0],
   queryKeys.environment()[0],

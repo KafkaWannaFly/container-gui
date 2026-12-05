@@ -26,9 +26,10 @@ import { useDockerEvents } from "../hooks/useDockerEvents";
 import { useEndpointSwitcher } from "../hooks/useEndpointSwitcher";
 import { endpointOrigin } from "../lib/endpointOrigin";
 import { queryKeys } from "../lib/queryClient";
-import { getDockerStatus } from "../services/tauriApi";
+import { getDockerStatus, setCloseToTray } from "../services/tauriApi";
 import { useCommandPaletteStore } from "../stores/commandPaletteStore";
 import { useConnectionStore } from "../stores/connectionStore";
+import { usePreferencesStore } from "../stores/preferencesStore";
 
 const NAV = [
   { key: "/containers", label: "Containers", icon: CodeSandboxOutlined },
@@ -162,6 +163,13 @@ function EndpointDropUp({ children, header }: { children: ReactNode; header: Rea
 export default function MainLayout() {
   const location = useLocation();
   const [setupOpen, setSetupOpen] = useState(false);
+
+  // Keep the native close handler in sync with the stored preference: hide
+  // to the tray, or let the close exit the app.
+  const closeToTray = usePreferencesStore((state) => state.system.closeToTray);
+  useEffect(() => {
+    void setCloseToTray(closeToTray).catch(() => {});
+  }, [closeToTray]);
 
   const {
     data: status,

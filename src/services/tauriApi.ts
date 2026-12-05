@@ -332,6 +332,22 @@ export function switchDockerEndpoint(config: ConnectionConfig): Promise<DockerSt
   return call("switch_docker_endpoint", { config: parsed }, DockerStatusSchema);
 }
 
+/* ----------------------------- app settings ---------------------------- */
+
+/** Whether closing the main window hides it to the tray instead of exiting. */
+export function setCloseToTray(enabled: boolean): Promise<void> {
+  return callVoid("set_close_to_tray", { enabled });
+}
+
+/** Register (or remove) the app to launch at login, hidden in the tray. */
+export function setAutostart(enabled: boolean): Promise<void> {
+  return callVoid("set_autostart", { enabled });
+}
+
+export function getAutostartEnabled(): Promise<boolean> {
+  return call("autostart_enabled", {}, z.boolean());
+}
+
 /* ------------------------------ onboarding ----------------------------- */
 
 /** Host capabilities the setup wizard checks before offering an install. */

@@ -2,8 +2,8 @@ use std::collections::HashMap;
 
 use async_trait::async_trait;
 use bollard::query_parameters::{
-    CreateImageOptionsBuilder, ListImagesOptionsBuilder, PruneImagesOptionsBuilder,
-    RemoveImageOptionsBuilder, TagImageOptionsBuilder,
+    CreateImageOptionsBuilder, InspectImageOptions, ListImagesOptionsBuilder,
+    PruneImagesOptionsBuilder, RemoveImageOptionsBuilder, TagImageOptionsBuilder,
 };
 use futures_util::StreamExt;
 use futures_util::stream::BoxStream;
@@ -46,7 +46,10 @@ impl IImageGateway for DockerEngine {
     }
 
     async fn inspect(&self, image: &str) -> AppResult<serde_json::Value> {
-        let response = self.client.inspect_image(image).await?;
+        let response = self
+            .client
+            .inspect_image(image, None::<InspectImageOptions>)
+            .await?;
         Ok(serde_json::to_value(response)?)
     }
 

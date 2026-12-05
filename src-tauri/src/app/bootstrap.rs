@@ -30,8 +30,9 @@ use crate::services::exec::ExecService;
 use crate::services::files::FilesService;
 use crate::services::image::ImageService;
 use crate::services::infrastructure::{
-    DockerComposeCli, IComposeRunner, IEventPublisher, IFileWriter, IHttpDownloader,
-    IProcessRunner, ReqwestDownloader, TauriEventPublisher, TokioFileWriter, TokioProcessRunner,
+    DockerComposeCli, IAutostartService, IComposeRunner, IEventPublisher, IFileWriter,
+    IHttpDownloader, IProcessRunner, ITrayService, ReqwestDownloader, TauriAutostartService,
+    TauriEventPublisher, TauriTrayService, TokioFileWriter, TokioProcessRunner,
 };
 use crate::services::metrics::{self, IMetricsService, MetricsService};
 use crate::services::provision::{IProvisionService, ProvisionService};
@@ -90,6 +91,17 @@ pub async fn build(app: &AppHandle, data_dir: &Path) -> Composition {
     let compose_runner: Arc<dyn IComposeRunner> = DockerComposeCli::builder().build().into_arc();
     let process_runner: Arc<dyn IProcessRunner> = TokioProcessRunner::builder().build().into_arc();
     let downloader: Arc<dyn IHttpDownloader> = ReqwestDownloader::builder().build().into_arc();
+    let tray: Arc<dyn ITrayService> = TauriTrayService::builder()
+        .app(app.clone())
+        .build()
+        .into_arc();
+    if let Err(err) = tray.install() {
+        log::warn!("system tray unavailable: {err}");
+    }
+    let autostart: Arc<dyn IAutostartService> = TauriAutostartService::builder()
+        .app(app.clone())
+        .build()
+        .into_arc();
     let connector: Arc<dyn IEngineConnector> = DockerConnector::builder()
         .contexts(contexts.clone())
         .preference(preference.clone())
@@ -124,6 +136,7 @@ pub async fn build(app: &AppHandle, data_dir: &Path) -> Composition {
         .build()
         .into_arc();
     let state = AppState::builder()
+        .autostart(autostart)
         .compose(
             ComposeService::builder()
                 .runner(compose_runner)
@@ -179,6 +192,7 @@ pub async fn build(app: &AppHandle, data_dir: &Path) -> Composition {
                 .build()
                 .into_arc(),
         )
+        .tray(tray)
         .volumes(
             VolumeService::builder()
                 .session(session.clone())

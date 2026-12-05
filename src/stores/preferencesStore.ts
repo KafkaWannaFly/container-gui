@@ -12,6 +12,7 @@ const DEFAULTS = {
   image: { view: "dockerfile" as const, layers: "table" as const, wrap: false },
   files: { hidden: false, wrap: false },
   exec: { cheatsheet: true },
+  system: { closeToTray: true, autoStart: false },
   sections: {} as Record<string, string[]>,
 };
 
@@ -38,11 +39,17 @@ const ExecPreferencesSchema = z.object({
   cheatsheet: z.boolean().catch(DEFAULTS.exec.cheatsheet),
 });
 
+const SystemPreferencesSchema = z.object({
+  closeToTray: z.boolean().catch(DEFAULTS.system.closeToTray),
+  autoStart: z.boolean().catch(DEFAULTS.system.autoStart),
+});
+
 const PreferencesSchema = z.object({
   logs: LogsPreferencesSchema.catch(DEFAULTS.logs),
   image: ImagePreferencesSchema.catch(DEFAULTS.image),
   files: FilesPreferencesSchema.catch(DEFAULTS.files),
   exec: ExecPreferencesSchema.catch(DEFAULTS.exec),
+  system: SystemPreferencesSchema.catch(DEFAULTS.system),
   sections: z.record(z.string(), z.array(z.string())).catch(DEFAULTS.sections),
 });
 
@@ -53,6 +60,7 @@ export type ImageLayers = z.infer<typeof ImageLayersSchema>;
 export type ImagePreferences = z.infer<typeof ImagePreferencesSchema>;
 export type FilesPreferences = z.infer<typeof FilesPreferencesSchema>;
 export type ExecPreferences = z.infer<typeof ExecPreferencesSchema>;
+export type SystemPreferences = z.infer<typeof SystemPreferencesSchema>;
 type Preferences = z.infer<typeof PreferencesSchema>;
 
 interface PreferencesState extends Preferences {
@@ -60,6 +68,7 @@ interface PreferencesState extends Preferences {
   setImage: (patch: Partial<ImagePreferences>) => void;
   setFiles: (patch: Partial<FilesPreferences>) => void;
   setExec: (patch: Partial<ExecPreferences>) => void;
+  setSystem: (patch: Partial<SystemPreferences>) => void;
   /** Collapse or expand one section inside a page scope. */
   toggleSection: (scope: string, id: string) => void;
   /** Replace the closed-section list for a page scope. */
@@ -96,6 +105,7 @@ const legacy: Preferences = {
   exec: {
     cheatsheet: readLegacyJSON("exec.cheatsheet", z.boolean()) ?? DEFAULTS.exec.cheatsheet,
   },
+  system: { ...DEFAULTS.system },
   sections: Object.fromEntries(
     LEGACY_SECTION_SCOPES.flatMap((scope) => {
       const closed = readLegacyJSON(scope, z.array(z.string()));
@@ -113,6 +123,7 @@ export const usePreferencesStore = create<PreferencesState>()(
       setImage: (patch) => set((state) => ({ image: { ...state.image, ...patch } })),
       setFiles: (patch) => set((state) => ({ files: { ...state.files, ...patch } })),
       setExec: (patch) => set((state) => ({ exec: { ...state.exec, ...patch } })),
+      setSystem: (patch) => set((state) => ({ system: { ...state.system, ...patch } })),
       toggleSection: (scope, id) =>
         set((state) => {
           const closed = state.sections[scope] ?? [];
@@ -131,6 +142,7 @@ export const usePreferencesStore = create<PreferencesState>()(
         image: state.image,
         files: state.files,
         exec: state.exec,
+        system: state.system,
         sections: state.sections,
       }),
     },
@@ -164,4 +176,8 @@ export function useFilesPreferences() {
 
 export function useExecPreferences() {
   return usePreferencesStore(useShallow((state) => ({ ...state.exec, setExec: state.setExec })));
+}
+
+export function useSystemPreferences() {
+  return usePreferencesStore(useShallow((state) => ({ ...state.system, setSystem: state.setSystem })));
 }
