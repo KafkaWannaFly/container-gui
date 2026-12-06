@@ -162,10 +162,10 @@ export default function CommandPalette() {
         </div>
       ),
       onOk: async () => {
-        const reclaimed = await pruneImages(false);
+        const removed = await pruneImages();
         void queryClient.invalidateQueries({ queryKey: queryKeys.images() });
         void queryClient.invalidateQueries({ queryKey: queryKeys.system() });
-        message.success(`Reclaimed ${formatBytes(reclaimed)}`);
+        message.success(`Pruned ${removed} image(s)`);
       },
     });
   }, [message, modal, queryClient]);

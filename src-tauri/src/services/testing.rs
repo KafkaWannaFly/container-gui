@@ -2,7 +2,7 @@
 //! and an in-memory engine that answers the calls services make.
 
 use std::collections::HashMap;
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 
 use async_trait::async_trait;
 use futures_util::stream::BoxStream;
@@ -90,9 +90,12 @@ impl IEngineSession for FakeSession {
 #[derive(Default)]
 pub struct FakeEngine {
     pub containers: Vec<ContainerRecord>,
+    pub images: Vec<ImageItemDto>,
     pub volumes: Vec<VolumeRecord>,
     pub sizes: Vec<(String, i64)>,
     pub stats: HashMap<String, StatsReading>,
+    /// IDs passed to `IImageGateway::remove`, in call order.
+    pub removed_images: Arc<Mutex<Vec<String>>>,
 }
 
 impl IEngine for FakeEngine {
@@ -194,7 +197,7 @@ impl IVolumeGateway for FakeEngine {
 #[async_trait]
 impl IImageGateway for FakeEngine {
     async fn list(&self) -> AppResult<Vec<ImageItemDto>> {
-        unimplemented!()
+        Ok(self.images.clone())
     }
 
     async fn history(&self, _image: &str) -> AppResult<Vec<LayerHistoryItemDto>> {
@@ -209,12 +212,9 @@ impl IImageGateway for FakeEngine {
         unimplemented!()
     }
 
-    async fn remove(&self, _id: &str, _force: bool) -> AppResult<()> {
-        unimplemented!()
-    }
-
-    async fn prune(&self, _dangling_only: bool) -> AppResult<i64> {
-        unimplemented!()
+    async fn remove(&self, id: &str, _force: bool) -> AppResult<()> {
+        self.removed_images.lock().unwrap().push(id.to_string());
+        Ok(())
     }
 
     fn pull(&self, _image: &str) -> BoxStream<'static, AppResult<PullProgress>> {

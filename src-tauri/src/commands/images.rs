@@ -60,6 +60,6 @@ pub async fn remove_image(state: State<'_, AppState>, id: String, force: bool) -
 }
 
 #[tauri::command]
-pub async fn prune_images(state: State<'_, AppState>, dangling_only: bool) -> AppResult<i64> {
-    state.images.prune(dangling_only).await
+pub async fn prune_images(state: State<'_, AppState>) -> AppResult<usize> {
+    state.images.prune_unused().await
 }

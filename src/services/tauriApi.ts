@@ -291,8 +291,9 @@ export function removeImage(id: string, force = false): Promise<void> {
   return callVoid("remove_image", { id, force });
 }
 
-export async function pruneImages(danglingOnly = true): Promise<number> {
-  return call("prune_images", { danglingOnly }, z.number());
+/** Removes every image no container references by ID; returns the deleted count. */
+export async function pruneImages(): Promise<number> {
+  return call("prune_images", {}, z.number());
 }
 
 /* -------------------------------- volumes ----------------------------- */

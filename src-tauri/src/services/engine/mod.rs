@@ -70,8 +70,6 @@ pub trait IImageGateway: Send + Sync {
     async fn inspect(&self, image: &str) -> AppResult<serde_json::Value>;
     async fn tag(&self, id: &str, repo: &str, tag: &str) -> AppResult<()>;
     async fn remove(&self, id: &str, force: bool) -> AppResult<()>;
-    /// Returns the reclaimed bytes.
-    async fn prune(&self, dangling_only: bool) -> AppResult<i64>;
     fn pull(&self, image: &str) -> BoxStream<'static, AppResult<PullProgress>>;
 }
 
