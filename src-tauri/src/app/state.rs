@@ -8,6 +8,7 @@ use crate::services::exec::IExecService;
 use crate::services::files::IFilesService;
 use crate::services::image::IImageService;
 use crate::services::infrastructure::{IAutostartService, ITrayService};
+use crate::services::kubernetes::IKubernetesService;
 use crate::services::metrics::IMetricsService;
 use crate::services::provision::IProvisionService;
 use crate::services::stream::IStreamService;
@@ -25,6 +26,7 @@ pub struct AppState {
     pub exec: Arc<dyn IExecService>,
     pub files: Arc<dyn IFilesService>,
     pub images: Arc<dyn IImageService>,
+    pub kubernetes: Arc<dyn IKubernetesService>,
     pub metrics: Arc<dyn IMetricsService>,
     pub provision: Arc<dyn IProvisionService>,
     pub streams: Arc<dyn IStreamService>,

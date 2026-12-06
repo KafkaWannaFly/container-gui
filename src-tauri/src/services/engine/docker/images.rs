@@ -1,9 +1,7 @@
-use std::collections::HashMap;
-
 use async_trait::async_trait;
 use bollard::query_parameters::{
     CreateImageOptionsBuilder, InspectImageOptions, ListImagesOptionsBuilder,
-    PruneImagesOptionsBuilder, RemoveImageOptionsBuilder, TagImageOptionsBuilder,
+    RemoveImageOptionsBuilder, TagImageOptionsBuilder,
 };
 use futures_util::StreamExt;
 use futures_util::stream::BoxStream;
@@ -63,13 +61,6 @@ impl IImageGateway for DockerEngine {
         let options = RemoveImageOptionsBuilder::new().force(force).build();
         self.client.remove_image(id, Some(options), None).await?;
         Ok(())
-    }
-
-    async fn prune(&self, dangling_only: bool) -> AppResult<i64> {
-        let filters = HashMap::from([("dangling".to_string(), vec![dangling_only.to_string()])]);
-        let options = PruneImagesOptionsBuilder::new().filters(&filters).build();
-        let response = self.client.prune_images(Some(options)).await?;
-        Ok(response.space_reclaimed.unwrap_or_default())
     }
 
     fn pull(&self, image: &str) -> BoxStream<'static, AppResult<PullProgress>> {

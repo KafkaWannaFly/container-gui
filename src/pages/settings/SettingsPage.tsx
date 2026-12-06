@@ -9,19 +9,25 @@ import {
   CloudDownloadOutlined,
   CodeSandboxOutlined,
   DeleteOutlined,
+  PauseCircleOutlined,
+  PlayCircleOutlined,
   PlusOutlined,
   ReloadOutlined,
   SettingOutlined,
   SyncOutlined,
 } from "../../components/icons";
 import { useAppUpdater } from "../../hooks/useAppUpdater";
+import { useClusterSwitcher } from "../../hooks/useClusterSwitcher";
 import { useEndpointSwitcher } from "../../hooks/useEndpointSwitcher";
 import { queryKeys } from "../../lib/queryClient";
 import { getAutostartEnabled, setAutostart } from "../../services/tauriApi";
 import { useAppearanceStore } from "../../stores/appearanceStore";
+import { useClusterLifecycleStore } from "../../stores/clusterLifecycleStore";
 import { useConnectionStore } from "../../stores/connectionStore";
+import { useKubernetesStore } from "../../stores/kubernetesStore";
 import { useSystemPreferences } from "../../stores/preferencesStore";
 import { getIconPack, getTheme, ICON_PACKS, THEMES } from "../../theme/antdTheme";
+import type { KubeCluster } from "../../types/kubernetes";
 
 function UpdateControls() {
   const { status, update, percent, error, checkForUpdate, installUpdate } = useAppUpdater();
@@ -121,6 +127,202 @@ function SystemControls() {
             ]}
           />
         </div>
+      </div>
+    </div>
+  );
+}
+
+function KubernetesControls() {
+  // Shared with the status bar drop-up: both follow the same stored pick.
+  const { options, value, selected, switchTo, onDropdownOpenChange, resetProbes, clusters, status } =
+    useClusterSwitcher();
+  const addEndpoint = useKubernetesStore((state) => state.addEndpoint);
+  const removeId = useKubernetesStore((state) => state.removeId);
+  const resetRemovedIds = useKubernetesStore((state) => state.resetRemovedIds);
+  const [customInput, setCustomInput] = useState("");
+  const pending = useClusterLifecycleStore((state) => state.pending);
+  const run = useClusterLifecycleStore((state) => state.run);
+
+  const reachable = status.data?.state === "connected";
+  const cluster = selected?.cluster ?? null;
+  const busy = pending !== null && cluster !== null && pending.id === cluster.id;
+
+  const handleAddEndpoint = () => {
+    const next = customInput.trim();
+    if (!next) return;
+    addEndpoint(next);
+    setCustomInput("");
+  };
+
+  const handleScan = () => {
+    resetRemovedIds();
+    resetProbes();
+    void clusters.refetch();
+  };
+
+  const sourceLabel = (item: KubeCluster | null) =>
+    item?.source === "wsl" ? `WSL · ${item.distro}` : item ? "Windows" : null;
+
+  return (
+    <div className="card">
+      <div className="section-title">Kubernetes</div>
+      <div>
+        <div className="label">Cluster</div>
+        <div style={{ display: "flex", gap: 8 }}>
+          <Select
+            aria-label="Kubernetes cluster"
+            style={{ flex: 1, minWidth: 0 }}
+            loading={clusters.isLoading}
+            value={value || undefined}
+            placeholder="Select or add a Kubernetes cluster"
+            onChange={switchTo}
+            onOpenChange={onDropdownOpenChange}
+            options={options}
+            labelRender={({ value: val }) => {
+              const opt = options.find((o) => o.value === val);
+              return (
+                <span style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
+                  <ConnectionDot reachable={opt?.reachable ?? false} busy={pending?.id === val} />
+                  <span>{opt?.name ?? String(val)}</span>
+                  <span className="dim">·</span>
+                  <span className="mono">{opt?.endpoint || "no endpoint yet"}</span>
+                </span>
+              );
+            }}
+            optionRender={(option) => {
+              const opt = option.data;
+              const source = sourceLabel(opt.cluster);
+              return (
+                <div
+                  style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 }}
+                >
+                  <span
+                    style={{
+                      display: "inline-flex",
+                      alignItems: "center",
+                      gap: 6,
+                      minWidth: 0,
+                      overflow: "hidden",
+                      textOverflow: "ellipsis",
+                    }}
+                  >
+                    <ConnectionDot reachable={opt.reachable} busy={pending?.id === opt.value} />
+                    <span>{opt.name}</span>
+                    {source ? (
+                      <>
+                        <span className="dim">·</span>
+                        <span className="dim">{source}</span>
+                      </>
+                    ) : null}
+                    <span className="dim">·</span>
+                    <span className="mono" style={{ overflow: "hidden", textOverflow: "ellipsis" }}>
+                      {opt.endpoint || "—"}
+                    </span>
+                  </span>
+                  <Button
+                    type="text"
+                    size="small"
+                    aria-label={`Remove ${opt.name}`}
+                    icon={<DeleteOutlined />}
+                    onMouseDown={(e) => {
+                      e.preventDefault();
+                      e.stopPropagation();
+                    }}
+                    onClick={(e) => {
+                      e.preventDefault();
+                      e.stopPropagation();
+                      removeId(opt.value);
+                    }}
+                  />
+                </div>
+              );
+            }}
+            popupRender={(menu) => (
+              <>
+                {menu}
+                <Divider style={{ margin: "6px 0" }} />
+                <div style={{ display: "flex", gap: 8, padding: "4px 8px 6px" }}>
+                  <Input
+                    className="mono"
+                    size="small"
+                    value={customInput}
+                    onChange={(e) => setCustomInput(e.target.value)}
+                    onKeyDown={(e) => {
+                      e.stopPropagation();
+                      if (e.key === "Enter") {
+                        e.preventDefault();
+                        handleAddEndpoint();
+                      }
+                    }}
+                    placeholder="https://127.0.0.1:6443 · https://127.0.0.1:16443"
+                  />
+                  <Button
+                    size="small"
+                    icon={<PlusOutlined />}
+                    disabled={!customInput.trim()}
+                    onMouseDown={(e) => e.preventDefault()}
+                    onClick={handleAddEndpoint}
+                  >
+                    Add
+                  </Button>
+                </div>
+              </>
+            )}
+          />
+          <Button icon={<ReloadOutlined />} loading={clusters.isFetching} onClick={handleScan}>
+            Scan
+          </Button>
+        </div>
+        {selected ? (
+          <div
+            style={{
+              display: "flex",
+              justifyContent: "space-between",
+              alignItems: "center",
+              gap: 16,
+              marginTop: 12,
+            }}
+          >
+            <div className="dim" style={{ fontSize: 12 }}>
+              {busy
+                ? pending?.action === "start"
+                  ? "Starting cluster…"
+                  : "Stopping cluster…"
+                : !selected.endpoint
+                  ? "No endpoint yet — start the cluster to assign one"
+                  : status.isLoading
+                    ? "Probing cluster…"
+                    : reachable
+                      ? `Connected · ${status.data?.version ?? "version unknown"}`
+                      : (status.data?.message ?? "Not reachable")}
+              {cluster ? ` · ${sourceLabel(cluster)}` : ""}
+              {cluster && cluster.profile === null ? " · managed outside the app" : ""}
+            </div>
+            {cluster?.profile ? (
+              <div style={{ display: "flex", gap: 8, flex: "0 0 auto" }}>
+                <Button
+                  size="small"
+                  icon={<PlayCircleOutlined />}
+                  loading={busy && pending?.action === "start"}
+                  disabled={reachable || status.isLoading || pending !== null}
+                  onClick={() => run(cluster, "start")}
+                >
+                  Start
+                </Button>
+                <Button
+                  size="small"
+                  danger
+                  icon={<PauseCircleOutlined />}
+                  loading={busy && pending?.action === "stop"}
+                  disabled={!reachable || pending !== null}
+                  onClick={() => run(cluster, "stop")}
+                >
+                  Stop
+                </Button>
+              </div>
+            ) : null}
+          </div>
+        ) : null}
       </div>
     </div>
   );
@@ -305,6 +507,8 @@ export default function SettingsPage() {
           </div>
         </div>
       </div>
+
+      <KubernetesControls />
 
       <div className="card">
         <div className="section-title">Appearance</div>

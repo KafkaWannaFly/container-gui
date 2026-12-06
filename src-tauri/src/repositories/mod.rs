@@ -4,11 +4,13 @@
 
 pub mod fs;
 pub mod memory;
+pub mod registry;
 pub mod sqlite;
 
 use std::collections::{HashMap, HashSet};
 
 use async_trait::async_trait;
+use kube::config::Kubeconfig;
 use tokio::sync::{mpsc, oneshot};
 
 use crate::error::AppResult;
@@ -121,6 +123,34 @@ pub trait IDockerContextRepository: Send + Sync {
     fn context_host(&self, name: &str) -> Option<String>;
     /// Every stored context except the built-in `default`.
     fn list(&self) -> Vec<DockerContextDto>;
+}
+
+/// A registered WSL distro: registration data only. The registry's `State`
+/// value is a persisted configuration flag, not live run state, so it is
+/// deliberately not exposed.
+#[derive(Debug, Clone)]
+pub struct WslDistro {
+    pub name: String,
+    /// WSL version of the distro (1 or 2).
+    pub version: u32,
+}
+
+/// WSL distros registered for the current user.
+pub trait IWslDistroRepository: Send + Sync {
+    fn list(&self) -> Vec<WslDistro>;
+}
+
+/// kubeconfig documents and minikube profile names visible on each side
+/// (the Windows user, or inside a WSL distro). Reads may boot a stopped
+/// distro through the `\\wsl.localhost` share, so callers run them off the
+/// async runtime.
+pub trait IKubeconfigRepository: Send + Sync {
+    /// The Windows user's kubeconfig (`KUBECONFIG` or `~/.kube/config`).
+    fn windows(&self) -> Option<Kubeconfig>;
+    /// A WSL distro's kubeconfig, read through the `\\wsl.localhost` share.
+    fn wsl(&self, distro: &str) -> Option<Kubeconfig>;
+    /// minikube profile names known on one side; `None` = Windows.
+    fn minikube_profiles(&self, distro: Option<&str>) -> Vec<String>;
 }
 
 /// The endpoint the onboarding wizard installed and asked us to remember,

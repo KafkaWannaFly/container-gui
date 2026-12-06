@@ -1,0 +1,41 @@
+use std::sync::Arc;
+
+use tauri::State;
+use tauri::ipc::Channel;
+
+use crate::app::AppState;
+use crate::error::AppResult;
+use crate::models::dto::{
+    KubeClusterDto, KubeLifecycleEventDto, KubeLifecycleRequest, KubeProbeRequest, KubeStatusDto,
+};
+
+/// Discover Kubernetes clusters: kubeconfig contexts and minikube profiles
+/// on Windows and inside every WSL2 distro.
+#[tauri::command]
+pub async fn kubernetes_clusters(state: State<'_, AppState>) -> AppResult<Vec<KubeClusterDto>> {
+    Ok(state.kubernetes.clusters().await)
+}
+
+/// Probe one cluster (or a bare endpoint) through kubectl.
+#[tauri::command]
+pub async fn kubernetes_probe(
+    state: State<'_, AppState>,
+    request: KubeProbeRequest,
+) -> AppResult<KubeStatusDto> {
+    Ok(state.kubernetes.probe(&request).await)
+}
+
+/// Start/stop a minikube cluster, streaming output into `on_event`.
+/// Cancellable through `stop_stream(stream_id)`.
+#[tauri::command]
+pub async fn kubernetes_lifecycle(
+    state: State<'_, AppState>,
+    request: KubeLifecycleRequest,
+    stream_id: String,
+    on_event: Channel<KubeLifecycleEventDto>,
+) -> AppResult<()> {
+    state
+        .kubernetes
+        .lifecycle(request, stream_id, Arc::new(on_event))
+        .await
+}

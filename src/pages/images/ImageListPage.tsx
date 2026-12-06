@@ -205,14 +205,14 @@ export default function ImageListPage() {
   };
 
   const pruneMutation = useMutation<number, Error, Set<string>>({
-    mutationFn: () => pruneImages(false),
-    onSuccess: async (reclaimed, ids) => {
+    mutationFn: () => pruneImages(),
+    onSuccess: async (removed, ids) => {
       queryClient.setQueryData<ImageItem[]>(queryKeys.images(), (old) =>
         old?.filter((image) => !ids.has(image.id)),
       );
       void queryClient.invalidateQueries({ queryKey: queryKeys.system() });
       await queryClient.invalidateQueries({ queryKey: queryKeys.images() });
-      message.success(`Reclaimed ${formatBytes(reclaimed)}`);
+      message.success(`Pruned ${removed} image(s)`);
     },
     onError: (err: Error) => message.error(err.message),
   });

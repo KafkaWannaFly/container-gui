@@ -1,5 +1,6 @@
 //! Image listing, pulls with layer progress, history, tagging and pruning.
 
+use std::collections::HashSet;
 use std::sync::Arc;
 
 use async_trait::async_trait;
@@ -7,7 +8,7 @@ use futures_util::StreamExt;
 
 use crate::error::AppResult;
 use crate::models::dto::{ImageItemDto, ImagePullProgressDto, LayerHistoryItemDto};
-use crate::models::engine::PullProgress;
+use crate::models::engine::{ContainerQuery, PullProgress};
 use crate::repositories::IStreamRegistry;
 use crate::services::infrastructure::IEventSink;
 use crate::services::session::IEngineSession;
@@ -27,7 +28,13 @@ pub trait IImageService: Send + Sync {
     async fn inspect(&self, image: &str) -> AppResult<serde_json::Value>;
     async fn tag(&self, id: &str, repo: &str, tag: &str) -> AppResult<()>;
     async fn remove(&self, id: &str, force: bool) -> AppResult<()>;
-    async fn prune(&self, dangling_only: bool) -> AppResult<i64>;
+    /// Removes every image no container (running or stopped) references by
+    /// ID; returns how many were deleted. The UI counts "unused" the same
+    /// way, so this must not delegate to the engine's prune endpoint: with
+    /// the containerd image store it also keeps images whose `repo:tag` is
+    /// named in a container's config (e.g. `repo:tag@sha256:<old digest>`),
+    /// even when that tag now points at a different, unused image.
+    async fn prune_unused(&self) -> AppResult<usize>;
 }
 
 #[derive(bon::Builder)]
@@ -124,19 +131,37 @@ impl IImageService for ImageService {
             .await
     }
 
-    async fn prune(&self, dangling_only: bool) -> AppResult<i64> {
-        self.session
-            .engine()
+    async fn prune_unused(&self) -> AppResult<usize> {
+        let engine = self.session.engine().await?;
+        let query = ContainerQuery::builder().all(true).build();
+        let used: HashSet<String> = engine
+            .containers()
+            .list(&query)
             .await?
-            .images()
-            .prune(dangling_only)
-            .await
+            .into_iter()
+            .map(|ctr| ctr.image_id)
+            .collect();
+        let mut removed = 0;
+        for image in engine.images().list().await? {
+            if used.contains(&image.id) {
+                continue;
+            }
+            engine.images().remove(&image.id, true).await?;
+            removed += 1;
+        }
+        Ok(removed)
     }
 }
 
 #[cfg(test)]
 mod tests {
+    use std::sync::Mutex;
+
     use super::*;
+    use crate::error::AppError;
+    use crate::models::engine::ContainerRecord;
+    use crate::repositories::memory::InMemoryStreamRegistry;
+    use crate::services::testing::{FakeEngine, FakeSession};
 
     #[test]
     fn progress_skips_empty_and_computes_percent() {
@@ -149,5 +174,80 @@ mod tests {
         })
         .unwrap();
         assert_eq!(dto.percent, 25.0);
+    }
+
+    fn image(id: &str, repo_tags: &[&str]) -> ImageItemDto {
+        ImageItemDto {
+            id: id.into(),
+            repo_tags: repo_tags.iter().map(|tag| tag.to_string()).collect(),
+            size: 100,
+            created: 0,
+        }
+    }
+
+    fn service(engine: FakeEngine) -> ImageService {
+        ImageService::builder()
+            .session(Arc::new(FakeSession::connected(engine)))
+            .streams(Arc::new(InMemoryStreamRegistry::default()))
+            .build()
+    }
+
+    #[tokio::test]
+    async fn prune_removes_unused_images_even_when_a_container_names_their_tag() {
+        // A stopped container holds the old digest, but its config still
+        // names `app:latest`, which now points at a different image. The
+        // engine's prune endpoint keeps that tagged image; prune_unused
+        // must remove it because no container references it by ID.
+        let removed = Arc::new(Mutex::new(Vec::new()));
+        let engine = FakeEngine {
+            containers: vec![ContainerRecord {
+                image: "app:latest@sha256:old".into(),
+                image_id: "sha256:old".into(),
+                state: "exited".into(),
+                ..Default::default()
+            }],
+            images: vec![
+                image("sha256:old", &[]),
+                image("sha256:new", &["app:latest"]),
+            ],
+            removed_images: removed.clone(),
+            ..Default::default()
+        };
+
+        assert_eq!(service(engine).prune_unused().await.unwrap(), 1);
+        assert_eq!(
+            removed.lock().unwrap().clone(),
+            vec!["sha256:new".to_string()]
+        );
+    }
+
+    #[tokio::test]
+    async fn prune_keeps_images_of_running_containers() {
+        let removed = Arc::new(Mutex::new(Vec::new()));
+        let engine = FakeEngine {
+            containers: vec![ContainerRecord {
+                image_id: "sha256:live".into(),
+                state: "running".into(),
+                ..Default::default()
+            }],
+            images: vec![image("sha256:live", &["app:latest"])],
+            removed_images: removed.clone(),
+            ..Default::default()
+        };
+
+        assert_eq!(service(engine).prune_unused().await.unwrap(), 0);
+        assert!(removed.lock().unwrap().is_empty());
+    }
+
+    #[tokio::test]
+    async fn prune_requires_a_connection() {
+        let service = ImageService::builder()
+            .session(Arc::new(FakeSession::disconnected()))
+            .streams(Arc::new(InMemoryStreamRegistry::default()))
+            .build();
+        assert!(matches!(
+            service.prune_unused().await,
+            Err(AppError::NotConnected)
+        ));
     }
 }

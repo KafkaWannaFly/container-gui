@@ -257,6 +257,9 @@ body {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
 }
 
 .statusbar-endpoint-switch {
@@ -294,11 +297,6 @@ body {
   padding: 10px 12px 8px;
   font-size: 12px;
   border-bottom: 1px solid var(--graphite);
-}
-
-.statusbar-ping {
-  font-size: 11px;
-  color: var(--fog);
 }
 
 .main {
