@@ -1,4 +1,9 @@
-export default function ConnectionDot({ reachable }: { reachable: boolean }) {
+import { Spin } from "antd";
+
+export default function ConnectionDot({ reachable, busy = false }: { reachable: boolean; busy?: boolean }) {
+  // Same transitional language as container rows: a spinner replaces the dot
+  // while an action is in flight.
+  if (busy) return <Spin size="small" />;
   return (
     <span
       aria-hidden

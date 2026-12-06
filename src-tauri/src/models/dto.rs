@@ -573,6 +573,86 @@ pub enum InstallEventDto {
     },
 }
 
+/// Where a Kubernetes cluster's client tools (kubectl/minikube) run.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum KubeSource {
+    Windows,
+    Wsl,
+}
+
+/// A discovered Kubernetes cluster: a kubeconfig context enriched with
+/// minikube profile info when the context belongs to a minikube cluster.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct KubeClusterDto {
+    /// Stable identity: `windows:<context>` or `wsl:<distro>:<context>`.
+    pub id: String,
+    /// kubeconfig context name.
+    pub name: String,
+    pub endpoint: String,
+    pub source: KubeSource,
+    /// WSL distro holding the cluster; `None` on the Windows side.
+    pub distro: Option<String>,
+    /// "minikube", "kind", or "other".
+    pub provider: String,
+    /// minikube profile name, when start/stop is supported.
+    pub profile: Option<String>,
+}
+
+/// Probe target: a kubeconfig context (discovered cluster) or a bare
+/// endpoint URL (custom entry, probed anonymously).
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct KubeProbeRequest {
+    pub endpoint: String,
+    #[serde(default)]
+    pub context: Option<String>,
+    #[serde(default)]
+    pub distro: Option<String>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "lowercase")]
+pub enum KubeConnectionState {
+    Connected,
+    Unreachable,
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct KubeStatusDto {
+    pub endpoint: String,
+    pub state: KubeConnectionState,
+    pub version: Option<String>,
+    pub message: Option<String>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum KubeLifecycleAction {
+    Start,
+    Stop,
+}
+
+/// minikube cluster lifecycle from the app (Windows side or inside WSL).
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct KubeLifecycleRequest {
+    pub action: KubeLifecycleAction,
+    pub profile: String,
+    #[serde(default)]
+    pub distro: Option<String>,
+}
+
+/// Messages on the lifecycle channel: process output, then exactly one `end`.
+#[derive(Debug, Clone, Serialize)]
+#[serde(tag = "kind", rename_all = "camelCase")]
+pub enum KubeLifecycleEventDto {
+    Line { stream: String, text: String },
+    End { error: Option<String> },
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -601,5 +681,11 @@ mod tests {
             json,
             serde_json::json!({ "kind": "download", "bytes": 42, "totalBytes": null })
         );
+    }
+
+    #[test]
+    fn kube_lifecycle_end_event_is_camel_case() {
+        let json = serde_json::to_value(KubeLifecycleEventDto::End { error: None }).unwrap();
+        assert_eq!(json, serde_json::json!({ "kind": "end", "error": null }));
     }
 }

@@ -4,6 +4,7 @@ pub mod context;
 pub mod exec;
 pub mod files;
 pub mod images;
+pub mod kubernetes;
 pub mod provision;
 pub mod settings;
 pub mod system;
