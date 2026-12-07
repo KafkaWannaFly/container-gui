@@ -4,7 +4,7 @@ use std::path::Path;
 use std::sync::Arc;
 
 use async_trait::async_trait;
-use bollard::{API_DEFAULT_VERSION, Docker};
+use bollard::{ClientVersion, Docker};
 use tap::Tap;
 
 use super::DockerEngine;
@@ -16,6 +16,13 @@ use crate::services::engine::target::{
 use crate::services::engine::{IEngine, IEngineConnector};
 
 const REQUEST_TIMEOUT_SECS: u64 = 120;
+
+/// Pinned to the oldest common daemon maximum: bollard's default (1.57 in
+/// bollard 0.22) is rejected by daemons whose maximum API version is lower.
+const DOCKER_API_VERSION: &ClientVersion = &ClientVersion {
+    major_version: 1,
+    minor_version: 52,
+};
 
 #[derive(bon::Builder)]
 pub struct DockerConnector {
@@ -70,7 +77,7 @@ impl IEngineConnector for DockerConnector {
             ConnectionTarget::NamedPipe(pipe) => connect_npipe(pipe),
             ConnectionTarget::Tcp(url) => {
                 let addr = normalize_tcp(url);
-                Docker::connect_with_http(&addr, REQUEST_TIMEOUT_SECS, API_DEFAULT_VERSION)
+                Docker::connect_with_http(&addr, REQUEST_TIMEOUT_SECS, DOCKER_API_VERSION)
                     .map_err(|err| AppError::from_bollard(err, &addr))
             }
         }?;
@@ -91,7 +98,7 @@ impl IEngineConnector for DockerConnector {
 #[cfg(unix)]
 fn connect_unix(path: &Path) -> AppResult<Docker> {
     let addr = format!("unix://{}", path.display());
-    Docker::connect_with_unix(&addr, REQUEST_TIMEOUT_SECS, API_DEFAULT_VERSION)
+    Docker::connect_with_unix(&addr, REQUEST_TIMEOUT_SECS, DOCKER_API_VERSION)
         .map_err(|err| AppError::from_bollard(err, &addr))
 }
 
@@ -108,7 +115,7 @@ fn connect_unix(path: &Path) -> AppResult<Docker> {
 #[cfg(windows)]
 fn connect_npipe(pipe: &str) -> AppResult<Docker> {
     let addr = normalize_npipe(pipe);
-    Docker::connect_with_named_pipe(&addr, REQUEST_TIMEOUT_SECS, API_DEFAULT_VERSION)
+    Docker::connect_with_named_pipe(&addr, REQUEST_TIMEOUT_SECS, DOCKER_API_VERSION)
         .map_err(|err| AppError::from_bollard(err, &addr))
 }
 
