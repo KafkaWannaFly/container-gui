@@ -6,6 +6,7 @@ import {
   Empty,
   type MenuProps,
   Popconfirm,
+  Select,
   Spin,
   Table,
   type TableColumnsType,
@@ -34,6 +35,7 @@ export default function VolumeListPage() {
   const { modal, message } = App.useApp();
   const queryClient = useQueryClient();
   const search = useSearch();
+  const [usage, setUsage] = useState("all");
   const [selected, setSelected] = useState<React.Key[]>([]);
   const nameCol = useColumnMaxChars();
   const mountCol = useColumnMaxChars(28);
@@ -87,7 +89,13 @@ export default function VolumeListPage() {
     onError: (err: Error) => message.error(err.message),
   });
 
-  const rows = useMemo(() => (data ?? []).filter((v) => search.match(v.name)), [data, search]);
+  const rows = useMemo(
+    () =>
+      (data ?? []).filter(
+        (v) => search.match(v.name) && (usage === "all" || v.inUse === (usage === "in-use")),
+      ),
+    [data, search, usage],
+  );
   const orphans = (data ?? []).filter((v) => !v.inUse);
   const reclaimable = orphans.reduce((sum, v) => sum + (v.sizeBytes ?? 0), 0);
   const unmeasured = orphans.filter((v) => v.sizeBytes === null).length;
@@ -298,6 +306,16 @@ export default function VolumeListPage() {
       <div className="card">
         <div className="toolbar" style={{ marginBottom: 16 }}>
           <SearchInput {...search.inputProps} placeholder="Search volumes" style={{ width: 300 }} />
+          <Select
+            value={usage}
+            onChange={(value) => setUsage(String(value))}
+            style={{ width: 150 }}
+            options={[
+              { label: "All", value: "all" },
+              { label: "In use", value: "in-use" },
+              { label: "Not in use", value: "unused" },
+            ]}
+          />
           <span className="spacer" />
           {refresh.isPending ? (
             <span className="dim" style={{ fontSize: 12 }}>

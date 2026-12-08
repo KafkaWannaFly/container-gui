@@ -5,6 +5,7 @@ import {
   Empty,
   type MenuProps,
   Popconfirm,
+  Select,
   Spin,
   Table,
   type TableColumnsType,
@@ -149,6 +150,7 @@ export default function ImageListPage() {
   const queryClient = useQueryClient();
   const navigate = useNavigate();
   const search = useSearch();
+  const [usage, setUsage] = useState("all");
   const [selected, setSelected] = useState<React.Key[]>([]);
   const [expanded, setExpanded] = useState<React.Key[]>([]);
   const seenGroups = useRef<Set<string>>(new Set());
@@ -221,14 +223,24 @@ export default function ImageListPage() {
   const images = useMemo(() => data ?? [], [data]);
   const groups = useMemo(() => buildGroups(images), [images]);
   const filtered = useMemo(() => {
-    if (!search.active) return groups;
-    return groups.flatMap((row): Row[] => {
+    // Usage is per image id, so groups keep only the children that match.
+    const matchesUsage = (row: Row) => usage === "all" || usageByImage.has(row.id) === (usage === "in-use");
+    const byUsage =
+      usage === "all"
+        ? groups
+        : groups.flatMap((row): Row[] => {
+            if (!row.isGroup) return matchesUsage(row) ? [row] : [];
+            const children = (row.children ?? []).filter(matchesUsage);
+            return children.length ? [{ ...row, children, count: children.length }] : [];
+          });
+    if (!search.active) return byUsage;
+    return byUsage.flatMap((row): Row[] => {
       if (search.match(row.repo)) return [row];
       if (!row.isGroup) return search.match(row.tag) ? [row] : [];
       const children = (row.children ?? []).filter((c) => search.match(c.tag));
       return children.length ? [{ ...row, children, count: children.length }] : [];
     });
-  }, [groups, search]);
+  }, [groups, search, usage, usageByImage]);
 
   // Expand newly discovered groups, keep the user's collapse choices.
   // `seenGroups` changes outside the updater: StrictMode runs updaters twice.
@@ -463,6 +475,16 @@ export default function ImageListPage() {
       <div className="card">
         <div className="toolbar" style={{ marginBottom: 16 }}>
           <SearchInput {...search.inputProps} placeholder="Search repository or tag" style={{ width: 320 }} />
+          <Select
+            value={usage}
+            onChange={(value) => setUsage(String(value))}
+            style={{ width: 150 }}
+            options={[
+              { label: "All", value: "all" },
+              { label: "In use", value: "in-use" },
+              { label: "Not in use", value: "unused" },
+            ]}
+          />
           <Tooltip title={treeTable.allExpanded ? "Collapse all" : "Expand all"}>
             <Button
               icon={treeTable.allExpanded ? <ShrinkOutlined /> : <ExpandAltOutlined />}
