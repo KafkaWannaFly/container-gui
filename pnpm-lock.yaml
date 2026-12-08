@@ -62,12 +62,18 @@ importers:
       ahooks:
         specifier: 3.11.0
         version: 3.11.0(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      anser:
+        specifier: ^2.4.0
+        version: 2.4.0
       antd:
         specifier: 6.7.2
         version: 6.7.2(date-fns@4.4.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       date-fns:
         specifier: 4.4.0
         version: 4.4.0
+      escape-carriage:
+        specifier: ^1.3.1
+        version: 1.3.1
       motion:
         specifier: ^14.14.0
         version: 14.14.0(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
@@ -83,6 +89,9 @@ importers:
       react-virtuoso:
         specifier: ^4.18.24
         version: 4.18.24(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      strip-ansi:
+        specifier: ^7.2.0
+        version: 7.2.0
       zod:
         specifier: 4.6.7
         version: 4.6.7
@@ -1312,6 +1321,13 @@ packages:
       react: ^16.8.0 || ^17.0.0 || ^18.0.0 || ^19.0.0
       react-dom: ^16.8.0 || ^17.0.0 || ^18.0.0 || ^19.0.0
 
+  anser@2.4.0:
+    resolution: {integrity: sha512-DQK/fMasWCQ5xbxAHM5SJ09NPZJ7cSnUdKZFxgV64FoyTLEL0EiseINrivZq2jbAYds4NbSCIGARIogMz8ahNg==}
+
+  ansi-regex@6.6.0:
+    resolution: {integrity: sha512-XZ5apbzreCbXSKwPjJstu8R0zOi247w3XYwWxtwBXgpZrCyc1Ka7p9/xY0A9/diMewmHbEKz+FIraWaEWjlN5g==}
+    engines: {node: '>=12'}
+
   antd@6.7.2:
     resolution: {integrity: sha512-pOYblXwhVNTUMpRcp2765YYW4i8aq8s3SOZYlP0I/ALI7l9zynXCfofLn+oaEezQeZlvFQFJXXmzK4qr0dXHLw==}
     peerDependencies:
@@ -1463,6 +1479,9 @@ packages:
   detect-libc@2.1.2:
     resolution: {integrity: sha512-Btj2BOOO83o3WyH59e8MgXsxEQVcarkUOpEYrubB0urwnN10yQ364rsiByU11nZlqWYZm05i/of7io4mzihBtQ==}
     engines: {node: '>=8'}
+
+  escape-carriage@1.3.1:
+    resolution: {integrity: sha512-GwBr6yViW3ttx1kb7/Oh+gKQ1/TrhYwxKqVmg5gS+BK+Qe2KrOa/Vh7w3HPBvgGf0LfcDGoY9I6NHKoA5Hozhw==}
 
   eventemitter3@5.0.4:
     resolution: {integrity: sha512-mlsTRyGaPBjPedk6Bvw+aqbsXDtoAyAzm5MO7JgU+yVRyMQ5O8bD4Kcci7BS85f93veegeCPkL8R4GLClnjLFw==}
@@ -1760,6 +1779,10 @@ packages:
 
   string-convert@0.2.1:
     resolution: {integrity: sha512-u/1tdPl4yQnPBjnVrmdLo9gtuLvELKsAoRapekWggdiQNvvvum+jYF329d84NAa660KQw7pB2n36KrIKVoXa3A==}
+
+  strip-ansi@7.2.0:
+    resolution: {integrity: sha512-yDPMNjp4WyfYBkHnjIRLfca1i6KMyGCtsVgoKe/z1+6vukgaENdgGBZt+ZmKPc4gavvEZ5OgHfHdrazhgNyG7w==}
+    engines: {node: '>=12'}
 
   style-mod@4.1.4:
     resolution: {integrity: sha512-XXWIQt633/EpAFx8aZDOTjBzrCaGmhvEQlQo6MVPfa2OzO2cWo+4hV9h+6UkHYlXGfy+ODXKUdP7Pthmcu5ATw==}
@@ -2963,6 +2986,10 @@ snapshots:
       screenfull: 5.2.0
       tslib: 2.8.1
 
+  anser@2.4.0: {}
+
+  ansi-regex@6.6.0: {}
+
   antd@6.7.2(date-fns@4.4.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1):
     dependencies:
       '@ant-design/colors': 8.0.1
@@ -3151,6 +3178,8 @@ snapshots:
   dayjs@1.11.23: {}
 
   detect-libc@2.1.2: {}
+
+  escape-carriage@1.3.1: {}
 
   eventemitter3@5.0.4: {}
 
@@ -3405,6 +3434,10 @@ snapshots:
   source-map-js@1.2.4: {}
 
   string-convert@0.2.1: {}
+
+  strip-ansi@7.2.0:
+    dependencies:
+      ansi-regex: 6.6.0
 
   style-mod@4.1.4: {}
 

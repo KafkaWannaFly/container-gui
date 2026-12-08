@@ -1,5 +1,6 @@
 import { Button, Checkbox, Dropdown, Empty, type MenuProps, Segmented, Select, Tooltip } from "antd";
 import { useEffect, useMemo, useRef, useState } from "react";
+import { AnsiText } from "../../../components/AnsiText";
 import {
   ClearOutlined,
   DownOutlined,
@@ -9,6 +10,7 @@ import {
 } from "../../../components/icons";
 import { SearchInput, StateDot, useSearch } from "../../../components/ui";
 import { useTauriEvent } from "../../../hooks/useDockerEvents";
+import { plainLogText } from "../../../lib/ansi";
 import { streamContainerLogs } from "../../../services/tauriApi";
 import { useLogsPreferences } from "../../../stores/preferencesStore";
 import { type ContainerSummary, DockerEventSchema, middleEllipsis } from "../../../types/docker";
@@ -26,7 +28,7 @@ import { ContainerFilter } from "./components";
 import { svcColor } from "./model";
 
 type Level = "debug" | "info" | "warn" | "error" | "event";
-type GLine = { seq: number; id: string; ts: string; level: Level; text: string };
+type GLine = { seq: number; id: string; ts: string; level: Level; text: string; plain: string };
 
 const MAX_LINES = 4000;
 
@@ -90,12 +92,14 @@ export default function LogsTab({
             setLines((prev) => {
               const next = [...prev];
               for (const line of batch) {
+                const plain = plainLogText(line.text);
                 next.push({
                   seq: seqRef.current++,
                   id: ctr.id,
                   ts: line.ts,
-                  level: levelOf(line.text),
+                  level: levelOf(plain),
                   text: line.text,
+                  plain,
                 });
               }
               return next.length > MAX_LINES ? next.slice(next.length - MAX_LINES) : next;
@@ -120,6 +124,7 @@ export default function LogsTab({
         ts: new Date(event.time * 1000).toISOString(),
         level: "event",
         text: `${name}: ${event.action}`,
+        plain: `${name}: ${event.action}`,
       },
     ]);
   });
@@ -136,7 +141,7 @@ export default function LogsTab({
           (line) =>
             shownSet.has(line.id) &&
             (line.level === "event" ? events : level === "all" || line.level === level) &&
-            search.match(line.text),
+            search.match(line.plain),
         )
         .slice(cleared),
     [allLines, shownSet, events, level, search, cleared],
@@ -204,7 +209,9 @@ export default function LogsTab({
           </button>
         ) : null}
         <span className="g-lvl">{item.level === "event" ? "●" : item.level.toUpperCase()}</span>
-        <span className="msg">{search.highlight(item.text)}</span>
+        <span className="msg">
+          <AnsiText text={item.text} highlight={search.highlight} />
+        </span>
       </div>
     );
   };

@@ -2,6 +2,7 @@ import { Alert, Button, Checkbox, Dropdown, type MenuProps, Select, Tooltip } fr
 import { format } from "date-fns";
 import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import { Virtuoso, type VirtuosoHandle } from "react-virtuoso";
+import { AnsiText } from "../../../components/AnsiText";
 import {
   CheckOutlined,
   ClearOutlined,
@@ -89,18 +90,20 @@ function LogRow({ line, opts }: { line: ParsedLine; opts: Options }) {
               setOpen((o) => !o);
             }}
           >
-            {json.msg ? opts.highlight(json.msg) : null}
+            {json.msg ? <AnsiText text={json.msg} highlight={opts.highlight} /> : null}
             {json.fields.map(([k, v], i) => (
               <span key={k} className="lg-field">
                 {json.msg || i > 0 ? " " : ""}
-                {k}={opts.highlight(v)}
+                {k}=<AnsiText text={v} highlight={opts.highlight} />
               </span>
             ))}
           </summary>
           {open ? <pre className="lg-pretty">{JSON.stringify(json.raw, null, 2)}</pre> : null}
         </details>
       ) : (
-        <span>{opts.highlight(line.text)}</span>
+        <span>
+          <AnsiText text={line.text} highlight={opts.highlight} />
+        </span>
       )}
     </div>
   );
@@ -178,7 +181,7 @@ export default function LogsTab({ ctr }: TabProps) {
       visible.push(line);
     }
     const rows = visible.filter(
-      (line) => (level === "all" || line.level === level) && search.match(line.text),
+      (line) => (level === "all" || line.level === level) && search.match(line.plain),
     );
     return { rows, visible, counts };
   }, [lines, search, level, cutoff]);
