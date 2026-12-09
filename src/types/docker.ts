@@ -95,10 +95,17 @@ export type VolumeDetail = z.infer<typeof VolumeDetailSchema>;
 export const ImageItemSchema = z.object({
   id: z.string(),
   repoTags: z.array(z.string()),
+  repoDigests: z.array(z.string()).default([]),
   size: z.number(),
   created: z.number(),
 });
 export type ImageItem = z.infer<typeof ImageItemSchema>;
+
+export const PruneImagesResultSchema = z.object({
+  removed: z.number(),
+  errors: z.array(z.string()),
+});
+export type PruneImagesResult = z.infer<typeof PruneImagesResultSchema>;
 
 export const ImagePullProgressSchema = z.object({
   id: z.string(),

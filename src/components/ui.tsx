@@ -466,3 +466,39 @@ export function MetricCard({
 export function Glyph() {
   return <img src={whale} height={18} alt="" aria-hidden="true" style={{ display: "block" }} />;
 }
+
+/** Kubernetes helm wheel (seven spokes), drawn inline like the whale brand mark. */
+export function KubernetesGlyph({ style }: { style?: CSSProperties }) {
+  const spokes: [number, number][] = [
+    [12, 1.8],
+    [19.97, 5.64],
+    [21.94, 14.27],
+    [16.43, 21.19],
+    [7.57, 21.19],
+    [2.06, 14.27],
+    [4.03, 5.64],
+  ];
+  return (
+    <svg viewBox="0 0 24 24" width="1em" height="1em" style={style} aria-hidden="true" fill="none">
+      <polygon
+        points="12,4.8 17.63,7.51 19.02,13.6 15.12,18.49 8.88,18.49 4.98,13.6 6.37,7.51"
+        stroke="currentColor"
+        strokeWidth="1.8"
+        strokeLinejoin="round"
+      />
+      {spokes.map(([x, y], index) => (
+        <line
+          key={index}
+          x1="12"
+          y1="12"
+          x2={x}
+          y2={y}
+          stroke="currentColor"
+          strokeWidth="2"
+          strokeLinecap="round"
+        />
+      ))}
+      <circle cx="12" cy="12" r="3" fill="currentColor" />
+    </svg>
+  );
+}

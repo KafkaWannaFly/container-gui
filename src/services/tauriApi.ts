@@ -48,6 +48,8 @@ import {
   type LogStreamOptions,
   type MetricsSeries,
   MetricsSeriesSchema,
+  type PruneImagesResult,
+  PruneImagesResultSchema,
   type SystemInfo,
   SystemInfoSchema,
   type VolumeDetail,
@@ -55,6 +57,16 @@ import {
   type VolumeItem,
   VolumeItemSchema,
 } from "../types/docker";
+import {
+  type KubeCluster,
+  KubeClusterSchema,
+  type KubeLifecycleEvent,
+  KubeLifecycleEventSchema,
+  type KubeLifecycleRequest,
+  type KubeProbeRequest,
+  type KubeStatus,
+  KubeStatusSchema,
+} from "../types/kubernetes";
 import { IPC_METRICS_ENABLED, recordChannelMessage, recordParse, timedInvoke } from "./ipcMetrics";
 
 /**
@@ -281,8 +293,13 @@ export function removeImage(id: string, force = false): Promise<void> {
   return callVoid("remove_image", { id, force });
 }
 
-export async function pruneImages(danglingOnly = true): Promise<number> {
-  return call("prune_images", { danglingOnly }, z.number());
+/**
+ * Removes every image no container references (by ID, digest, or — under
+ * the containerd store — plain tag). Per-image failures don't abort the
+ * pass; they come back in `errors`.
+ */
+export async function pruneImages(): Promise<PruneImagesResult> {
+  return call("prune_images", {}, PruneImagesResultSchema);
 }
 
 /* -------------------------------- volumes ----------------------------- */
@@ -371,6 +388,41 @@ export function installEngine(
   onError?: (err: Error) => void,
 ): () => void {
   return openStream("install_engine", { request }, "onEvent", InstallEventSchema, onEvent, onError);
+}
+
+/* ------------------------------ kubernetes ----------------------------- */
+
+/**
+ * Discover clusters: kubeconfig contexts + minikube profiles. Windows only
+ * unless `includeWsl` is set — WSL reads go through the \\wsl.localhost
+ * share and boot stopped distros, so ask for them only on open/scan.
+ */
+export function listKubeClusters(includeWsl: boolean): Promise<KubeCluster[]> {
+  return call("kubernetes_clusters", { includeWsl }, z.array(KubeClusterSchema));
+}
+
+/** Probe one cluster (or bare endpoint) with a real kube client. */
+export function probeKubeCluster(request: KubeProbeRequest): Promise<KubeStatus> {
+  return call("kubernetes_probe", { request }, KubeStatusSchema);
+}
+
+/**
+ * Start/stop a minikube cluster, streaming output into `onEvent`. Returns a
+ * disposer that cancels the backend command. The final event is `{ kind: "end" }`.
+ */
+export function kubeLifecycle(
+  request: KubeLifecycleRequest,
+  onEvent: (event: KubeLifecycleEvent) => void,
+  onError?: (err: Error) => void,
+): () => void {
+  return openStream(
+    "kubernetes_lifecycle",
+    { request },
+    "onEvent",
+    KubeLifecycleEventSchema,
+    onEvent,
+    onError,
+  );
 }
 
 /* --------------------------------- exec -------------------------------- */

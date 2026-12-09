@@ -1,3 +1,4 @@
+import { plainLogText } from "../../../lib/ansi";
 import type { LogLine } from "../../../types/docker";
 
 export type Level = "debug" | "info" | "warn" | "error";
@@ -14,7 +15,10 @@ export type ParsedLine = {
   ms: number;
   stream: "stdout" | "stderr";
   level: Level;
+  /** Raw text as sent, ANSI escapes included; rendered by `AnsiText`. */
   text: string;
+  /** `text` with escapes stripped and \r overwrites resolved, for search and levels. */
+  plain: string;
   /** Present when the line is a JSON object. */
   json?: { msg: string; fields: [string, string][]; raw: Record<string, unknown> };
 };
@@ -207,6 +211,7 @@ export function sortKey(ts: string): string {
 }
 
 export function parseLine(line: LogLine, seq: number): ParsedLine {
+  const plain = plainLogText(line.text);
   const parsed: ParsedLine = {
     seq,
     ts: line.ts,
@@ -215,8 +220,9 @@ export function parseLine(line: LogLine, seq: number): ParsedLine {
     stream: line.stream,
     level: "info",
     text: line.text,
+    plain,
   };
-  const trimmed = line.text.trim();
+  const trimmed = plain.trim();
   if (trimmed.startsWith("{") && trimmed.endsWith("}")) {
     try {
       const { level, ...json } = parseJson(trimmed);
@@ -227,6 +233,6 @@ export function parseLine(line: LogLine, seq: number): ParsedLine {
       // Not JSON after all; fall through to text inference.
     }
   }
-  parsed.level = inferLevel(line.text);
+  parsed.level = inferLevel(plain);
   return parsed;
 }

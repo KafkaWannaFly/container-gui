@@ -12,6 +12,7 @@ pub mod exec;
 pub mod files;
 pub mod image;
 pub mod infrastructure;
+pub mod kubernetes;
 pub mod metrics;
 pub mod provision;
 pub mod session;

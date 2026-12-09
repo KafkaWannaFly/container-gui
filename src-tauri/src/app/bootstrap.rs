@@ -8,17 +8,21 @@ use tauri::AppHandle;
 
 use super::AppState;
 use crate::ext::IntoArc;
-use crate::repositories::fs::{FsDockerContextRepository, docker_contexts};
+use crate::repositories::fs::{
+    FsDockerContextRepository, FsKubeconfigRepository, docker_contexts, kubeconfig,
+};
 use crate::repositories::memory::{
     InMemoryExecSessionRepository, InMemoryMetricsRepository, InMemoryStreamRegistry,
 };
+use crate::repositories::registry::RegistryWslDistroRepository;
 use crate::repositories::sqlite::{
     SqliteEnginePreferenceRepository, SqliteMetricsHistoryRepository, SqliteVolumeSizeRepository,
     pool,
 };
 use crate::repositories::{
     IDockerContextRepository, IEnginePreferenceRepository, IExecSessionRepository,
-    IMetricsHistoryRepository, IMetricsRepository, IStreamRegistry, IVolumeSizeRepository,
+    IKubeconfigRepository, IMetricsHistoryRepository, IMetricsRepository, IStreamRegistry,
+    IVolumeSizeRepository, IWslDistroRepository,
 };
 use crate::services::compose::ComposeService;
 use crate::services::connection::ConnectionService;
@@ -34,6 +38,7 @@ use crate::services::infrastructure::{
     IHttpDownloader, IProcessRunner, ITrayService, ReqwestDownloader, TauriAutostartService,
     TauriEventPublisher, TauriTrayService, TokioFileWriter, TokioProcessRunner,
 };
+use crate::services::kubernetes::{IKubernetesService, KubernetesService};
 use crate::services::metrics::{self, IMetricsService, MetricsService};
 use crate::services::provision::{IProvisionService, ProvisionService};
 use crate::services::session::{EngineSession, IEngineSession};
@@ -76,6 +81,13 @@ pub async fn build(app: &AppHandle, data_dir: &Path) -> Composition {
         .maybe_docker_dir(docker_contexts::default_docker_dir())
         .build()
         .into_arc();
+    let kubeconfigs: Arc<dyn IKubeconfigRepository> = FsKubeconfigRepository::builder()
+        .maybe_home(kubeconfig::default_home())
+        .maybe_kubeconfig_paths(kubeconfig::kubeconfig_paths())
+        .build()
+        .into_arc();
+    let wsl_distros: Arc<dyn IWslDistroRepository> =
+        RegistryWslDistroRepository::builder().build().into_arc();
     let preference: Arc<dyn IEnginePreferenceRepository> =
         SqliteEnginePreferenceRepository::builder()
             .pool(pool)
@@ -115,6 +127,13 @@ pub async fn build(app: &AppHandle, data_dir: &Path) -> Composition {
         .into_arc();
     let environment: Arc<dyn IEnvironmentService> = EnvironmentService::builder()
         .runner(process_runner.clone())
+        .build()
+        .into_arc();
+    let kubernetes: Arc<dyn IKubernetesService> = KubernetesService::builder()
+        .runner(process_runner.clone())
+        .streams(streams.clone())
+        .kubeconfigs(kubeconfigs)
+        .distros(wsl_distros)
         .build()
         .into_arc();
     let provision: Arc<dyn IProvisionService> = ProvisionService::builder()
@@ -183,6 +202,7 @@ pub async fn build(app: &AppHandle, data_dir: &Path) -> Composition {
                 .build()
                 .into_arc(),
         )
+        .kubernetes(kubernetes)
         .metrics(metrics.clone())
         .provision(provision)
         .streams(StreamService::builder().streams(streams).build().into_arc())
