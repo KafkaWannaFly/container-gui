@@ -35,6 +35,11 @@ updates:
       interval: weekly
     ignore:
       - dependency-name: "tauri"
+      # Must stay on the same minor as the windows-core used by
+      # webview2-com (pinned to Tauri/wry): tray.rs calls Interface::cast
+      # on webview2-com COM types, and a split version breaks the build
+      # (E0599). Bump it together with Tauri/webview2-com, not alone.
+      - dependency-name: "windows-core"
     groups:
       cargo-minor-patch:
         patterns: ["*"]
