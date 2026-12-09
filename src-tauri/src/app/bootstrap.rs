@@ -83,6 +83,7 @@ pub async fn build(app: &AppHandle, data_dir: &Path) -> Composition {
         .into_arc();
     let kubeconfigs: Arc<dyn IKubeconfigRepository> = FsKubeconfigRepository::builder()
         .maybe_home(kubeconfig::default_home())
+        .maybe_kubeconfig_paths(kubeconfig::kubeconfig_paths())
         .build()
         .into_arc();
     let wsl_distros: Arc<dyn IWslDistroRepository> =

@@ -36,7 +36,7 @@ export const queryKeys = {
     ["container-dir", id, startedAt, path, limit] as const,
   execProbe: (id: string) => ["exec-probe", id] as const,
   endpointProbe: (host: string) => ["endpoint-probe", host] as const,
-  kubeClusters: () => ["kube-clusters"] as const,
+  kubeClusters: (wsl = false) => ["kube-clusters", wsl] as const,
   kubeProbe: (id: string) => ["kube-probe", id] as const,
 };
 

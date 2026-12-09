@@ -10,13 +10,18 @@ use crate::models::dto::{
 };
 
 /// Discover Kubernetes clusters: kubeconfig contexts and minikube profiles
-/// on Windows and inside every WSL2 distro.
+/// on Windows, plus every WSL2 distro when `include_wsl` is set. WSL reads
+/// can boot stopped distros, so the frontend only asks for them when the
+/// cluster list is opened or a scan is requested.
 #[tauri::command]
-pub async fn kubernetes_clusters(state: State<'_, AppState>) -> AppResult<Vec<KubeClusterDto>> {
-    Ok(state.kubernetes.clusters().await)
+pub async fn kubernetes_clusters(
+    state: State<'_, AppState>,
+    include_wsl: bool,
+) -> AppResult<Vec<KubeClusterDto>> {
+    Ok(state.kubernetes.clusters(include_wsl).await)
 }
 
-/// Probe one cluster (or a bare endpoint) through kubectl.
+/// Probe one cluster (or a bare endpoint) with a real kube client.
 #[tauri::command]
 pub async fn kubernetes_probe(
     state: State<'_, AppState>,

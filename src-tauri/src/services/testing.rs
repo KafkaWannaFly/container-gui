@@ -1,7 +1,7 @@
 //! Test doubles for service tests: a session that hands out a fixed engine,
 //! and an in-memory engine that answers the calls services make.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::sync::{Arc, Mutex};
 
 use async_trait::async_trait;
@@ -96,6 +96,8 @@ pub struct FakeEngine {
     pub stats: HashMap<String, StatsReading>,
     /// IDs passed to `IImageGateway::remove`, in call order.
     pub removed_images: Arc<Mutex<Vec<String>>>,
+    /// Image IDs whose removal fails, for partial-failure tests.
+    pub fail_remove: HashSet<String>,
 }
 
 impl IEngine for FakeEngine {
@@ -213,6 +215,11 @@ impl IImageGateway for FakeEngine {
     }
 
     async fn remove(&self, id: &str, _force: bool) -> AppResult<()> {
+        if self.fail_remove.contains(id) {
+            return Err(crate::error::AppError::Message(format!(
+                "image {id} is locked"
+            )));
+        }
         self.removed_images.lock().unwrap().push(id.to_string());
         Ok(())
     }

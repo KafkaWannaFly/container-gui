@@ -39,7 +39,13 @@ import {
 import { usePageCommands } from "../../hooks/usePageCommands";
 import { queryKeys } from "../../lib/queryClient";
 import { listContainers, listImages, pruneImages, removeImage } from "../../services/tauriApi";
-import { formatBytes, type ImageItem, middleEllipsis, shortId } from "../../types/docker";
+import {
+  formatBytes,
+  type ImageItem,
+  middleEllipsis,
+  type PruneImagesResult,
+  shortId,
+} from "../../types/docker";
 import LayerHistoryModal from "./components/LayerHistoryModal";
 import PullImageModal from "./components/PullImageModal";
 import TagImageModal from "./components/TagImageModal";
@@ -166,14 +172,36 @@ export default function ImageListPage() {
 
   const usageByImage = useMemo(() => {
     const map = new Map<string, { total: number; running: number }>();
-    for (const c of containers.data ?? []) {
-      const entry = map.get(c.imageId) ?? { total: 0, running: 0 };
+    const list = containers.data ?? [];
+    const bump = (id: string, running: boolean) => {
+      const entry = map.get(id) ?? { total: 0, running: 0 };
       entry.total += 1;
-      if (c.state === "running" || c.state === "paused") entry.running += 1;
-      map.set(c.imageId, entry);
+      if (running) entry.running += 1;
+      map.set(id, entry);
+    };
+    for (const c of list) {
+      bump(c.imageId, c.state === "running" || c.state === "paused");
+    }
+    // Mirror the backend prune keep-rules: under the containerd image store
+    // a container's imageId can differ from the listed id, so a digest or
+    // plain-tag reference also marks the image in use.
+    for (const image of data ?? []) {
+      if (map.has(image.id)) continue;
+      for (const c of list) {
+        const running = c.state === "running" || c.state === "paused";
+        const at = c.image.lastIndexOf("@");
+        if (at >= 0) {
+          const digest = c.image.slice(at + 1);
+          if (digest === image.id || image.repoDigests.some((d) => d.endsWith(`@${digest}`))) {
+            bump(image.id, running);
+          }
+        } else if (!c.image.startsWith("sha256:") && image.repoTags.includes(c.image)) {
+          bump(image.id, running);
+        }
+      }
     }
     return map;
-  }, [containers.data]);
+  }, [containers.data, data]);
 
   const [pending, setPending] = useState<Set<string>>(new Set());
 
@@ -206,15 +234,25 @@ export default function ImageListPage() {
     );
   };
 
-  const pruneMutation = useMutation<number, Error, Set<string>>({
+  const pruneMutation = useMutation<PruneImagesResult, Error, Set<string>>({
     mutationFn: () => pruneImages(),
-    onSuccess: async (removed, ids) => {
+    onSuccess: async (result, ids) => {
       queryClient.setQueryData<ImageItem[]>(queryKeys.images(), (old) =>
         old?.filter((image) => !ids.has(image.id)),
       );
+      if (result.errors.length > 0) {
+        message.warning(
+          `Pruned ${result.removed} image(s); ${result.errors.length} could not be removed: ${result.errors[0]}`,
+        );
+      } else {
+        message.success(`Pruned ${result.removed} image(s)`);
+      }
+    },
+    // A partial failure still removed images: refresh regardless of outcome
+    // so rows already deleted don't linger.
+    onSettled: () => {
       void queryClient.invalidateQueries({ queryKey: queryKeys.system() });
-      await queryClient.invalidateQueries({ queryKey: queryKeys.images() });
-      message.success(`Pruned ${removed} image(s)`);
+      void queryClient.invalidateQueries({ queryKey: queryKeys.images() });
     },
     onError: (err: Error) => message.error(err.message),
   });

@@ -14,6 +14,7 @@ import {
   PlusOutlined,
   ReloadOutlined,
   SettingOutlined,
+  StopOutlined,
   SyncOutlined,
 } from "../../components/icons";
 import { useAppUpdater } from "../../hooks/useAppUpdater";
@@ -134,14 +135,16 @@ function SystemControls() {
 
 function KubernetesControls() {
   // Shared with the status bar drop-up: both follow the same stored pick.
-  const { options, value, selected, switchTo, onDropdownOpenChange, resetProbes, clusters, status } =
+  const { options, value, selected, switchTo, onDropdownOpenChange, rescan, clusters, status } =
     useClusterSwitcher();
+  const { message } = App.useApp();
   const addEndpoint = useKubernetesStore((state) => state.addEndpoint);
   const removeId = useKubernetesStore((state) => state.removeId);
   const resetRemovedIds = useKubernetesStore((state) => state.resetRemovedIds);
   const [customInput, setCustomInput] = useState("");
   const pending = useClusterLifecycleStore((state) => state.pending);
   const run = useClusterLifecycleStore((state) => state.run);
+  const cancel = useClusterLifecycleStore((state) => state.cancel);
 
   const reachable = status.data?.state === "connected";
   const cluster = selected?.cluster ?? null;
@@ -150,14 +153,16 @@ function KubernetesControls() {
   const handleAddEndpoint = () => {
     const next = customInput.trim();
     if (!next) return;
-    addEndpoint(next);
+    if (!addEndpoint(next)) {
+      message.warning("Enter an http(s) URL, e.g. https://127.0.0.1:6443");
+      return;
+    }
     setCustomInput("");
   };
 
   const handleScan = () => {
     resetRemovedIds();
-    resetProbes();
-    void clusters.refetch();
+    rescan();
   };
 
   const sourceLabel = (item: KubeCluster | null) =>
@@ -319,6 +324,11 @@ function KubernetesControls() {
                 >
                   Stop
                 </Button>
+                {busy ? (
+                  <Button size="small" icon={<StopOutlined />} onClick={cancel}>
+                    Cancel
+                  </Button>
+                ) : null}
               </div>
             ) : null}
           </div>

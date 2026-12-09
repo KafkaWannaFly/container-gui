@@ -22,6 +22,7 @@ impl IImageGateway for DockerEngine {
             .map(|image| ImageItemDto {
                 id: image.id,
                 repo_tags: image.repo_tags,
+                repo_digests: image.repo_digests,
                 size: image.size,
                 created: image.created,
             })

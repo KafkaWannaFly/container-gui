@@ -133,6 +133,9 @@ pub struct WslDistro {
     pub name: String,
     /// WSL version of the distro (1 or 2).
     pub version: u32,
+    /// The distro's default user UID (Lxss `DefaultUid`); `None` when the
+    /// registry does not say. `wsl.exe -d <distro>` runs as this user.
+    pub default_uid: Option<u32>,
 }
 
 /// WSL distros registered for the current user.
@@ -145,12 +148,16 @@ pub trait IWslDistroRepository: Send + Sync {
 /// distro through the `\\wsl.localhost` share, so callers run them off the
 /// async runtime.
 pub trait IKubeconfigRepository: Send + Sync {
-    /// The Windows user's kubeconfig (`KUBECONFIG` or `~/.kube/config`).
+    /// The Windows user's kubeconfig (`KUBECONFIG` first, `~/.kube/config`
+    /// as fallback).
     fn windows(&self) -> Option<Kubeconfig>;
     /// A WSL distro's kubeconfig, read through the `\\wsl.localhost` share.
-    fn wsl(&self, distro: &str) -> Option<Kubeconfig>;
+    /// `default_uid` is the user `wsl.exe` would run as, so discovery and
+    /// lifecycle agree on whose home is read; `None` scans every home.
+    fn wsl(&self, distro: &str, default_uid: Option<u32>) -> Option<Kubeconfig>;
     /// minikube profile names known on one side; `None` = Windows.
-    fn minikube_profiles(&self, distro: Option<&str>) -> Vec<String>;
+    /// `default_uid` pairs profiles with the same home as `wsl`.
+    fn minikube_profiles(&self, distro: Option<&str>, default_uid: Option<u32>) -> Vec<String>;
 }
 
 /// The endpoint the onboarding wizard installed and asked us to remember,

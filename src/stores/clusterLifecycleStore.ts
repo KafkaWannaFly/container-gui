@@ -7,6 +7,8 @@ export interface ClusterLifecyclePending {
   id: string;
   name: string;
   action: KubeLifecycleAction;
+  /** WSL distro the action runs in; null on the Windows side. */
+  distro: string | null;
 }
 
 export interface ClusterLifecycleNotice {
@@ -39,7 +41,7 @@ export const useClusterLifecycleStore = create<ClusterLifecycleState>()((set, ge
       });
       return;
     }
-    set({ pending: { id: cluster.id, name: cluster.name, action } });
+    set({ pending: { id: cluster.id, name: cluster.name, action, distro: cluster.distro } });
     const finish = (error: string | null) => {
       dispose = null;
       set({
@@ -52,7 +54,7 @@ export const useClusterLifecycleStore = create<ClusterLifecycleState>()((set, ge
               seq: ++seq,
             },
       });
-      void queryClient.invalidateQueries({ queryKey: queryKeys.kubeClusters() });
+      void queryClient.invalidateQueries({ queryKey: [queryKeys.kubeClusters()[0]] });
       void queryClient.invalidateQueries({ queryKey: [queryKeys.kubeProbe("")[0]] });
     };
     dispose = kubeLifecycle(
@@ -64,14 +66,23 @@ export const useClusterLifecycleStore = create<ClusterLifecycleState>()((set, ge
     );
   },
   cancel: () => {
-    if (!get().pending) return;
+    const pending = get().pending;
+    if (!pending) return;
     dispose?.();
     dispose = null;
     set({
       pending: null,
-      notice: { kind: "warning", text: "Cluster action cancelled", seq: ++seq },
+      notice: {
+        kind: "warning",
+        // Cancelling kills the wsl.exe wrapper; a minikube already running
+        // inside the distro keeps going (same caveat as the engine installer).
+        text: pending.distro
+          ? "Cluster action cancelled — minikube may keep running inside the distro"
+          : "Cluster action cancelled",
+        seq: ++seq,
+      },
     });
-    void queryClient.invalidateQueries({ queryKey: queryKeys.kubeClusters() });
+    void queryClient.invalidateQueries({ queryKey: [queryKeys.kubeClusters()[0]] });
     void queryClient.invalidateQueries({ queryKey: [queryKeys.kubeProbe("")[0]] });
   },
 }));

@@ -26,7 +26,12 @@ impl IWslDistroRepository for RegistryWslDistroRepository {
                 let key = lxss.open_subkey(guid).ok()?;
                 let name: String = key.get_value("DistributionName").ok()?;
                 let version: u32 = key.get_value("Version").ok().unwrap_or(2);
-                (!name.is_empty()).then_some(WslDistro { name, version })
+                let default_uid: Option<u32> = key.get_value("DefaultUid").ok();
+                (!name.is_empty()).then_some(WslDistro {
+                    name,
+                    version,
+                    default_uid,
+                })
             })
             .collect()
     }

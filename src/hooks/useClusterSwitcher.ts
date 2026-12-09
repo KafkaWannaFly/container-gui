@@ -1,13 +1,14 @@
 import { useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { queryKeys } from "../lib/queryClient";
 import { listKubeClusters, probeKubeCluster } from "../services/tauriApi";
-import { customClusterId, useKubernetesStore } from "../stores/kubernetesStore";
+import { type ClusterSelection, customClusterId, useKubernetesStore } from "../stores/kubernetesStore";
 import type { KubeCluster, KubeProbeRequest, KubeStatus } from "../types/kubernetes";
 
 const PROBE_STALE_MS = 30_000;
 /** The selected cluster is re-probed on this interval so the status bar dot
- * and the Start/Stop buttons follow a cluster started or stopped elsewhere. */
+ * and the Start/Stop buttons follow a cluster started or stopped elsewhere.
+ * Paused while the window is hidden. */
 const SELECTED_POLL_MS = 15_000;
 
 export interface ClusterOption {
@@ -34,11 +35,35 @@ function probeRequest(entry: Entry): KubeProbeRequest {
   };
 }
 
+/** Rebuild a cluster record for the persisted pick when discovery hasn't
+ * listed it (e.g. a WSL cluster before any full scan). Details remembered in
+ * the selection win; older picks recover what their id encodes. */
+function clusterFromSelection(selection: ClusterSelection): KubeCluster | null {
+  const base = {
+    id: selection.id,
+    name: selection.name,
+    endpoint: selection.endpoint,
+    provider: selection.profile ? "minikube" : "other",
+    profile: selection.profile ?? null,
+  };
+  if (selection.source) {
+    return { ...base, source: selection.source, distro: selection.distro ?? null };
+  }
+  const wsl = /^wsl:([^:]+):/.exec(selection.id);
+  if (wsl) return { ...base, source: "wsl", distro: wsl[1] };
+  if (selection.id.startsWith("windows:")) return { ...base, source: "windows", distro: null };
+  return null;
+}
+
 /**
  * Cluster list and picking shared by the Settings card and the status bar
  * drop-up. Both read and write the pick through `useKubernetesStore`, so
  * they always show the same cluster. Picking is app-local: kubeconfig files
  * are never rewritten.
+ *
+ * Discovery is Windows-only until the user opens the cluster list or asks
+ * for a scan: WSL reads go through the \\wsl.localhost share and would boot
+ * every stopped distro at launch otherwise.
  */
 export function useClusterSwitcher() {
   const queryClient = useQueryClient();
@@ -46,13 +71,30 @@ export function useClusterSwitcher() {
   const setSelection = useKubernetesStore((state) => state.select);
   const customEndpoints = useKubernetesStore((state) => state.customEndpoints);
   const removedIds = useKubernetesStore((state) => state.removedIds);
+  const wslScanned = useKubernetesStore((state) => state.wslScanned);
+  const markWslScanned = useKubernetesStore((state) => state.markWslScanned);
   // Dropdown probes run only while this instance's dropdown is open.
   const [probing, setProbing] = useState(false);
+  // No background polling while the window is hidden (tray).
+  const [visible, setVisible] = useState(() => document.visibilityState === "visible");
+  useEffect(() => {
+    const sync = () => setVisible(document.visibilityState === "visible");
+    document.addEventListener("visibilitychange", sync);
+    return () => document.removeEventListener("visibilitychange", sync);
+  }, []);
 
   const clusters = useQuery({
-    queryKey: queryKeys.kubeClusters(),
-    queryFn: listKubeClusters,
+    queryKey: queryKeys.kubeClusters(wslScanned),
+    queryFn: () => listKubeClusters(wslScanned),
     staleTime: PROBE_STALE_MS,
+    // A stopped minikube profile can have no endpoint yet, so the live
+    // probe below is disabled for it. Re-scan on the same cadence while
+    // that's the pick, so a cluster started in a terminal is noticed here.
+    refetchInterval: (query) => {
+      if (!visible || !selection) return false;
+      const picked = query.state.data?.find((cluster) => cluster.id === selection.id);
+      return picked && picked.endpoint === "" ? SELECTED_POLL_MS : false;
+    },
   });
 
   const entries = useMemo<Entry[]>(() => {
@@ -67,8 +109,17 @@ export function useClusterSwitcher() {
         list.push({ id, endpoint, cluster: null });
       }
     }
+    // Restore the persisted pick even when discovery hasn't listed it yet,
+    // so the status bar shows the right cluster without triggering a scan.
+    if (selection && !list.some((entry) => entry.id === selection.id)) {
+      list.unshift({
+        id: selection.id,
+        endpoint: selection.endpoint,
+        cluster: clusterFromSelection(selection),
+      });
+    }
     return list;
-  }, [clusters.data, customEndpoints, removedIds]);
+  }, [clusters.data, customEndpoints, removedIds, selection]);
 
   const value =
     selection !== null && entries.some((entry) => entry.id === selection.id)
@@ -79,16 +130,23 @@ export function useClusterSwitcher() {
   // Live probe of the picked cluster: drives the status bar dot, the version
   // readout and the Start/Stop buttons without opening any dropdown. A
   // stopped minikube profile may have no endpoint yet — nothing to probe.
+  // Probing a WSL cluster reads its kubeconfig through the share, which can
+  // boot that one (user-picked) distro; polling pauses while hidden.
   const status = useQuery({
     queryKey: queryKeys.kubeProbe(value),
-    queryFn: () => probeKubeCluster(probeRequest(selectedEntry as Entry)),
+    queryFn: () => {
+      if (!selectedEntry) throw new Error("No cluster selected");
+      return probeKubeCluster(probeRequest(selectedEntry));
+    },
     enabled: selectedEntry !== null && selectedEntry.endpoint !== "",
     staleTime: 5_000,
     retry: false,
-    refetchInterval: SELECTED_POLL_MS,
+    refetchInterval: visible ? SELECTED_POLL_MS : false,
   });
 
-  // Reachability of every listed cluster, probed while the dropdown is open.
+  // Reachability of every listed cluster, probed while the dropdown is open
+  // (one probe per cluster, only for the open dropdown — not a background
+  // fan-out).
   const probed = useQueries({
     queries: entries.map((entry) => ({
       queryKey: queryKeys.kubeProbe(entry.id),
@@ -117,7 +175,15 @@ export function useClusterSwitcher() {
 
   const selected = options.find((option) => option.value === value) ?? null;
 
-  const onDropdownOpenChange = useCallback((open: boolean) => setProbing(open), []);
+  const onDropdownOpenChange = useCallback(
+    (open: boolean) => {
+      setProbing(open);
+      // Opening the list is the user's go-ahead to read WSL shares; the
+      // flag is shared so settings and status bar agree on the full list.
+      if (open) markWslScanned();
+    },
+    [markWslScanned],
+  );
 
   // Forget learned reachability so probes re-run; invalidate keeps the
   // always-active selected-cluster probe fetching instead of going stale.
@@ -126,9 +192,24 @@ export function useClusterSwitcher() {
     [queryClient],
   );
 
+  // Explicit rescan (settings Scan button): include WSL this time.
+  const rescan = useCallback(() => {
+    markWslScanned();
+    resetProbes();
+    void queryClient.invalidateQueries({ queryKey: [queryKeys.kubeClusters()[0]] });
+  }, [markWslScanned, resetProbes, queryClient]);
+
   const switchTo = (next: string) => {
     const option = options.find((item) => item.value === next);
-    if (option) setSelection({ id: option.value, name: option.name, endpoint: option.endpoint });
+    if (!option) return;
+    setSelection({
+      id: option.value,
+      name: option.name,
+      endpoint: option.endpoint,
+      source: option.cluster?.source,
+      distro: option.cluster?.distro ?? null,
+      profile: option.cluster?.profile ?? null,
+    });
   };
 
   return {
@@ -138,6 +219,7 @@ export function useClusterSwitcher() {
     switchTo,
     onDropdownOpenChange,
     resetProbes,
+    rescan,
     clusters,
     status,
   };

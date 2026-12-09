@@ -23,6 +23,7 @@ import {
   ReloadOutlined,
   RestoreOutlined,
   SettingOutlined,
+  StopOutlined,
 } from "../components/icons";
 import { Glyph, KubernetesGlyph } from "../components/ui";
 import UpdateNotifier from "../components/UpdateNotifier";
@@ -171,6 +172,7 @@ function ClusterDropUp() {
   const { options, value, selected, switchTo, onDropdownOpenChange, status } = useClusterSwitcher();
   const pending = useClusterLifecycleStore((state) => state.pending);
   const run = useClusterLifecycleStore((state) => state.run);
+  const cancel = useClusterLifecycleStore((state) => state.cancel);
 
   const reachable = status.data?.state === "connected";
   const cluster = selected?.cluster ?? null;
@@ -216,6 +218,7 @@ function ClusterDropUp() {
                 <span style={{ display: "inline-flex", alignItems: "center", gap: 6, maxWidth: 420 }}>
                   <ConnectionDot reachable={opt.reachable} busy={pending?.id === opt.value} />
                   <span>{opt.name}</span>
+                  {opt.cluster?.source === "wsl" ? <span className="dim">· {opt.cluster.distro}</span> : null}
                   <span className="dim">·</span>
                   <span className="mono" style={{ overflow: "hidden", textOverflow: "ellipsis" }}>
                     {opt.endpoint || "—"}
@@ -241,10 +244,21 @@ function ClusterDropUp() {
                   { type: "divider" as const },
                 ]
               : []),
+            ...(pending
+              ? [
+                  {
+                    key: "__cancel",
+                    label: `Cancel ${pending.action} of "${pending.name}"`,
+                    icon: <StopOutlined />,
+                  },
+                  { type: "divider" as const },
+                ]
+              : []),
             { key: "__settings", label: "Manage clusters…", icon: <SettingOutlined /> },
           ],
           onClick: ({ key }) => {
             if (key === "__settings") navigate("/settings");
+            else if (key === "__cancel") cancel();
             else if (key === "__start" || key === "__stop") {
               if (cluster?.profile) {
                 run(cluster, key === "__start" ? "start" : "stop");
@@ -261,7 +275,16 @@ function ClusterDropUp() {
           {busy ? (
             <Spin size="small" style={{ flex: "0 0 auto" }} />
           ) : (
-            <KubernetesGlyph style={{ fontSize: 12, display: "block", flex: "0 0 auto" }} />
+            <KubernetesGlyph
+              style={{
+                fontSize: 12,
+                display: "block",
+                flex: "0 0 auto",
+                // Same at-a-glance language as the Docker whale: dimmed
+                // when the selected cluster is not reachable.
+                filter: reachable ? undefined : "grayscale(1) opacity(0.55)",
+              }}
+            />
           )}
           <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{label}</span>
           <DownOutlined style={{ fontSize: 8, flex: "0 0 auto", transform: "rotate(180deg)" }} />

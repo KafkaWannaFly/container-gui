@@ -48,6 +48,8 @@ import {
   type LogStreamOptions,
   type MetricsSeries,
   MetricsSeriesSchema,
+  type PruneImagesResult,
+  PruneImagesResultSchema,
   type SystemInfo,
   SystemInfoSchema,
   type VolumeDetail,
@@ -291,9 +293,13 @@ export function removeImage(id: string, force = false): Promise<void> {
   return callVoid("remove_image", { id, force });
 }
 
-/** Removes every image no container references by ID; returns the deleted count. */
-export async function pruneImages(): Promise<number> {
-  return call("prune_images", {}, z.number());
+/**
+ * Removes every image no container references (by ID, digest, or — under
+ * the containerd store — plain tag). Per-image failures don't abort the
+ * pass; they come back in `errors`.
+ */
+export async function pruneImages(): Promise<PruneImagesResult> {
+  return call("prune_images", {}, PruneImagesResultSchema);
 }
 
 /* -------------------------------- volumes ----------------------------- */
@@ -386,12 +392,16 @@ export function installEngine(
 
 /* ------------------------------ kubernetes ----------------------------- */
 
-/** Discover clusters: kubeconfig contexts + minikube profiles, Windows and WSL. */
-export function listKubeClusters(): Promise<KubeCluster[]> {
-  return call("kubernetes_clusters", {}, z.array(KubeClusterSchema));
+/**
+ * Discover clusters: kubeconfig contexts + minikube profiles. Windows only
+ * unless `includeWsl` is set — WSL reads go through the \\wsl.localhost
+ * share and boot stopped distros, so ask for them only on open/scan.
+ */
+export function listKubeClusters(includeWsl: boolean): Promise<KubeCluster[]> {
+  return call("kubernetes_clusters", { includeWsl }, z.array(KubeClusterSchema));
 }
 
-/** Probe one cluster (or bare endpoint) through kubectl. */
+/** Probe one cluster (or bare endpoint) with a real kube client. */
 export function probeKubeCluster(request: KubeProbeRequest): Promise<KubeStatus> {
   return call("kubernetes_probe", { request }, KubeStatusSchema);
 }

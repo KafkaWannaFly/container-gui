@@ -21,15 +21,18 @@ use crate::models::dto::{
     KubeClusterDto, KubeConnectionState, KubeLifecycleAction, KubeLifecycleEventDto,
     KubeLifecycleRequest, KubeProbeRequest, KubeSource, KubeStatusDto, ProcessLineDto,
 };
-use crate::repositories::{IKubeconfigRepository, IStreamRegistry, IWslDistroRepository};
+use crate::repositories::{
+    IKubeconfigRepository, IStreamRegistry, IWslDistroRepository, WslDistro,
+};
 use crate::services::environment::is_managed_distro;
 use crate::services::infrastructure::{IEventSink, IProcessRunner};
 
 /// Budgets for the API probe itself.
 const API_CONNECT_TIMEOUT: Duration = Duration::from_secs(5);
 const API_IO_TIMEOUT: Duration = Duration::from_secs(6);
-/// Output lines kept for error messages of commands that fail.
-const TAIL_LINES: usize = 20;
+/// Output lines kept for error messages of commands that fail. Short on
+/// purpose: the tail ends up in a UI toast.
+const TAIL_LINES: usize = 6;
 
 #[derive(bon::Builder)]
 pub struct KubernetesService {
@@ -43,25 +46,34 @@ pub struct KubernetesService {
 
 #[async_trait]
 impl IKubernetesService for KubernetesService {
-    async fn clusters(&self) -> Vec<KubeClusterDto> {
-        let distros = self.wsl_distros();
+    async fn clusters(&self, include_wsl: bool) -> Vec<KubeClusterDto> {
         let repo = self.kubeconfigs.clone();
         let windows = tokio::task::spawn_blocking(move || {
             let kubeconfig = repo.windows();
-            let profiles = repo.minikube_profiles(None);
+            let profiles = repo.minikube_profiles(None, None);
             side_clusters(kubeconfig.as_ref(), &profiles, None)
         })
         .await
         .unwrap_or_default();
-        let wsl = join_all(distros.into_iter().map(|distro| {
-            let repo = self.kubeconfigs.clone();
-            tokio::task::spawn_blocking(move || {
-                let kubeconfig = repo.wsl(&distro);
-                let profiles = repo.minikube_profiles(Some(&distro));
-                side_clusters(kubeconfig.as_ref(), &profiles, Some(&distro))
-            })
-        }))
-        .await;
+        // WSL reads go through the \\wsl.localhost share and boot stopped
+        // distros, so they only run when the user asked for a full scan.
+        let wsl = if include_wsl {
+            let distros = self.distros.clone();
+            let distros = tokio::task::spawn_blocking(move || wsl_distros(distros.as_ref()))
+                .await
+                .unwrap_or_default();
+            join_all(distros.into_iter().map(|distro| {
+                let repo = self.kubeconfigs.clone();
+                tokio::task::spawn_blocking(move || {
+                    let kubeconfig = repo.wsl(&distro.name, distro.default_uid);
+                    let profiles = repo.minikube_profiles(Some(&distro.name), distro.default_uid);
+                    side_clusters(kubeconfig.as_ref(), &profiles, Some(&distro.name))
+                })
+            }))
+            .await
+        } else {
+            Vec::new()
+        };
         let mut all = windows;
         for result in wsl {
             match result {
@@ -84,10 +96,19 @@ impl IKubernetesService for KubernetesService {
         // Load the side's kubeconfig off the async runtime (a WSL read can
         // boot a stopped distro). A bare endpoint gets an anonymous config.
         let repo = self.kubeconfigs.clone();
+        let distros = self.distros.clone();
         let context = request.context.clone();
         let distro = request.distro.clone();
         let stored = tokio::task::spawn_blocking(move || match (&context, &distro) {
-            (Some(_), Some(distro)) => repo.wsl(distro),
+            (Some(_), Some(distro)) => {
+                // Pair the read with the user `wsl.exe` would run as.
+                let uid = distros
+                    .list()
+                    .into_iter()
+                    .find(|entry| &entry.name == distro)
+                    .and_then(|entry| entry.default_uid);
+                repo.wsl(distro, uid)
+            }
             (Some(_), None) => repo.windows(),
             _ => None,
         })
@@ -201,17 +222,15 @@ impl IKubernetesService for KubernetesService {
     }
 }
 
-impl KubernetesService {
-    /// Non-managed WSL2 distros worth scanning for clusters, from the Lxss
-    /// registration store (no child process, no console parsing).
-    fn wsl_distros(&self) -> Vec<String> {
-        self.distros
-            .list()
-            .into_iter()
-            .filter(|distro| distro.version == 2 && !is_managed_distro(&distro.name))
-            .map(|distro| distro.name)
-            .collect()
-    }
+/// Non-managed WSL2 distros worth scanning for clusters, from the Lxss
+/// registration store (no child process, no console parsing). Runs inside
+/// `spawn_blocking`: the registry read is synchronous.
+fn wsl_distros(distros: &dyn IWslDistroRepository) -> Vec<WslDistro> {
+    distros
+        .list()
+        .into_iter()
+        .filter(|distro| distro.version == 2 && !is_managed_distro(&distro.name))
+        .collect()
 }
 
 /// Holds the single lifecycle slot; releases it on drop.
@@ -431,6 +450,10 @@ fn borrow_endpoints(clusters: &mut [KubeClusterDto]) {
 /// pointing at a WSL cluster). Keep one entry per endpoint, preferring the
 /// side that can start/stop it, then the WSL side. Entries without an
 /// endpoint are kept per identity.
+///
+/// Limitation: two contexts pointing at the same server with *different*
+/// credentials collapse into one entry — the preferred side's credentials
+/// win and the other context is not offered separately.
 fn dedup_by_endpoint(clusters: Vec<KubeClusterDto>) -> Vec<KubeClusterDto> {
     fn rank(cluster: &KubeClusterDto) -> u8 {
         u8::from(cluster.profile.is_some()) * 2 + u8::from(cluster.source == KubeSource::Wsl)
@@ -490,11 +513,13 @@ mod tests {
         Kubeconfig::from_yaml(KUBECONFIG).expect("valid kubeconfig")
     }
 
-    /// In-memory repository: the same documents on both sides.
+    /// In-memory repository: the same documents on both sides. Records the
+    /// uids it was asked to read as, so tests can assert user pairing.
     struct FakeRepo {
         windows: Option<Kubeconfig>,
         wsl: Option<Kubeconfig>,
         profiles: Vec<String>,
+        seen_uids: Mutex<Vec<Option<u32>>>,
     }
 
     impl FakeRepo {
@@ -503,6 +528,7 @@ mod tests {
                 windows: Some(kubeconfig()),
                 wsl: Some(kubeconfig()),
                 profiles: vec!["minikube".to_string()],
+                seen_uids: Mutex::new(Vec::new()),
             }
         }
     }
@@ -511,10 +537,15 @@ mod tests {
         fn windows(&self) -> Option<Kubeconfig> {
             self.windows.clone()
         }
-        fn wsl(&self, _distro: &str) -> Option<Kubeconfig> {
+        fn wsl(&self, _distro: &str, default_uid: Option<u32>) -> Option<Kubeconfig> {
+            self.seen_uids.lock().unwrap().push(default_uid);
             self.wsl.clone()
         }
-        fn minikube_profiles(&self, distro: Option<&str>) -> Vec<String> {
+        fn minikube_profiles(
+            &self,
+            distro: Option<&str>,
+            _default_uid: Option<u32>,
+        ) -> Vec<String> {
             if distro.is_some() {
                 self.profiles.clone()
             } else {
@@ -532,14 +563,17 @@ mod tests {
                 WslDistro {
                     name: "Ubuntu-26.04".to_string(),
                     version: 2,
+                    default_uid: Some(1000),
                 },
                 WslDistro {
                     name: "docker-desktop".to_string(),
                     version: 2,
+                    default_uid: Some(0),
                 },
                 WslDistro {
                     name: "Old-WSL1".to_string(),
                     version: 1,
+                    default_uid: None,
                 },
             ]
         }
@@ -781,13 +815,57 @@ mod tests {
     #[tokio::test]
     async fn scan_finds_clusters_on_both_sides() {
         let (service, _) = service(FakeRepo::new(), Some(0));
-        let clusters = service.clusters().await;
+        let clusters = service.clusters(true).await;
         // The same kubeconfig on both sides, deduped per endpoint; the WSL
         // side wins for minikube because it can control the lifecycle.
         assert_eq!(clusters.len(), 2);
         let minikube = clusters.iter().find(|c| c.name == "minikube").unwrap();
         assert_eq!(minikube.source, KubeSource::Wsl);
         assert_eq!(minikube.distro.as_deref(), Some("Ubuntu-26.04"));
+    }
+
+    #[tokio::test]
+    async fn scan_without_wsl_stays_on_the_windows_side() {
+        let repo = Arc::new(FakeRepo::new());
+        let service = KubernetesService::builder()
+            .runner(Arc::new(FakeRunner {
+                stream_code: Some(0),
+            }))
+            .streams(Arc::new(RecordingStreams::default()))
+            .kubeconfigs(repo.clone())
+            .distros(Arc::new(FakeDistros))
+            .build();
+        let clusters = service.clusters(false).await;
+        // No WSL read happened, so nothing was booted through the share.
+        assert!(repo.seen_uids.lock().unwrap().is_empty());
+        assert_eq!(clusters.len(), 2);
+        assert!(clusters.iter().all(|c| c.source == KubeSource::Windows));
+    }
+
+    #[tokio::test]
+    async fn scan_and_probe_read_as_the_distros_default_user() {
+        let repo = Arc::new(FakeRepo::new());
+        let service = KubernetesService::builder()
+            .runner(Arc::new(FakeRunner {
+                stream_code: Some(0),
+            }))
+            .streams(Arc::new(RecordingStreams::default()))
+            .kubeconfigs(repo.clone())
+            .distros(Arc::new(FakeDistros))
+            .build();
+        service.clusters(true).await;
+        service
+            .probe(&KubeProbeRequest {
+                endpoint: "http://127.0.0.1:1".to_string(),
+                context: Some("minikube".to_string()),
+                distro: Some("Ubuntu-26.04".to_string()),
+            })
+            .await;
+        // Both the scan and the probe pair reads with Lxss DefaultUid.
+        assert_eq!(
+            *repo.seen_uids.lock().unwrap(),
+            vec![Some(1000), Some(1000)]
+        );
     }
 
     #[tokio::test]
@@ -919,5 +997,35 @@ mod tests {
                 .unwrap_err();
             assert!(matches!(err, AppError::Message(_)));
         }
+    }
+
+    #[test]
+    fn shell_quote_leaves_safe_words_and_wraps_the_rest() {
+        assert_eq!(shell_quote("minikube"), "minikube");
+        assert_eq!(shell_quote("start"), "start");
+        assert_eq!(shell_quote("my-profile_1.2"), "my-profile_1.2");
+        assert_eq!(shell_quote("a b"), "'a b'");
+        assert_eq!(shell_quote("x;rm -rf /"), "'x;rm -rf /'");
+        assert_eq!(shell_quote("it's"), r"'it'\''s'");
+        assert_eq!(shell_quote(""), "''");
+        // Option-shaped words are shell-safe; validate_name is the guard
+        // that keeps user input from starting with '-'.
+        assert_eq!(shell_quote("--flag"), "--flag");
+    }
+
+    #[test]
+    fn validate_name_bounds_and_alphabet() {
+        assert!(validate_name("Profile", "minikube").is_ok());
+        assert!(validate_name("Profile", "a").is_ok());
+        assert!(validate_name("Profile", &"a".repeat(64)).is_ok());
+        assert!(validate_name("Profile", &"a".repeat(65)).is_err());
+        assert!(validate_name("Profile", "").is_err());
+        assert!(validate_name("Profile", "-lead").is_err());
+        assert!(validate_name("Profile", ".lead").is_err());
+        assert!(validate_name("Profile", "has space").is_err());
+        assert!(validate_name("Profile", "semi;colon").is_err());
+        assert!(validate_name("Profile", "quote'").is_err());
+        assert!(validate_name("Profile", "ünïcode").is_err());
+        assert!(validate_name("Profile", "a/b").is_err());
     }
 }

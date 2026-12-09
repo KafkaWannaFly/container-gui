@@ -127,8 +127,21 @@ pub struct VolumeDetailDto {
 pub struct ImageItemDto {
     pub id: String,
     pub repo_tags: Vec<String>,
+    /// Manifest digests (`repo@sha256:…`). Under the containerd image store
+    /// these, not `id`, are what a container's image reference may name.
+    pub repo_digests: Vec<String>,
     pub size: i64,
     pub created: i64,
+}
+
+/// Outcome of a prune pass: removals are per-image tolerant, so a failure
+/// on one image neither aborts the pass nor hides what was already removed.
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PruneImagesResultDto {
+    pub removed: usize,
+    /// One message per image that could not be removed.
+    pub errors: Vec<String>,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -573,7 +586,8 @@ pub enum InstallEventDto {
     },
 }
 
-/// Where a Kubernetes cluster's client tools (kubectl/minikube) run.
+/// Which side a Kubernetes cluster lives on: its minikube CLI runs there,
+/// and its kubeconfig is read from that side's files.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum KubeSource {
