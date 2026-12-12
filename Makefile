@@ -4,13 +4,13 @@
 # side's output in one block instead of interleaving it; a failure on either
 # side fails the parent target.
 
-.PHONY: i i-front i-back dev pub-win test test-front test-back up profiles orphan down fm fm-front fm-back lint lint-front lint-back
+.PHONY: i i-front i-back dev pub-win test test-front test-back clean clean-front clean-back up profiles orphan down fm fm-front fm-back lint lint-front lint-back
 
 PAR := $(MAKE) -j2 -Otarget --no-print-directory
 
 # Clearing MAKEFLAGS per cargo target hides Make's jobserver from cargo, which
 # would otherwise warn that it is ignoring the inherited `-j`.
-i-back test-back fm-back lint-back: MAKEFLAGS =
+i-back test-back clean-back fm-back lint-back: MAKEFLAGS =
 
 ## Install frontend and backend dependencies in parallel.
 i:
@@ -22,6 +22,16 @@ i-back:
 
 check:
 	cargo check --manifest-path src-tauri/Cargo.toml
+
+## Remove build artifacts: the Rust `target/` directory and the Vite `dist/` output.
+## Note: `cargo clean` also deletes `target/release/bundle`, so copy the NSIS
+## installer out first if you still need it.
+clean:
+	@$(PAR) clean-front clean-back
+clean-front:
+	node -e "require('fs').rmSync('dist',{recursive:true,force:true})"
+clean-back:
+	cargo clean --manifest-path src-tauri/Cargo.toml
 
 ## Start the Tauri app with dev icons and title (runs Vite + the Rust shell).
 dev:
