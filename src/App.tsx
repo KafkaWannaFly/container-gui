@@ -8,6 +8,7 @@ import ContainerDetailPage from "./pages/containers/detail/ContainerDetailPage";
 import GroupDetailPage from "./pages/containers/group/GroupDetailPage";
 import ImageDetailPage from "./pages/images/detail/ImageDetailPage";
 import ImageListPage from "./pages/images/ImageListPage";
+import KubernetesWorkspacePage from "./pages/kubernetes/KubernetesWorkspacePage";
 import SettingsPage from "./pages/settings/SettingsPage";
 import VolumeDetailPage from "./pages/volumes/VolumeDetailPage";
 import VolumeListPage from "./pages/volumes/VolumeListPage";
@@ -32,6 +33,7 @@ function ThemedApp() {
                 <Route path="images/:id" element={<ImageDetailPage />} />
                 <Route path="volumes" element={<VolumeListPage />} />
                 <Route path="volumes/:name" element={<VolumeDetailPage />} />
+                <Route path="kubernetes" element={<KubernetesWorkspacePage />} />
                 <Route path="settings" element={<SettingsPage />} />
               </Route>
             </Routes>

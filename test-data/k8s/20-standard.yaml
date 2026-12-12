@@ -1,0 +1,505 @@
+# A realistic single-namespace app:
+# entry (Ingress) -> routing (Services) -> control (Deployments/StatefulSet)
+# -> runtime (Pods) -> dependencies (ConfigMap, Secret, PVC, ServiceAccount).
+# Includes a NodePort, headless and ExternalName Service, a completed Job,
+# an unschedulable Pod, and an untouched ConfigMap/Secret pair for noise.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: web-config
+  namespace: cgui-standard
+data:
+  index.html: "<h1>cgui standard</h1>"
+  upstream.conf: "api:8080"
+  log-level: info
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: api-config
+  namespace: cgui-standard
+data:
+  app.yaml: "name: api"
+  db.host: "pg.cgui-standard.svc"
+  db.port: "5432"
+  feature.flag: "on"
+  log-level: debug
+binaryData:
+  logo.bin: aGVsbG8=
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: shared-config
+  namespace: cgui-standard
+data:
+  REGION: eu-west
+  TELEMETRY: "true"
+  LOG_FORMAT: json
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: orphan-config
+  namespace: cgui-standard
+data:
+  NOTE: "nothing references this ConfigMap"
+---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: pg-credentials
+  namespace: cgui-standard
+type: Opaque
+stringData:
+  username: cgui
+  password: cgui-test-password
+---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: api-tls
+  namespace: cgui-standard
+type: kubernetes.io/tls
+stringData:
+  tls.crt: |
+    -----BEGIN CERTIFICATE-----
+    MIIC7TCCAdWgAwIBAgIUca40cZV+9RdmRNANDCDK6UJzvQIwDQYJKoZIhvcNAQEL
+    BQAwFDESMBAGA1UEAwwJY2d1aS50ZXN0MB4XDTI2MTIxMjE4MTQzNVoXDTI2MTIx
+    NDE4MTQzNVowFDESMBAGA1UEAwwJY2d1aS50ZXN0MIIBIjANBgkqhkiG9w0BAQEF
+    AAOCAQ8AMIIBCgKCAQEAz+NNzQ6p/5o+QdOxJ+enE6E3QLanOXwmu/CFCfZcV9QZ
+    bCAo9bSPwoE5eGvUzoXZC3XvkSNc624QbTLX4768WUDYXV7U2eHTXq3X6nGZxge4
+    cwq5AqFPC3Fxfh8xKo7HOJpvCadX4CbEAzbgUG9x9zxOTvRvQPomQUQXrShTcYGL
+    gq+gwqjnugFbleuLqcJsBD5xsbBbxXok6riyHInV1Yjfow0TBqza7RV02RrnVJNR
+    gsIIe+KPU665WKYCsq2Yuo9igVc8TFiAugTci9/lhuMsZtZgd5BqWB3I/LnMArys
+    CAhcGCbUhjqOigIrJJ82k/VWGO4zEqPTlr1lOgzHyQIDAQABozcwNTAUBgNVHREE
+    DTALggljZ3VpLnRlc3QwHQYDVR0OBBYEFH+KkeMtfGB1SXbaPWdPqrVwaPfSMA0G
+    CSqGSIb3DQEBCwUAA4IBAQCOeENaNWGpu1asAVytEgLYHvMyJHw3gU6oIszchNLe
+    ZX04ivfw6f2oFTgntwtGM2iWcvGRSwyI36nU5aINeJLDEj17tr4eIgYrBvMRa9El
+    n6LQrDja6gS7LDYaoQH95Tq1aWZZ6zzL1TEySEYON4ccKhYTO8WEU3tekQIDx8gu
+    LaSBYpZLkcGsZT/c/Fx1cgrg0SxwCfFRIMh0jiTo/w4lCOluUe9qSg3gvxVpn5ij
+    x61K8t67cbf7FfKkvWZPsLn8reu5EiN9MaxaYwQBK71S5Tmiz3Ag2M89DTfxfTxP
+    QitsSeuLKRevFU6RpLt32+21RdyNgyQZjRMa6EVRwD+9
+    -----END CERTIFICATE-----
+  tls.key: |
+    -----BEGIN PRIVATE KEY-----
+    MIIEvQIBADANBgkqhkiG9w0BAQEFAASCBKcwggSjAgEAAoIBAQDP403NDqn/mj5B
+    07En56cToTdAtqc5fCa78IUJ9lxX1BlsICj1tI/CgTl4a9TOhdkLde+RI1zrbhBt
+    MtfjvrxZQNhdXtTZ4dNerdfqcZnGB7hzCrkCoU8LcXF+HzEqjsc4mm8Jp1fgJsQD
+    NuBQb3H3PE5O9G9A+iZBRBetKFNxgYuCr6DCqOe6AVuV64upwmwEPnGxsFvFeiTq
+    uLIcidXViN+jDRMGrNrtFXTZGudUk1GCwgh74o9TrrlYpgKyrZi6j2KBVzxMWIC6
+    BNyL3+WG4yxm1mB3kGpYHcj8ucwCvKwICFwYJtSGOo6KAisknzaT9VYY7jMSo9OW
+    vWU6DMfJAgMBAAECggEAEyIUvkd3+nQoADd7UdSmgi4/j1dwPyBv0TLTD8Zqm9PD
+    zjmMg4ath4WMtEpaYPKdNgqR9L34Npvf66j3CTk8DQvkjf1lIjOAWHGwEl4HvNvn
+    jEEDo5wUkhVMEINO61+OMuW1zAHomtL+jdwuW4DSUKKug2JIXgbX4ABkHHX+bg8H
+    djMV0kNGSAZmaCjM9B/LrrUnFV+SsF/eh0dwjoHaEosg3OYQw1ZIS5hfDAX7Ht5a
+    nLH14w1SvK1ezW9nEOBTvqvYoGxHFbJDpdewCMbAU/6GdJlgedtU1pVBFqNPdCbe
+    OUBt4fFQVwkycCYYelN2dczpRW110OBfygTFZsszwQKBgQDxILwjEjq3q38owlBL
+    wIes5TqTR8689VWo0YnE9mKfJWYEXPK/DwFoaroFrKC1jSFSBBQJK9e59qKwC9L0
+    u+RtEe7+Tr35R8j5+icBakuAPODoii1RyA7adFcAZ/cBa/66wetiR0OM4fSbp+/D
+    M5eq1p/pPgS+xKg/fNB2AauDoQKBgQDctbrUdTWD20CIbgM06/eO8EsbKGA+YFOO
+    oO+GXgAOs5DA7/g9ejASu7XndYTaFutPFQ86h4l6nJa/nkiGCAsGX5cogIbBuBjX
+    /VyPuUbZfC596t1HdpFPd2AhTNuS2ndCru2SrTJAp95etrdEU0kQdJUztrWqJjpH
+    l+bTgLfTKQKBgQDTe+qGuA5X2UqF7SePySU2NzbQxkJE6MhgcKds4MxO2PZJDVy6
+    xeZuNm1BXM73bPi0fm80PAfRSsgVr8kubT1DjF8ZHObyJEvZM9XSH/BoYPzB968X
+    82dTooZMDONPk/CuzDYu1GIixmtLuldH1ZBIfkVyxLpUtxb51/beCUjtAQKBgCoc
+    /vY1Gy36sviVTUVW1RjQHvSioqKkTK1FZg7UdtxXRQKbh1lrrCqW6KGumdfnUaT4
+    VryLSh88K8OKVzpD5J6ltLkEtTHXh94GuReveaZb/J8IJorRQ+7Oz2frO2ZtCx6N
+    NEWtiI4vuc2Gvbdq0OEz7Zg9f7JksvAgOuoWgHzpAoGAZ95xp4BrqEmf1ughkLQf
+    VzL5RJn/mpKFntZGnv4E1dq5Jop1j/FknoZKzjnBuZmQFMSO1TmilpTT/qoHB9yM
+    B1Ras2qcba0u4riWSwRsIE8Gsa+zFQhHMGGOfzUR6uMCPKpeui3AxYFCGqTqSVsI
+    /jQiWpo2n3e54RyUwqeVX6g=
+    -----END PRIVATE KEY-----
+
+---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: orphan-secret
+  namespace: cgui-standard
+type: Opaque
+stringData:
+  NOTE: "nothing references this Secret"
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: api
+  namespace: cgui-standard
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: worker
+  namespace: cgui-standard
+automountServiceAccountToken: false
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: pg-data
+  namespace: cgui-standard
+spec:
+  accessModes: ["ReadWriteOnce"]
+  resources:
+    requests:
+      storage: 1Gi
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: web
+  namespace: cgui-standard
+  labels:
+    app: web
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: web
+  template:
+    metadata:
+      labels:
+        app: web
+    spec:
+      containers:
+        - name: web
+          image: registry.k8s.io/pause:3.9
+          imagePullPolicy: IfNotPresent
+          envFrom:
+            - configMapRef:
+                name: shared-config
+          volumeMounts:
+            - name: web-config
+              mountPath: /etc/web
+      volumes:
+        - name: web-config
+          configMap:
+            name: web-config
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: api
+  namespace: cgui-standard
+  labels:
+    app: api
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: api
+  template:
+    metadata:
+      labels:
+        app: api
+    spec:
+      serviceAccountName: api
+      initContainers:
+        - name: wait-for-db
+          image: busybox:1.36
+          imagePullPolicy: IfNotPresent
+          command: ["sh", "-c", "echo init; sleep 1"]
+          envFrom:
+            - configMapRef:
+                name: api-config
+      containers:
+        - name: api
+          image: registry.k8s.io/pause:3.9
+          imagePullPolicy: IfNotPresent
+          envFrom:
+            - configMapRef:
+                name: api-config
+            - configMapRef:
+                name: shared-config
+          env:
+            - name: DB_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: pg-credentials
+                  key: password
+          volumeMounts:
+            - name: api-config
+              mountPath: /etc/api
+        - name: metrics
+          image: registry.k8s.io/pause:3.9
+          imagePullPolicy: IfNotPresent
+          envFrom:
+            - configMapRef:
+                name: shared-config
+      volumes:
+        - name: api-config
+          configMap:
+            name: api-config
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: worker
+  namespace: cgui-standard
+  labels:
+    app: worker
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: worker
+  template:
+    metadata:
+      labels:
+        app: worker
+    spec:
+      serviceAccountName: worker
+      containers:
+        - name: worker
+          image: registry.k8s.io/pause:3.9
+          imagePullPolicy: IfNotPresent
+          envFrom:
+            - configMapRef:
+                name: shared-config
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: pg
+  namespace: cgui-standard
+  labels:
+    app: pg
+spec:
+  serviceName: pg
+  replicas: 1
+  selector:
+    matchLabels:
+      app: pg
+  template:
+    metadata:
+      labels:
+        app: pg
+    spec:
+      containers:
+        - name: postgres
+          image: registry.k8s.io/pause:3.9
+          imagePullPolicy: IfNotPresent
+          env:
+            - name: POSTGRES_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: pg-credentials
+                  key: password
+          volumeMounts:
+            - name: data
+              mountPath: /var/lib/postgresql/data
+      volumes:
+        - name: data
+          persistentVolumeClaim:
+            claimName: pg-data
+---
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: migrate
+  namespace: cgui-standard
+  labels:
+    app: migrate
+spec:
+  backoffLimit: 0
+  ttlSecondsAfterFinished: 3600
+  template:
+    metadata:
+      labels:
+        app: migrate
+    spec:
+      restartPolicy: Never
+      containers:
+        - name: migrate
+          image: busybox:1.36
+          imagePullPolicy: IfNotPresent
+          command: ["sh", "-c", "echo migrated; sleep 1"]
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: debug
+  namespace: cgui-standard
+  labels:
+    app: debug
+spec:
+  containers:
+    - name: debug
+      image: registry.k8s.io/pause:3.9
+      imagePullPolicy: IfNotPresent
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: pending-large
+  namespace: cgui-standard
+  labels:
+    app: pending-large
+spec:
+  containers:
+    - name: main
+      image: registry.k8s.io/pause:3.9
+      imagePullPolicy: IfNotPresent
+      resources:
+        requests:
+          cpu: "100"
+          memory: 128Mi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: web
+  namespace: cgui-standard
+spec:
+  selector:
+    app: web
+  ports:
+    - name: http
+      port: 80
+      targetPort: 8080
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: api
+  namespace: cgui-standard
+spec:
+  selector:
+    app: api
+  ports:
+    - name: http
+      port: 80
+      targetPort: 8080
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: pg
+  namespace: cgui-standard
+spec:
+  clusterIP: None
+  selector:
+    app: pg
+  ports:
+    - name: postgres
+      port: 5432
+      targetPort: 5432
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: web-nodeport
+  namespace: cgui-standard
+spec:
+  type: NodePort
+  selector:
+    app: web
+  ports:
+    - name: http
+      port: 80
+      targetPort: 8080
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: external
+  namespace: cgui-standard
+spec:
+  type: ExternalName
+  externalName: example.com
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: debug
+  namespace: cgui-standard
+spec:
+  selector:
+    app: debug
+  ports:
+    - name: debug
+      port: 9000
+      targetPort: 9000
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: web
+  namespace: cgui-standard
+  annotations:
+    kubernetes.io/ingress.class: nginx
+spec:
+  ingressClassName: nginx
+  defaultBackend:
+    service:
+      name: web
+      port:
+        number: 80
+  rules:
+    - host: shop.cgui.test
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: web
+                port:
+                  number: 80
+          - path: /api
+            pathType: Prefix
+            backend:
+              service:
+                name: api
+                port:
+                  number: 80
+    - host: admin.cgui.test
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: web
+                port:
+                  number: 80
+---
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: api
+  namespace: cgui-standard
+spec:
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: api
+  minReplicas: 2
+  maxReplicas: 5
+  metrics:
+    - type: Resource
+      resource:
+        name: cpu
+        target:
+          type: Utilization
+          averageUtilization: 70
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: api-allow-web
+  namespace: cgui-standard
+spec:
+  podSelector:
+    matchLabels:
+      app: api
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              app: web
+      ports:
+        - protocol: TCP
+          port: 8080

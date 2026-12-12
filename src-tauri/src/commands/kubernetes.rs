@@ -6,7 +6,8 @@ use tauri::ipc::Channel;
 use crate::app::AppState;
 use crate::error::AppResult;
 use crate::models::dto::{
-    KubeClusterDto, KubeLifecycleEventDto, KubeLifecycleRequest, KubeProbeRequest, KubeStatusDto,
+    KubeClusterDto, KubeLifecycleEventDto, KubeLifecycleRequest, KubeProbeRequest, KubeSnapshotDto,
+    KubeSnapshotRequest, KubeStatusDto,
 };
 
 /// Discover Kubernetes clusters: kubeconfig contexts and minikube profiles
@@ -28,6 +29,15 @@ pub async fn kubernetes_probe(
     request: KubeProbeRequest,
 ) -> AppResult<KubeStatusDto> {
     Ok(state.kubernetes.probe(&request).await)
+}
+
+/// Read one point-in-time object graph for the Kubernetes workspace.
+#[tauri::command]
+pub async fn kubernetes_snapshot(
+    state: State<'_, AppState>,
+    request: KubeSnapshotRequest,
+) -> AppResult<KubeSnapshotDto> {
+    state.kubernetes.snapshot(&request).await
 }
 
 /// Start/stop a minikube cluster, streaming output into `on_event`.

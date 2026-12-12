@@ -29,7 +29,7 @@
 - Use `make test` for the repository test target: it runs `pnpm build` (the frontend type check/build) and `cargo test --manifest-path src-tauri/Cargo.toml --lib` in parallel.
 - Focused checks: `pnpm build`, `pnpm lint`, `cargo test --manifest-path src-tauri/Cargo.toml --lib <test-filter>`, and `cargo clippy --manifest-path src-tauri/Cargo.toml --all-targets -- -D warnings`.
 - Run `make lint` before completing cross-stack work; it runs Oxlint plus Clippy with warnings treated as errors. Format both sides with `make fm`. `make clean` removes the Rust `target/` directory and the Vite `dist/` output.
-- Use `make up`, `make profiles`, `make orphan`, and `make down` only for Docker-backed manual testing. The fixture is the fixed-name `container-gui` Compose project in `test-data/compose.yaml`; `make down` removes its volumes and the `cgui-edge` network.
+- Use `make up`, `make profiles`, `make orphan`, and `make down` only for Docker-backed manual testing. The fixture is the fixed-name `container-gui` Compose project in `test-data/compose/compose.yaml`; `make down` removes its volumes and the `cgui-edge` network.
 
 ## Frontend and IPC Contract
 

@@ -4,9 +4,17 @@
 # side's output in one block instead of interleaving it; a failure on either
 # side fails the parent target.
 
-.PHONY: i i-front i-back dev pub-win test test-front test-back clean clean-front clean-back up profiles orphan down fm fm-front fm-back lint lint-front lint-back
+.PHONY: i i-front i-back dev pub-win test test-front test-back clean clean-front clean-back up profiles orphan down k8s-context k8s-up k8s-down fm fm-front fm-back lint lint-front lint-back
 
 PAR := $(MAKE) -j2 -Otarget --no-print-directory
+K8S_PROFILE ?= minikube
+
+# Compose fixtures live together under test-data/compose; keep the .env
+# interpolation explicit so commands work no matter where make is invoked.
+COMPOSE_ENV := test-data/compose/.env
+COMPOSE_BASE := test-data/compose/compose.yaml
+COMPOSE_OVERRIDE := test-data/compose/compose.override.yaml
+COMPOSE_CMD := docker compose --env-file $(COMPOSE_ENV) -f $(COMPOSE_BASE) -f $(COMPOSE_OVERRIDE)
 
 # Clearing MAKEFLAGS per cargo target hides Make's jobserver from cargo, which
 # would otherwise warn that it is ignoring the inherited `-j`.
@@ -49,23 +57,37 @@ pub-win:
 up:
 	-docker network create cgui-edge
 	docker run -d --name cgui-sample-bare alpine sleep infinity
-	docker compose -f test-data/compose.yaml up -d
+	$(COMPOSE_CMD) up -d
 
 ## Same group with the tools + ops profiles enabled.
 profiles:
 	-docker network create cgui-edge
-	docker compose -f test-data/compose.yaml --profile tools --profile ops up -d
+	$(COMPOSE_CMD) --profile tools --profile ops up -d
 
 ## Leave a container that no longer belongs to the group (orphan).
 orphan:
-	docker compose -f test-data/compose.yaml -f test-data/compose.orphan.yaml up -d legacy
-	docker compose -f test-data/compose.yaml up -d
+	$(COMPOSE_CMD) -f test-data/compose/compose.orphan.yaml up -d legacy
+	$(COMPOSE_CMD) up -d
 
 ## Remove the sample containers, volumes and the external network created by `up`.
 down:
 	-docker rm -f cgui-sample-bare
-	-docker compose -f test-data/compose.yaml --profile tools --profile ops down -v --remove-orphans
+	-$(COMPOSE_CMD) --profile tools --profile ops down -v --remove-orphans
 	-docker network rm cgui-edge
+
+## Point the Windows kubeconfig at a minikube profile running inside WSL.
+## Its published API port changes on every start, so the context goes stale
+## and kubectl (and `make k8s-up`) starts failing with connection refused.
+k8s-context:
+	minikube update-context -p $(K8S_PROFILE)
+
+## Apply the Kubernetes workspace fixtures (empty, orphan, minimal, standard, busy).
+k8s-up:
+	kubectl apply -f test-data/k8s
+
+## Delete the Kubernetes workspace fixture namespaces.
+k8s-down:
+	-kubectl delete namespace cgui-empty cgui-orphans cgui-minimal cgui-standard cgui-busy --wait=false
 
 ## Type-check/build the frontend and run backend tests in parallel.
 test:

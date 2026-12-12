@@ -80,12 +80,15 @@ installed apps poll for updates. `make pub-win` expects the same key at
 `~/.tauri/container-gui.key` (override with `TAURI_SIGNING_PRIVATE_KEY`). Keep a
 backup of the key: without it, existing installs cannot be updated.
 
-Sample data for manual testing:
+Sample data for manual testing lives in `test-data/` (`compose/` for Docker,
+`k8s/` for Kubernetes):
 
 ```sh
 make up       # a standalone container plus the `container-gui` Compose project
 make profiles # also enable the `tools` and `ops` profiles
 make down     # remove everything created above
+make k8s-up   # apply the Kubernetes workspace fixtures
+make k8s-down # delete the Kubernetes fixture namespaces
 ```
 
 ### Recommended IDE setup

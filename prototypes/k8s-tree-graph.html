@@ -175,10 +175,13 @@
   .workspace {
     flex: 1; min-height: 480px;
     display: grid;
-    grid-template-columns: clamp(300px, 26vw, 420px) minmax(0, 1fr);
+    /* graph (wide detail surface) on the left, tree (ownership + actions) on the right */
+    grid-template-columns: minmax(0, 1fr) clamp(300px, 26vw, 420px);
     grid-template-rows: minmax(0, 1fr);
     gap: 12px;
   }
+  .tree-card { grid-column: 2; grid-row: 1; }
+  .graph-card { grid-column: 1; grid-row: 1; }
 
   .panel-card {
     background: var(--carbon);
@@ -421,7 +424,7 @@
     .side { padding: 10px 6px; }
     .nav-item { justify-content: center; gap: 0; padding: 9px 0; }
     .nav-item .nl, .side-foot { display: none; }
-    .workspace { grid-template-columns: 300px minmax(0, 1fr); }
+    .workspace { grid-template-columns: minmax(0, 1fr) 300px; }
     .graph-card .panel-head .hint { display: none; }
   }
 
@@ -432,6 +435,8 @@
       grid-template-rows: auto auto;
       min-height: 0;
     }
+    /* stack: tree on top, graph below (placement resets so the grid can auto-flow) */
+    .tree-card, .graph-card { grid-column: 1; grid-row: auto; }
     .tree-card { height: 40vh; min-height: 240px; }
     .graph-card { height: 52vh; min-height: 340px; }
     .page-title h1 { font-size: 17px; }
@@ -568,7 +573,7 @@
               <svg width="20" height="20" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.2"><circle cx="3" cy="3" r="1.7"/><circle cx="11" cy="5" r="1.7"/><circle cx="5" cy="11" r="1.7"/><path d="M4.5 4.2 9.4 4.8M9.9 6.5 6.3 9.6"/></svg>
             </div>
             <h3>Pick a namespace</h3>
-            <p>The graph is scoped on purpose — a whole-cluster map is a hairball. The tree above still works across namespaces.</p>
+            <p>The graph is scoped on purpose — a whole-cluster map is a hairball. The tree on the right still works across namespaces.</p>
             <div class="row">
               <button class="btn sm" data-ns="shop">shop</button>
               <button class="btn sm" data-ns="monitoring">monitoring</button>

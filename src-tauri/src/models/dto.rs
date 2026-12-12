@@ -667,6 +667,110 @@ pub enum KubeLifecycleEventDto {
     End { error: Option<String> },
 }
 
+/// A cluster-scoped relationship family. `Own` is lifecycle ownership
+/// (`ownerReferences`), `Target` points at another object to route to, allow,
+/// protect or scale it, and `Use` reads, mounts or authenticates with it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "lowercase")]
+pub enum KubeEdgeFamily {
+    Own,
+    Target,
+    Use,
+}
+
+/// One row of the graph/tree hover card. `mono` marks values that should use
+/// the monospace face (IPs, selectors, images).
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct KubeDetailDto {
+    pub label: String,
+    pub value: String,
+    #[serde(default)]
+    pub mono: bool,
+}
+
+/// Container status of a Pod, flattened for the tree and hover card.
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct KubeContainerDto {
+    pub name: String,
+    pub image: String,
+    pub ready: bool,
+    pub restarts: i32,
+    /// Running, Waiting, Terminated or Succeeded.
+    pub state: String,
+}
+
+/// Engine-neutral summary of one Kubernetes object. The kind-specific data
+/// the tree and graph need is normalized into these slots so both projections
+/// can share one node set.
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct KubeNodeDto {
+    /// Stable identity: `<kind>/<namespace>/<name>`.
+    pub id: String,
+    pub namespace: String,
+    pub kind: String,
+    pub name: String,
+    /// RFC 3339 creation timestamp; the UI renders relative age from it.
+    pub created_at: Option<String>,
+    /// Pod phase, or another one-word health state when one exists.
+    pub state: Option<String>,
+    /// Workloads: ready replicas. Jobs: succeeded completions.
+    pub ready: Option<i32>,
+    /// Workloads: desired replicas. Jobs: completions.
+    pub desired: Option<i32>,
+    /// Pods: restart count across containers.
+    pub restarts: Option<i32>,
+    /// Pods: scheduled node name.
+    pub node: Option<String>,
+    /// One-line secondary text for the tree and graph node.
+    pub subtitle: Option<String>,
+    pub details: Vec<KubeDetailDto>,
+    /// Pod containers, in spec order.
+    #[serde(default)]
+    pub containers: Vec<KubeContainerDto>,
+}
+
+/// A relationship between two snapshot nodes. `from` references (`owns`,
+/// `targets`, `uses`) `to`.
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct KubeEdgeDto {
+    pub from: String,
+    pub to: String,
+    pub family: KubeEdgeFamily,
+    /// How the relationship is expressed (ownerReference, label selector,
+    /// volume mount, …) for the hover card.
+    pub mechanism: String,
+}
+
+/// One point-in-time read of every object family the workspace renders.
+/// Ownership and references are resolved on the backend so the tree and the
+/// graph are two projections of the same node set.
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct KubeSnapshotDto {
+    pub namespaces: Vec<String>,
+    pub nodes: Vec<KubeNodeDto>,
+    pub edges: Vec<KubeEdgeDto>,
+    /// Resource types the credentials could not list (RBAC, discovery, …).
+    /// The rest of the snapshot is still usable.
+    pub warnings: Vec<String>,
+}
+
+/// Snapshot target: a kubeconfig context (discovered cluster) or a bare
+/// endpoint URL (custom entry, connected anonymously).
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct KubeSnapshotRequest {
+    pub endpoint: String,
+    #[serde(default)]
+    pub context: Option<String>,
+    #[serde(default)]
+    pub distro: Option<String>,
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

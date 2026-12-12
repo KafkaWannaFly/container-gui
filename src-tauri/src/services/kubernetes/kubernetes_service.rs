@@ -8,28 +8,23 @@
 use std::collections::VecDeque;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
-use std::time::Duration;
 
 use async_trait::async_trait;
 use futures_util::future::join_all;
-use kube::Client;
-use kube::config::{Config, KubeConfigOptions, Kubeconfig};
+use kube::config::Kubeconfig;
 
-use super::IKubernetesService;
+use super::connection::{self, ConnectTarget};
+use super::{IKubeApi, IKubernetesService};
 use crate::error::{AppError, AppResult};
 use crate::models::dto::{
     KubeClusterDto, KubeConnectionState, KubeLifecycleAction, KubeLifecycleEventDto,
-    KubeLifecycleRequest, KubeProbeRequest, KubeSource, KubeStatusDto, ProcessLineDto,
+    KubeLifecycleRequest, KubeProbeRequest, KubeSnapshotDto, KubeSnapshotRequest, KubeSource,
+    KubeStatusDto, ProcessLineDto,
 };
-use crate::repositories::{
-    IKubeconfigRepository, IStreamRegistry, IWslDistroRepository, WslDistro,
-};
+use crate::repositories::{IKubeconfigRepository, IStreamRegistry, IWslDistroRepository};
 use crate::services::environment::is_managed_distro;
 use crate::services::infrastructure::{IEventSink, IProcessRunner};
 
-/// Budgets for the API probe itself.
-const API_CONNECT_TIMEOUT: Duration = Duration::from_secs(5);
-const API_IO_TIMEOUT: Duration = Duration::from_secs(6);
 /// Output lines kept for error messages of commands that fail. Short on
 /// purpose: the tail ends up in a UI toast.
 const TAIL_LINES: usize = 6;
@@ -40,6 +35,7 @@ pub struct KubernetesService {
     streams: Arc<dyn IStreamRegistry>,
     kubeconfigs: Arc<dyn IKubeconfigRepository>,
     distros: Arc<dyn IWslDistroRepository>,
+    kube: Arc<dyn IKubeApi>,
     #[builder(skip)]
     busy: Arc<AtomicBool>,
 }
@@ -58,10 +54,14 @@ impl IKubernetesService for KubernetesService {
         // WSL reads go through the \\wsl.localhost share and boot stopped
         // distros, so they only run when the user asked for a full scan.
         let wsl = if include_wsl {
+            // The Lxss registry read is synchronous; keep it off the runtime.
             let distros = self.distros.clone();
-            let distros = tokio::task::spawn_blocking(move || wsl_distros(distros.as_ref()))
+            let distros = tokio::task::spawn_blocking(move || distros.list())
                 .await
-                .unwrap_or_default();
+                .unwrap_or_default()
+                .into_iter()
+                .filter(|distro| distro.version == 2 && !is_managed_distro(&distro.name))
+                .collect::<Vec<_>>();
             join_all(distros.into_iter().map(|distro| {
                 let repo = self.kubeconfigs.clone();
                 tokio::task::spawn_blocking(move || {
@@ -92,56 +92,19 @@ impl IKubernetesService for KubernetesService {
             version: None,
             message: Some(message),
         };
-
-        // Load the side's kubeconfig off the async runtime (a WSL read can
-        // boot a stopped distro). A bare endpoint gets an anonymous config.
-        let repo = self.kubeconfigs.clone();
-        let distros = self.distros.clone();
-        let context = request.context.clone();
-        let distro = request.distro.clone();
-        let stored = tokio::task::spawn_blocking(move || match (&context, &distro) {
-            (Some(_), Some(distro)) => {
-                // Pair the read with the user `wsl.exe` would run as.
-                let uid = distros
-                    .list()
-                    .into_iter()
-                    .find(|entry| &entry.name == distro)
-                    .and_then(|entry| entry.default_uid);
-                repo.wsl(distro, uid)
-            }
-            (Some(_), None) => repo.windows(),
-            _ => None,
-        })
-        .await
-        .ok()
-        .flatten()
-        // minikube stop leaves an empty kubeconfig skeleton behind; treat
-        // it as absent so the probe falls back to the bare endpoint.
-        .filter(|kubeconfig| !kubeconfig.contexts.is_empty());
-        let (kubeconfig, context) = match stored {
-            Some(kubeconfig) => (kubeconfig, request.context.clone()),
-            None => match anonymous_kubeconfig(&request.endpoint) {
-                // No stored credentials: probe the bare endpoint anonymously
-                // rather than asking for a context the synthetic config lacks.
-                Some(kubeconfig) => (kubeconfig, None),
-                None => return unreachable(format!("Invalid endpoint: {}", request.endpoint)),
+        let client = match connection::connect(
+            &self.kubeconfigs,
+            &self.distros,
+            ConnectTarget {
+                endpoint: &request.endpoint,
+                context: request.context.as_deref(),
+                distro: request.distro.as_deref(),
             },
-        };
-
-        let options = KubeConfigOptions {
-            context,
-            ..Default::default()
-        };
-        let mut config = match Config::from_custom_kubeconfig(kubeconfig, &options).await {
-            Ok(config) => config,
-            Err(err) => return unreachable(err.to_string()),
-        };
-        config.connect_timeout = Some(API_CONNECT_TIMEOUT);
-        config.read_timeout = Some(API_IO_TIMEOUT);
-        config.write_timeout = Some(API_IO_TIMEOUT);
-        let client = match Client::try_from(config) {
+        )
+        .await
+        {
             Ok(client) => client,
-            Err(err) => return unreachable(err.to_string()),
+            Err(message) => return unreachable(message),
         };
         match client.apiserver_version().await {
             Ok(info) => KubeStatusDto {
@@ -152,6 +115,10 @@ impl IKubernetesService for KubernetesService {
             },
             Err(err) => unreachable(format!("{}: {err}", request.endpoint)),
         }
+    }
+
+    async fn snapshot(&self, request: &KubeSnapshotRequest) -> AppResult<KubeSnapshotDto> {
+        self.kube.snapshot(request).await
     }
 
     async fn lifecycle(
@@ -220,17 +187,6 @@ impl IKubernetesService for KubernetesService {
         });
         Ok(())
     }
-}
-
-/// Non-managed WSL2 distros worth scanning for clusters, from the Lxss
-/// registration store (no child process, no console parsing). Runs inside
-/// `spawn_blocking`: the registry read is synchronous.
-fn wsl_distros(distros: &dyn IWslDistroRepository) -> Vec<WslDistro> {
-    distros
-        .list()
-        .into_iter()
-        .filter(|distro| distro.version == 2 && !is_managed_distro(&distro.name))
-        .collect()
 }
 
 /// Holds the single lifecycle slot; releases it on drop.
@@ -478,27 +434,10 @@ fn dedup_by_endpoint(clusters: Vec<KubeClusterDto>) -> Vec<KubeClusterDto> {
     kept
 }
 
-/// An anonymous, certificate-skipping kubeconfig for probing a bare endpoint
-/// the user typed in; `/version` is readable anonymously on typical clusters.
-fn anonymous_kubeconfig(endpoint: &str) -> Option<Kubeconfig> {
-    // Keep user input out of the YAML structure: only http(s) URLs without
-    // whitespace or control characters are accepted.
-    let valid = (endpoint.starts_with("https://") || endpoint.starts_with("http://"))
-        && !endpoint
-            .chars()
-            .any(|c| c.is_whitespace() || c.is_control());
-    if !valid {
-        return None;
-    }
-    Kubeconfig::from_yaml(&format!(
-        "apiVersion: v1\nkind: Config\nclusters:\n- name: probe\n  cluster:\n    server: {endpoint}\n    insecure-skip-tls-verify: true\ncontexts:\n- name: probe\n  context:\n    cluster: probe\ncurrent-context: probe\n"
-    ))
-    .ok()
-}
-
 #[cfg(test)]
 mod tests {
     use std::io::{Read, Write};
+    use std::time::Duration;
 
     use tokio::sync::mpsc;
 
@@ -647,6 +586,19 @@ mod tests {
         }
     }
 
+    /// The lifecycle/probe tests never read a snapshot; the real adapter is
+    /// covered by its own module tests.
+    struct FakeKube;
+
+    #[async_trait]
+    impl IKubeApi for FakeKube {
+        async fn snapshot(&self, _request: &KubeSnapshotRequest) -> AppResult<KubeSnapshotDto> {
+            Err(AppError::Message(
+                "not implemented in this test".to_string(),
+            ))
+        }
+    }
+
     fn service(
         repo: FakeRepo,
         stream_code: Option<i32>,
@@ -657,6 +609,7 @@ mod tests {
             .streams(streams.clone())
             .kubeconfigs(Arc::new(repo))
             .distros(Arc::new(FakeDistros))
+            .kube(Arc::new(FakeKube))
             .build();
         (service, streams)
     }
@@ -744,13 +697,6 @@ mod tests {
     }
 
     #[test]
-    fn anonymous_kubeconfig_rejects_non_urls() {
-        assert!(anonymous_kubeconfig("https://127.0.0.1:6443").is_some());
-        assert!(anonymous_kubeconfig("127.0.0.1:6443").is_none());
-        assert!(anonymous_kubeconfig("https://x\ninjected: true").is_none());
-    }
-
-    #[test]
     fn stopped_profile_without_context_is_still_discovered() {
         // minikube stop wipes the kubeconfig entries; the profile remains.
         let empty = Kubeconfig::from_yaml("apiVersion: v1\nkind: Config\n").unwrap();
@@ -834,6 +780,7 @@ mod tests {
             .streams(Arc::new(RecordingStreams::default()))
             .kubeconfigs(repo.clone())
             .distros(Arc::new(FakeDistros))
+            .kube(Arc::new(FakeKube))
             .build();
         let clusters = service.clusters(false).await;
         // No WSL read happened, so nothing was booted through the share.
@@ -852,6 +799,7 @@ mod tests {
             .streams(Arc::new(RecordingStreams::default()))
             .kubeconfigs(repo.clone())
             .distros(Arc::new(FakeDistros))
+            .kube(Arc::new(FakeKube))
             .build();
         service.clusters(true).await;
         service

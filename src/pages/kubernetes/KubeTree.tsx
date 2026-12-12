@@ -1,0 +1,341 @@
+import { Tooltip } from "antd";
+import { type KeyboardEvent, type ReactNode, useMemo } from "react";
+import { CaretRightOutlined } from "../../components/icons";
+import type { useSearch } from "../../components/ui";
+import type { KubeContainer, KubeNode, KubeSnapshot } from "../../types/kubernetes";
+import { KubeKindIcon } from "./KubeKindIcon";
+import {
+  ALL_NAMESPACES,
+  compareNodes,
+  isWorkload,
+  type KubeSelection,
+  kindColor,
+  podReady,
+  podRestarts,
+  relativeAge,
+  stateColor,
+} from "./model";
+
+type Row =
+  | { type: "namespace"; namespace: string; depth: number; count: number; pods: number }
+  | { type: "workload"; node: KubeNode; depth: number; open: boolean }
+  | { type: "pod"; node: KubeNode; depth: number; open: boolean }
+  | { type: "container"; pod: KubeNode; container: KubeContainer; depth: number };
+
+function Chevron({ open, leaf, onClick }: { open?: boolean; leaf?: boolean; onClick?: () => void }) {
+  if (leaf) return <span className="k8s-chev leaf" />;
+  return (
+    <button
+      type="button"
+      className="k8s-chev"
+      aria-label={open ? "Collapse" : "Expand"}
+      aria-expanded={open}
+      onClick={(event) => {
+        event.stopPropagation();
+        onClick?.();
+      }}
+    >
+      <CaretRightOutlined
+        style={{
+          fontSize: 10,
+          transform: open ? "rotate(90deg)" : undefined,
+          transition: "transform 0.12s",
+        }}
+      />
+    </button>
+  );
+}
+
+function Indents({ depth }: { depth: number }) {
+  return (
+    <span className="k8s-indents" aria-hidden="true">
+      {Array.from({ length: depth }, (_, index) => (
+        <span key={index} className="g" />
+      ))}
+    </span>
+  );
+}
+
+function Badge({ children, tone }: { children: ReactNode; tone?: "warn" | "err" }) {
+  return <span className={`k8s-badge${tone ? ` ${tone}` : ""}`}>{children}</span>;
+}
+
+function matchesNode(search: ReturnType<typeof useSearch>, node: KubeNode): boolean {
+  if (!search.active) return true;
+  if (search.matchAny(node.name, node.kind, node.subtitle ?? "")) return true;
+  return node.containers.some((container) => search.matchAny(container.name, container.image));
+}
+
+function rowKey(selection: KubeSelection | null, id: string, container?: string): boolean {
+  return selection?.id === id && selection.container === (container ?? null);
+}
+
+function activateKey(event: KeyboardEvent<HTMLDivElement>, fn: () => void) {
+  if (event.key !== "Enter" && event.key !== " ") return;
+  event.preventDefault();
+  fn();
+}
+
+export default function KubeTree({
+  snapshot,
+  namespace,
+  namespaces,
+  search,
+  selected,
+  focus,
+  expanded,
+  onToggle,
+  onSelect,
+}: {
+  snapshot: KubeSnapshot;
+  namespace: string;
+  namespaces: string[];
+  search: ReturnType<typeof useSearch>;
+  selected: KubeSelection | null;
+  focus: Set<string> | null;
+  expanded: Set<string>;
+  onToggle: (key: string) => void;
+  onSelect: (selection: KubeSelection) => void;
+}) {
+  const byId = useMemo(() => new Map(snapshot.nodes.map((node) => [node.id, node])), [snapshot.nodes]);
+  const podsOfWorkload = useMemo(() => {
+    const map = new Map<string, KubeNode[]>();
+    for (const edge of snapshot.edges) {
+      if (edge.family !== "own") continue;
+      const pod = byId.get(edge.to);
+      if (!pod || pod.kind !== "Pod") continue;
+      const list = map.get(edge.from) ?? [];
+      list.push(pod);
+      map.set(edge.from, list);
+    }
+    for (const pods of map.values()) pods.sort(compareNodes);
+    return map;
+  }, [snapshot.edges, byId]);
+
+  const rows = useMemo(() => {
+    const result: Row[] = [];
+    const ownedPodIds = new Set<string>();
+    for (const pods of podsOfWorkload.values()) {
+      for (const pod of pods) ownedPodIds.add(pod.id);
+    }
+    const activeNamespaces = namespace === ALL_NAMESPACES ? namespaces : [namespace];
+    for (const ns of activeNamespaces) {
+      const workloads = snapshot.nodes
+        .filter((node) => node.namespace === ns && isWorkload(node.kind))
+        .sort(compareNodes);
+      const visible = workloads.filter((workload) => {
+        if (!search.active) return true;
+        if (matchesNode(search, workload)) return true;
+        return (podsOfWorkload.get(workload.id) ?? []).some((pod) => matchesNode(search, pod));
+      });
+      // Pods without a workload controller are still real objects; show them
+      // as roots so a bare `kubectl run` pod never disappears from the tree.
+      const orphans = snapshot.nodes
+        .filter(
+          (node) =>
+            node.namespace === ns &&
+            node.kind === "Pod" &&
+            !ownedPodIds.has(node.id) &&
+            (!search.active || matchesNode(search, node)),
+        )
+        .sort(compareNodes);
+      if (namespace === ALL_NAMESPACES) {
+        if (visible.length === 0 && orphans.length === 0) continue;
+        result.push({
+          type: "namespace",
+          namespace: ns,
+          depth: 0,
+          count: visible.length,
+          pods: orphans.length,
+        });
+        if (!expanded.has(`ns:${ns}`)) continue;
+      }
+      const depth = namespace === ALL_NAMESPACES ? 1 : 0;
+      for (const workload of visible) {
+        const workloadOpen = expanded.has(`w:${workload.id}`) || search.active;
+        result.push({ type: "workload", node: workload, depth, open: workloadOpen });
+        if (!workloadOpen) continue;
+        for (const pod of podsOfWorkload.get(workload.id) ?? []) {
+          const workloadMatched = matchesNode(search, workload);
+          if (!workloadMatched && !matchesNode(search, pod)) continue;
+          const containerHit =
+            search.active &&
+            pod.containers.some((container) => search.matchAny(container.name, container.image));
+          const podOpen = expanded.has(`p:${pod.id}`) || containerHit;
+          result.push({ type: "pod", node: pod, depth: depth + 1, open: podOpen });
+          if (!podOpen) continue;
+          for (const container of pod.containers) {
+            if (
+              search.active &&
+              !workloadMatched &&
+              !search.matchAny(container.name, container.image) &&
+              !search.matchAny(pod.name, pod.kind, pod.subtitle ?? "")
+            ) {
+              continue;
+            }
+            result.push({ type: "container", pod, container, depth: depth + 2 });
+          }
+        }
+      }
+      for (const pod of orphans) {
+        const containerHit =
+          search.active &&
+          pod.containers.some((container) => search.matchAny(container.name, container.image));
+        const podOpen = expanded.has(`p:${pod.id}`) || containerHit;
+        result.push({ type: "pod", node: pod, depth, open: podOpen });
+        if (!podOpen) continue;
+        const podMatched = matchesNode(search, pod);
+        for (const container of pod.containers) {
+          if (search.active && !podMatched && !search.matchAny(container.name, container.image)) {
+            continue;
+          }
+          result.push({ type: "container", pod, container, depth: depth + 1 });
+        }
+      }
+    }
+    return result;
+  }, [snapshot.nodes, namespaces, namespace, search, expanded, podsOfWorkload]);
+
+  const dimmed = (id: string) => focus !== null && !focus.has(id);
+
+  return (
+    <div className="k8s-tree" role="tree" aria-label="Kubernetes objects">
+      {rows.map((row, index) => {
+        if (row.type === "namespace") {
+          const open = expanded.has(`ns:${row.namespace}`);
+          const toggleNamespace = () => onToggle(`ns:${row.namespace}`);
+          return (
+            <div
+              key={`ns:${row.namespace}`}
+              className="k8s-trow nsrow"
+              role="treeitem"
+              aria-expanded={open}
+              tabIndex={0}
+              onKeyDown={(event) => activateKey(event, toggleNamespace)}
+              onClick={toggleNamespace}
+            >
+              <Indents depth={row.depth} />
+              <Chevron open={open} onClick={toggleNamespace} />
+              <KubeKindIcon kind="Namespace" color="var(--fog)" />
+              <span className="k8s-tname mono">{row.namespace}</span>
+              <span className="k8s-tag">
+                {row.count} workload{row.count === 1 ? "" : "s"}
+                {row.pods ? ` · ${row.pods} pod${row.pods === 1 ? "" : "s"}` : ""}
+              </span>
+            </div>
+          );
+        }
+        if (row.type === "workload") {
+          const node = row.node;
+          const ready = node.ready ?? 0;
+          const desired = node.desired ?? 0;
+          const selectedHere = rowKey(selected, node.id);
+          const pick = () => onSelect({ id: node.id, container: null });
+          return (
+            <div
+              key={node.id}
+              className={`k8s-trow${selectedHere ? " sel" : ""}${dimmed(node.id) ? " dimmed" : ""}`}
+              role="treeitem"
+              aria-selected={selectedHere}
+              aria-expanded={row.open}
+              title={`${node.kind} ${node.name}`}
+              tabIndex={0}
+              onKeyDown={(event) => activateKey(event, pick)}
+              onClick={pick}
+            >
+              <Indents depth={row.depth} />
+              <Chevron open={row.open} onClick={() => onToggle(`w:${node.id}`)} />
+              <KubeKindIcon kind={node.kind} color={kindColor(node.kind)} />
+              <span className="k8s-tname">{node.name}</span>
+              <span className="k8s-tmode">{node.kind}</span>
+              <span className="k8s-tright">
+                {desired > 0 ? (
+                  <Badge tone={ready < desired ? "warn" : undefined}>
+                    {ready}/{desired}
+                  </Badge>
+                ) : null}
+                <span className="k8s-tmeta">{relativeAge(node.createdAt)}</span>
+              </span>
+            </div>
+          );
+        }
+        if (row.type === "pod") {
+          const pod = row.node;
+          const ready = podReady(pod);
+          const restarts = podRestarts(pod);
+          const podSelected = rowKey(selected, pod.id);
+          const pick = () => onSelect({ id: pod.id, container: null });
+          return (
+            <div
+              key={pod.id}
+              className={`k8s-trow${podSelected ? " sel" : ""}${dimmed(pod.id) ? " dimmed" : ""}`}
+              role="treeitem"
+              aria-selected={podSelected}
+              aria-expanded={row.open}
+              title={pod.name}
+              tabIndex={0}
+              onKeyDown={(event) => activateKey(event, pick)}
+              onClick={pick}
+            >
+              <Indents depth={row.depth} />
+              <Chevron
+                open={row.open}
+                leaf={pod.containers.length === 0}
+                onClick={() => onToggle(`p:${pod.id}`)}
+              />
+              <span
+                className="k8s-dot"
+                style={{ background: stateColor(pod.state) }}
+                aria-label={pod.state ?? "Unknown"}
+              />
+              <span className="k8s-tname mono">{pod.name}</span>
+              <span className="k8s-tright">
+                {restarts > 0 ? <Badge tone="warn">↻ {restarts}</Badge> : null}
+                {ready.total > 1 ? (
+                  <Badge tone={ready.ready < ready.total ? "warn" : undefined}>
+                    {ready.ready}/{ready.total}
+                  </Badge>
+                ) : null}
+                <span className="k8s-tmeta">{relativeAge(pod.createdAt)}</span>
+              </span>
+            </div>
+          );
+        }
+        const podSelected = rowKey(selected, row.pod.id, row.container.name);
+        const pick = () => onSelect({ id: row.pod.id, container: row.container.name });
+        return (
+          <div
+            key={`${row.pod.id}:${row.container.name}:${index}`}
+            className={`k8s-trow${podSelected ? " sel" : ""}${dimmed(row.pod.id) ? " dimmed" : ""}`}
+            role="treeitem"
+            aria-selected={podSelected}
+            title={`${row.container.name} · ${row.container.image}`}
+            tabIndex={0}
+            onKeyDown={(event) => activateKey(event, pick)}
+            onClick={pick}
+          >
+            <Indents depth={row.depth} />
+            <Chevron leaf />
+            <KubeKindIcon
+              kind="Container"
+              size={13}
+              color={row.container.ready ? "var(--fog)" : "var(--amber)"}
+            />
+            <span className="k8s-tname mono">{row.container.name}</span>
+            <Tooltip title={row.container.image}>
+              <span className="k8s-tmode mono k8s-timage">{row.container.image}</span>
+            </Tooltip>
+            <span className="k8s-tright">
+              {row.container.restarts > 0 ? <Badge tone="warn">↻ {row.container.restarts}</Badge> : null}
+            </span>
+          </div>
+        );
+      })}
+      {rows.length === 0 ? (
+        <div className="k8s-tree-empty">
+          {search.active ? "No objects match the search." : "No workloads in this namespace."}
+        </div>
+      ) : null}
+    </div>
+  );
+}

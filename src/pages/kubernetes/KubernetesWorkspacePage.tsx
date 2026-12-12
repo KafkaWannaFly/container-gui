@@ -1,0 +1,456 @@
+import { useQuery } from "@tanstack/react-query";
+import { Button, Empty, Result, Select, Spin, Tooltip } from "antd";
+import { useEffect, useMemo, useState } from "react";
+import {
+  CloseOutlined,
+  ExpandAltOutlined,
+  ReloadOutlined,
+  ShrinkOutlined,
+  WarningOutlined,
+} from "../../components/icons";
+import { SearchInput, useSearch } from "../../components/ui";
+import { useClusterSwitcher } from "../../hooks/useClusterSwitcher";
+import { queryKeys } from "../../lib/queryClient";
+import { getKubeSnapshot } from "../../services/tauriApi";
+import type { KubeEdgeFamily, KubeNode } from "../../types/kubernetes";
+import KubeGraph from "./KubeGraph";
+import KubeTree from "./KubeTree";
+import {
+  ALL_NAMESPACES,
+  focusAround,
+  isWorkload,
+  type KubeSelection,
+  podRestarts,
+  workloadOfPod,
+} from "./model";
+
+const KIND_TOGGLES = [
+  { kind: "HPA", label: "HPA", title: "Show HorizontalPodAutoscaler" },
+  { kind: "NetworkPolicy", label: "NetPol", title: "Show NetworkPolicy" },
+  { kind: "ServiceAccount", label: "SA", title: "Show ServiceAccount" },
+];
+
+const FAMILY_LEGEND: { family: KubeEdgeFamily; label: string; title: string }[] = [
+  {
+    family: "own",
+    label: "owns",
+    title: "Owns — lifecycle ownership via ownerReferences. Deleting the owner garbage-collects this.",
+  },
+  {
+    family: "target",
+    label: "targets",
+    title:
+      "Targets — points at another object to route to, allow, protect or scale it: label selectors or named refs.",
+  },
+  {
+    family: "use",
+    label: "uses",
+    title:
+      "Uses — reads, mounts or authenticates with another object at runtime: ConfigMap, Secret, ServiceAccount, PVC.",
+  },
+];
+
+function defaultNamespace(namespaces: string[], nodes: KubeNode[]): string {
+  const withWorkloads = new Set(nodes.filter((node) => isWorkload(node.kind)).map((node) => node.namespace));
+  if (withWorkloads.has("default")) return "default";
+  return namespaces.find((name) => withWorkloads.has(name)) ?? namespaces[0] ?? ALL_NAMESPACES;
+}
+
+function isAbortError(error: unknown): boolean {
+  return error instanceof Error && error.name === "AbortError";
+}
+
+export default function KubernetesWorkspacePage() {
+  // The status bar and this page resolve the picked cluster the same way:
+  // a persisted pick, or the first discovered cluster until the user picks.
+  const { selected: pickedCluster } = useClusterSwitcher();
+  const selection = pickedCluster
+    ? {
+        id: pickedCluster.value,
+        name: pickedCluster.name,
+        endpoint: pickedCluster.endpoint,
+        distro: pickedCluster.cluster?.distro ?? null,
+      }
+    : null;
+  const [namespaceChoice, setNamespaceChoice] = useState<string | null>(null);
+  const [selected, setSelected] = useState<KubeSelection | null>(null);
+  const [expanded, setExpanded] = useState<Set<string>>(new Set());
+  const [hiddenKinds, setHiddenKinds] = useState<Set<string>>(
+    () => new Set(["HPA", "NetworkPolicy", "ServiceAccount"]),
+  );
+  const [hiddenFamilies, setHiddenFamilies] = useState<Set<KubeEdgeFamily>>(() => new Set());
+  const search = useSearch();
+  const setSearchQuery = search.setQuery;
+  const [visible, setVisible] = useState(() => document.visibilityState === "visible");
+  const [lastCluster, setLastCluster] = useState(selection?.id ?? "");
+  const [initKey, setInitKey] = useState<string | null>(null);
+
+  useEffect(() => {
+    const sync = () => setVisible(document.visibilityState === "visible");
+    document.addEventListener("visibilitychange", sync);
+    return () => document.removeEventListener("visibilitychange", sync);
+  }, []);
+
+  // A different cluster is a different graph: drop the namespace pick and
+  // focus so nothing carries across clusters. Adjusting state during render
+  // is React's pattern for this (rather than a cascading effect).
+  const clusterKey = selection?.id ?? "";
+  if (clusterKey !== lastCluster) {
+    setLastCluster(clusterKey);
+    setInitKey(null);
+    setNamespaceChoice(null);
+    setSelected(null);
+    setExpanded(new Set());
+    setSearchQuery("");
+  }
+
+  const custom = selection?.id.startsWith("custom:") ?? false;
+  const snapshotQuery = useQuery({
+    queryKey: queryKeys.kubeSnapshot(selection?.id ?? ""),
+    queryFn: () =>
+      getKubeSnapshot({
+        endpoint: selection?.endpoint ?? "",
+        context: custom ? null : (selection?.name ?? null),
+        distro: custom ? null : (selection?.distro ?? null),
+      }),
+    enabled: Boolean(selection?.endpoint),
+    staleTime: 10_000,
+    retry: false,
+    // The cluster changes outside the app too (kubectl apply). Poll while the
+    // window is visible; the status bar probe handles reachability.
+    refetchInterval: visible ? 30_000 : false,
+  });
+  const snapshot = snapshotQuery.data;
+  const byId = useMemo(
+    () => new Map(snapshot?.nodes.map((node) => [node.id, node]) ?? []),
+    [snapshot?.nodes],
+  );
+  const namespace = namespaceChoice ?? defaultNamespace(snapshot?.namespaces ?? [], snapshot?.nodes ?? []);
+
+  // Expand the current namespace and every workload once per cluster/namespace
+  // arrival. Refetches (same key) must not fight a user's collapse.
+  const arrivalsKey = snapshot ? `${clusterKey}:${namespace}` : null;
+  if (snapshot && arrivalsKey !== initKey) {
+    setInitKey(arrivalsKey);
+    const next = new Set<string>();
+    for (const name of snapshot.namespaces) next.add(`ns:${name}`);
+    for (const node of snapshot.nodes) {
+      if (isWorkload(node.kind)) next.add(`w:${node.id}`);
+    }
+    setExpanded(next);
+  }
+
+  // A refetch can remove the selected object (kubectl delete). Keep the
+  // selection state, but stop dimming the graph around something that no
+  // longer exists.
+  const activeSelection = selected && byId.has(selected.id) ? selected : null;
+
+  const focus = useMemo(() => {
+    if (!activeSelection) return null;
+    return focusAround(activeSelection.id, snapshot?.edges ?? [], byId);
+  }, [activeSelection, snapshot?.edges, byId]);
+
+  const reveal = (id: string) => {
+    if (!snapshot) return;
+    const node = byId.get(id);
+    if (!node) return;
+    setExpanded((previous) => {
+      const next = new Set(previous);
+      next.add(`ns:${node.namespace}`);
+      const owner = workloadOfPod(id, snapshot.edges);
+      if (owner) next.add(`w:${owner}`);
+      if (node.kind === "Pod") next.add(`p:${node.id}`);
+      return next;
+    });
+  };
+
+  const selectNode = (next: KubeSelection) => {
+    setSelected(next);
+    reveal(next.id);
+  };
+
+  const selectNamespace = (value: string) => {
+    setNamespaceChoice(value);
+    setSelected(null);
+    setSearchQuery("");
+  };
+
+  const toggle = (key: string) => {
+    setExpanded((previous) => {
+      const next = new Set(previous);
+      if (next.has(key)) next.delete(key);
+      else next.add(key);
+      return next;
+    });
+  };
+
+  const toggleKind = (kind: string) => {
+    setHiddenKinds((previous) => {
+      const next = new Set(previous);
+      if (next.has(kind)) next.delete(kind);
+      else next.add(kind);
+      return next;
+    });
+    if (selected && byId.get(selected.id)?.kind === kind) setSelected(null);
+  };
+
+  const toggleFamily = (family: KubeEdgeFamily) => {
+    setHiddenFamilies((previous) => {
+      const next = new Set(previous);
+      if (next.has(family)) next.delete(family);
+      else next.add(family);
+      return next;
+    });
+  };
+
+  const expandAll = () => {
+    if (!snapshot) return;
+    const next = new Set<string>();
+    for (const name of snapshot.namespaces) next.add(`ns:${name}`);
+    for (const node of snapshot.nodes) {
+      if (isWorkload(node.kind)) next.add(`w:${node.id}`);
+      if (node.kind === "Pod") next.add(`p:${node.id}`);
+    }
+    setExpanded(next);
+  };
+
+  const collapseAll = () => {
+    setExpanded(new Set(namespace === ALL_NAMESPACES ? [] : [`ns:${namespace}`]));
+  };
+
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setSelected(null);
+    };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, []);
+
+  const scoped = useMemo(
+    () =>
+      (snapshot?.nodes ?? []).filter((node) => namespace === ALL_NAMESPACES || node.namespace === namespace),
+    [snapshot?.nodes, namespace],
+  );
+  const workloads = scoped.filter((node) => isWorkload(node.kind));
+  const pods = scoped.filter((node) => node.kind === "Pod");
+  const running = pods.filter((node) => node.state === "Running").length;
+  const restarts = pods.reduce((sum, pod) => sum + podRestarts(pod), 0);
+  const namespaceLabel = namespace === ALL_NAMESPACES ? "all namespaces" : `namespace ${namespace}`;
+  const clusterLabel = selection?.name ?? "No cluster";
+
+  const namespaceOptions = [
+    { value: ALL_NAMESPACES, label: "All namespaces" },
+    ...(snapshot?.namespaces ?? []).map((name) => ({ value: name, label: name })),
+  ];
+
+  const body = (() => {
+    if (!selection) {
+      return (
+        <div className="k8s-fill-empty">
+          <Empty description="Select a Kubernetes cluster in the status bar" />
+        </div>
+      );
+    }
+    if (!selection.endpoint) {
+      return (
+        <div className="k8s-fill-empty">
+          <Empty description="This cluster is stopped. Start it, then refresh." />
+        </div>
+      );
+    }
+    if (snapshotQuery.isLoading) {
+      return (
+        <div className="k8s-fill-empty">
+          <Spin />
+        </div>
+      );
+    }
+    if (snapshotQuery.isError && !snapshot) {
+      return (
+        <div className="k8s-fill-empty">
+          <Result
+            status="warning"
+            title="Snapshot unavailable"
+            subTitle={
+              isAbortError(snapshotQuery.error)
+                ? "The cluster did not answer in time."
+                : snapshotQuery.error.message
+            }
+            extra={
+              <Button icon={<ReloadOutlined />} onClick={() => void snapshotQuery.refetch()}>
+                Retry
+              </Button>
+            }
+          />
+        </div>
+      );
+    }
+    if (!snapshot) {
+      return (
+        <div className="k8s-fill-empty">
+          <Empty description="No snapshot" />
+        </div>
+      );
+    }
+    return (
+      <div className="k8s-workspace">
+        <section className="k8s-panel k8s-graph-card">
+          <div className="k8s-panel-head">
+            <h2>Relationships</h2>
+            <span className="k8s-hint">
+              {namespace === ALL_NAMESPACES
+                ? "scope: all namespaces"
+                : `${namespace} · ${scoped.length} objects`}
+            </span>
+            {snapshot.warnings.length ? (
+              <Tooltip
+                title={
+                  <div className="k8s-warn-list">
+                    {snapshot.warnings.map((warning) => (
+                      <div key={warning}>{warning}</div>
+                    ))}
+                  </div>
+                }
+              >
+                <span className="k8s-warn">
+                  <WarningOutlined /> {snapshot.warnings.length}
+                </span>
+              </Tooltip>
+            ) : null}
+            <span className="spacer" />
+            <div className="k8s-legend">
+              {FAMILY_LEGEND.map((item) => (
+                <Tooltip key={item.family} title={item.title}>
+                  <button
+                    type="button"
+                    className="k8s-legend-btn"
+                    aria-pressed={!hiddenFamilies.has(item.family)}
+                    onClick={() => toggleFamily(item.family)}
+                  >
+                    <span className={`swatch ${item.family}`} />
+                    {item.label}
+                  </button>
+                </Tooltip>
+              ))}
+            </div>
+            <div className="k8s-kinds">
+              {KIND_TOGGLES.map((item) => (
+                <Tooltip key={item.kind} title={item.title}>
+                  <button
+                    type="button"
+                    className="k8s-kchip"
+                    aria-pressed={!hiddenKinds.has(item.kind)}
+                    onClick={() => toggleKind(item.kind)}
+                  >
+                    {hiddenKinds.has(item.kind) ? "+ " : "✓ "}
+                    {item.label}
+                  </button>
+                </Tooltip>
+              ))}
+            </div>
+            <Tooltip title="Clear focus">
+              <Button
+                type="text"
+                size="small"
+                aria-label="Clear focus"
+                icon={<CloseOutlined />}
+                disabled={!activeSelection}
+                onClick={() => setSelected(null)}
+              />
+            </Tooltip>
+          </div>
+          <div className="k8s-panel-body">
+            <KubeGraph
+              snapshot={snapshot}
+              namespace={namespace}
+              namespaces={snapshot.namespaces}
+              hiddenKinds={hiddenKinds}
+              hiddenFamilies={hiddenFamilies}
+              selectedId={activeSelection?.id ?? null}
+              focus={focus}
+              onSelect={(id) => selectNode({ id, container: null })}
+              onPickNamespace={selectNamespace}
+            />
+          </div>
+        </section>
+
+        <section className="k8s-panel k8s-tree-card">
+          <div className="k8s-panel-head">
+            <h2>Objects</h2>
+            <span className="k8s-hint">
+              {pods.length} pods · {workloads.length} workloads
+            </span>
+            <span className="spacer" />
+            <Tooltip title="Expand all">
+              <Button
+                type="text"
+                size="small"
+                aria-label="Expand all"
+                icon={<ExpandAltOutlined />}
+                onClick={expandAll}
+              />
+            </Tooltip>
+            <Tooltip title="Collapse all">
+              <Button
+                type="text"
+                size="small"
+                aria-label="Collapse all"
+                icon={<ShrinkOutlined />}
+                onClick={collapseAll}
+              />
+            </Tooltip>
+          </div>
+          <div className="k8s-panel-body">
+            <KubeTree
+              snapshot={snapshot}
+              namespace={namespace}
+              namespaces={snapshot.namespaces}
+              search={search}
+              selected={activeSelection}
+              focus={focus}
+              expanded={expanded}
+              onToggle={toggle}
+              onSelect={selectNode}
+            />
+          </div>
+        </section>
+      </div>
+    );
+  })();
+
+  return (
+    <div className="k8s-page">
+      <div className="k8s-head">
+        <div className="k8s-title">
+          <h1>Kubernetes</h1>
+          <span className="k8s-sub">
+            {clusterLabel} · {namespaceLabel}
+            {pods.length ? ` · ${running}/${pods.length} pods running · ${restarts} restarts` : ""}
+          </span>
+        </div>
+        <span className="spacer" />
+        <Select
+          value={namespace}
+          onChange={(value) => selectNamespace(String(value))}
+          options={namespaceOptions}
+          style={{ width: 190 }}
+          aria-label="Namespace"
+          showSearch
+          disabled={!snapshot}
+        />
+        <SearchInput {...search.inputProps} placeholder="Search objects" style={{ width: 260 }} />
+        <Tooltip title="Refresh snapshot">
+          <Button
+            type="text"
+            aria-label="Refresh snapshot"
+            icon={<ReloadOutlined />}
+            loading={snapshotQuery.isFetching}
+            disabled={!selection?.endpoint}
+            onClick={() => void snapshotQuery.refetch()}
+          />
+        </Tooltip>
+      </div>
+      {body}
+    </div>
+  );
+}

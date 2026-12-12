@@ -1,0 +1,1434 @@
+//! Reads a point-in-time Kubernetes snapshot with a real kube client:
+//! every object family the workspace renders, plus the ownership and
+//! reference edges that connect them. The tree and the graph are built from
+//! this one node set, so they can never disagree about what exists.
+
+use std::collections::{BTreeMap, BTreeSet, HashMap};
+use std::sync::Arc;
+
+use async_trait::async_trait;
+use k8s_openapi::api::apps::v1::{DaemonSet, Deployment, ReplicaSet, StatefulSet};
+use k8s_openapi::api::autoscaling::v2::HorizontalPodAutoscaler;
+use k8s_openapi::api::batch::v1::Job;
+use k8s_openapi::api::core::v1::{
+    ConfigMap, Container, ContainerStatus, Namespace, PersistentVolumeClaim, Pod, Secret, Service,
+    ServiceAccount, ServicePort,
+};
+use k8s_openapi::api::networking::v1::{Ingress, NetworkPolicy};
+use k8s_openapi::apimachinery::pkg::apis::meta::v1::{LabelSelector, ObjectMeta, OwnerReference};
+use k8s_openapi::apimachinery::pkg::util::intstr::IntOrString;
+use kube::Client;
+use kube::api::{Api, ListParams};
+
+use super::IKubeApi;
+use super::connection::{self, ConnectTarget};
+use crate::error::{AppError, AppResult};
+use crate::models::dto::{
+    KubeContainerDto, KubeDetailDto, KubeEdgeDto, KubeEdgeFamily, KubeNodeDto, KubeSnapshotDto,
+    KubeSnapshotRequest,
+};
+use crate::repositories::{IKubeconfigRepository, IWslDistroRepository};
+
+#[derive(bon::Builder)]
+pub struct KubeApi {
+    kubeconfigs: Arc<dyn IKubeconfigRepository>,
+    distros: Arc<dyn IWslDistroRepository>,
+}
+
+#[async_trait]
+impl IKubeApi for KubeApi {
+    async fn snapshot(&self, request: &KubeSnapshotRequest) -> AppResult<KubeSnapshotDto> {
+        let client = connection::connect(
+            &self.kubeconfigs,
+            &self.distros,
+            ConnectTarget {
+                endpoint: &request.endpoint,
+                context: request.context.as_deref(),
+                distro: request.distro.as_deref(),
+            },
+        )
+        .await
+        .map_err(AppError::Message)?;
+        read_snapshot(client).await.map_err(AppError::Message)
+    }
+}
+
+/// Every list is independent: a denied kind (RBAC) becomes a warning and the
+/// rest of the snapshot still renders. Explicitly take an `Ok` list or record
+/// the failure; the snapshot stays usable either way.
+macro_rules! take {
+    ($result:expr, $label:literal, $warnings:ident) => {
+        match $result {
+            Ok(items) => items,
+            Err(err) => {
+                $warnings.push(format!("{} unavailable: {}", $label, err));
+                Vec::new()
+            }
+        }
+    };
+}
+
+/// Every list is independent: a denied kind (RBAC) becomes a warning and the
+/// rest of the snapshot still renders. If every list failed, the API server
+/// is unreachable and an empty "snapshot" would be a lie.
+async fn read_snapshot(client: Client) -> Result<KubeSnapshotDto, String> {
+    let namespace_api: Api<Namespace> = Api::all(client.clone());
+    let pod_api: Api<Pod> = Api::all(client.clone());
+    let service_api: Api<Service> = Api::all(client.clone());
+    let config_map_api: Api<ConfigMap> = Api::all(client.clone());
+    let secret_api: Api<Secret> = Api::all(client.clone());
+    let pvc_api: Api<PersistentVolumeClaim> = Api::all(client.clone());
+    let sa_api: Api<ServiceAccount> = Api::all(client.clone());
+    let deployment_api: Api<Deployment> = Api::all(client.clone());
+    let stateful_set_api: Api<StatefulSet> = Api::all(client.clone());
+    let daemon_set_api: Api<DaemonSet> = Api::all(client.clone());
+    let job_api: Api<Job> = Api::all(client.clone());
+    let replica_set_api: Api<ReplicaSet> = Api::all(client.clone());
+    let ingress_api: Api<Ingress> = Api::all(client.clone());
+    let hpa_api: Api<HorizontalPodAutoscaler> = Api::all(client.clone());
+    let network_policy_api: Api<NetworkPolicy> = Api::all(client.clone());
+
+    let (namespaces, pods, services, config_maps, secrets, pvcs, service_accounts) = tokio::join!(
+        list_of(namespace_api),
+        list_of(pod_api),
+        list_of(service_api),
+        list_of(config_map_api),
+        list_of(secret_api),
+        list_of(pvc_api),
+        list_of(sa_api),
+    );
+    let (
+        deployments,
+        stateful_sets,
+        daemon_sets,
+        jobs,
+        replica_sets,
+        ingresses,
+        hpas,
+        network_policies,
+    ) = tokio::join!(
+        list_of(deployment_api),
+        list_of(stateful_set_api),
+        list_of(daemon_set_api),
+        list_of(job_api),
+        list_of(replica_set_api),
+        list_of(ingress_api),
+        list_of(hpa_api),
+        list_of(network_policy_api),
+    );
+
+    let succeeded = [
+        namespaces.is_ok(),
+        pods.is_ok(),
+        services.is_ok(),
+        config_maps.is_ok(),
+        secrets.is_ok(),
+        pvcs.is_ok(),
+        service_accounts.is_ok(),
+        deployments.is_ok(),
+        stateful_sets.is_ok(),
+        daemon_sets.is_ok(),
+        jobs.is_ok(),
+        replica_sets.is_ok(),
+        ingresses.is_ok(),
+        hpas.is_ok(),
+        network_policies.is_ok(),
+    ]
+    .into_iter()
+    .filter(|ok| *ok)
+    .count();
+
+    let mut warnings = Vec::new();
+    let namespaces = take!(namespaces, "Namespaces", warnings);
+    let pods = take!(pods, "Pods", warnings);
+    let services = take!(services, "Services", warnings);
+    let config_maps = take!(config_maps, "ConfigMaps", warnings);
+    let secrets = take!(secrets, "Secrets", warnings);
+    let pvcs = take!(pvcs, "PersistentVolumeClaims", warnings);
+    let service_accounts = take!(service_accounts, "ServiceAccounts", warnings);
+    let deployments = take!(deployments, "Deployments", warnings);
+    let stateful_sets = take!(stateful_sets, "StatefulSets", warnings);
+    let daemon_sets = take!(daemon_sets, "DaemonSets", warnings);
+    let jobs = take!(jobs, "Jobs", warnings);
+    let replica_sets = take!(replica_sets, "ReplicaSets", warnings);
+    let ingresses = take!(ingresses, "Ingresses", warnings);
+    let hpas = take!(hpas, "HorizontalPodAutoscalers", warnings);
+    let network_policies = take!(network_policies, "NetworkPolicies", warnings);
+
+    // An empty result where *every* list failed is an unreachable server, not
+    // an empty cluster — let the page show a retry instead of a blank graph.
+    if succeeded == 0 {
+        return Err(format!(
+            "The cluster API server is not reachable. {}",
+            warnings.first().cloned().unwrap_or_default()
+        ));
+    }
+
+    let mut nodes = Vec::new();
+    for ingress in &ingresses {
+        nodes.push(ingress_node(ingress));
+    }
+    for service in &services {
+        nodes.push(service_node(service, &pods));
+    }
+    for deployment in &deployments {
+        nodes.push(deployment_node(deployment));
+    }
+    for stateful_set in &stateful_sets {
+        nodes.push(stateful_set_node(stateful_set));
+    }
+    for daemon_set in &daemon_sets {
+        nodes.push(daemon_set_node(daemon_set));
+    }
+    for job in &jobs {
+        nodes.push(job_node(job));
+    }
+    for pod in &pods {
+        nodes.push(pod_node(pod));
+    }
+    for config_map in &config_maps {
+        // Kubernetes injects this ConfigMap into every namespace; it is not
+        // something the user created or wired up.
+        if meta_name(&config_map.metadata) == "kube-root-ca.crt" {
+            continue;
+        }
+        nodes.push(config_map_node(config_map));
+    }
+    for secret in &secrets {
+        nodes.push(secret_node(secret));
+    }
+    for pvc in &pvcs {
+        nodes.push(pvc_node(pvc));
+    }
+    for account in &service_accounts {
+        // The default ServiceAccount exists in every namespace and is used
+        // implicitly when a Pod names none; it adds noise, not insight.
+        if meta_name(&account.metadata) == "default" {
+            continue;
+        }
+        nodes.push(service_account_node(account));
+    }
+    for hpa in &hpas {
+        nodes.push(hpa_node(hpa));
+    }
+    for policy in &network_policies {
+        nodes.push(network_policy_node(policy));
+    }
+    nodes.retain(|node| !node.name.is_empty());
+    nodes.sort_by(|a, b| {
+        (&a.namespace, kind_rank(&a.kind), &a.name).cmp(&(
+            &b.namespace,
+            kind_rank(&b.kind),
+            &b.name,
+        ))
+    });
+
+    let ids: HashMap<(String, String, String), String> = nodes
+        .iter()
+        .map(|node| {
+            (
+                (node.kind.clone(), node.namespace.clone(), node.name.clone()),
+                node.id.clone(),
+            )
+        })
+        .collect();
+    let id = |kind: &str, namespace: &str, name: &str| {
+        ids.get(&(kind.to_string(), namespace.to_string(), name.to_string()))
+            .cloned()
+    };
+
+    let mut edges = Vec::new();
+    let mut seen = BTreeSet::new();
+
+    // Ownership: Pods point at their controller. A Deployment owns the Pod
+    // through a ReplicaSet whose name is not rendered, so collapse that hop.
+    let replica_set_owner: HashMap<(String, String), (String, String)> = replica_sets
+        .iter()
+        .filter_map(|replica_set| {
+            let meta = &replica_set.metadata;
+            let owner = controller_owner(meta.owner_references.as_ref())?;
+            Some((
+                (meta_namespace(meta), meta_name(meta)),
+                (owner.kind.clone(), owner.name.clone()),
+            ))
+        })
+        .collect();
+    for pod in &pods {
+        let meta = &pod.metadata;
+        let Some(owner) = controller_owner(meta.owner_references.as_ref()) else {
+            continue;
+        };
+        let namespace = meta_namespace(meta);
+        let (owner_kind, owner_name, mechanism) = if owner.kind == "ReplicaSet" {
+            match replica_set_owner.get(&(namespace.clone(), owner.name.clone())) {
+                Some((kind, name)) => (kind.clone(), name.clone(), "via ReplicaSet"),
+                // A ReplicaSet without a controller (or a denied ReplicaSet
+                // list) is still a real owner; keep the edge on the Pod.
+                None => (
+                    "ReplicaSet".to_string(),
+                    owner.name.clone(),
+                    "ownerReference",
+                ),
+            }
+        } else {
+            (owner.kind.clone(), owner.name.clone(), "ownerReference")
+        };
+        let from = id(&owner_kind, &namespace, &owner_name);
+        let to = id("Pod", &namespace, &meta_name(meta));
+        if let (Some(from), Some(to)) = (from, to) {
+            push_edge(
+                &mut edges,
+                &mut seen,
+                from,
+                to,
+                KubeEdgeFamily::Own,
+                mechanism,
+            );
+        }
+    }
+
+    for ingress in &ingresses {
+        let namespace = meta_namespace(&ingress.metadata);
+        for service in ingress_backends(ingress) {
+            if let Some(to) = id("Service", &namespace, &service) {
+                push_edge(
+                    &mut edges,
+                    &mut seen,
+                    ingress_node_id(ingress),
+                    to,
+                    KubeEdgeFamily::Target,
+                    "backend service",
+                );
+            }
+        }
+    }
+
+    for service in &services {
+        let namespace = meta_namespace(&service.metadata);
+        let selector = service
+            .spec
+            .as_ref()
+            .and_then(|spec| spec.selector.clone())
+            .unwrap_or_default();
+        if selector.is_empty() {
+            continue;
+        }
+        for pod in target_pods(&pods, &namespace, &selector) {
+            if let Some(to) = id("Pod", &namespace, &meta_name(&pod.metadata)) {
+                push_edge(
+                    &mut edges,
+                    &mut seen,
+                    service_node_id(service),
+                    to,
+                    KubeEdgeFamily::Target,
+                    "label selector",
+                );
+            }
+        }
+    }
+
+    for hpa in &hpas {
+        let namespace = meta_namespace(&hpa.metadata);
+        let target = &hpa.spec.scale_target_ref;
+        if let Some(to) = id(&target.kind, &namespace, &target.name) {
+            push_edge(
+                &mut edges,
+                &mut seen,
+                hpa_node_id(hpa),
+                to,
+                KubeEdgeFamily::Target,
+                "scaleTargetRef",
+            );
+        }
+    }
+
+    for policy in &network_policies {
+        let namespace = meta_namespace(&policy.metadata);
+        let selector = policy
+            .spec
+            .as_ref()
+            .and_then(|spec| spec.pod_selector.clone())
+            .unwrap_or_default();
+        for pod in &pods {
+            if meta_namespace(&pod.metadata) != namespace {
+                continue;
+            }
+            if !label_selector_matches(&meta_labels(&pod.metadata), &selector) {
+                continue;
+            }
+            if let Some(to) = id("Pod", &namespace, &meta_name(&pod.metadata)) {
+                push_edge(
+                    &mut edges,
+                    &mut seen,
+                    network_policy_node_id(policy),
+                    to,
+                    KubeEdgeFamily::Target,
+                    "podSelector",
+                );
+            }
+        }
+    }
+
+    for pod in &pods {
+        let namespace = meta_namespace(&pod.metadata);
+        let Some(spec) = pod.spec.as_ref() else {
+            continue;
+        };
+        let from = pod_node_id(pod);
+        let mut pod_refs: Vec<(&'static str, String, &'static str)> = Vec::new();
+        if let Some(account) = spec.service_account_name.as_deref()
+            && account != "default"
+        {
+            pod_refs.push(("ServiceAccount", account.to_string(), "serviceAccountName"));
+        }
+        for volume in &spec.volumes.clone().unwrap_or_default() {
+            if let Some(source) = volume.config_map.as_ref()
+                && !source.name.is_empty()
+            {
+                pod_refs.push(("ConfigMap", source.name.clone(), "volume mount"));
+            }
+            if let Some(source) = volume.secret.as_ref()
+                && let Some(name) = source.secret_name.as_deref()
+            {
+                pod_refs.push(("Secret", name.to_string(), "volume mount"));
+            }
+            if let Some(source) = volume.persistent_volume_claim.as_ref() {
+                pod_refs.push(("PVC", source.claim_name.clone(), "volume mount"));
+            }
+            for projection in volume
+                .projected
+                .as_ref()
+                .and_then(|projected| projected.sources.clone())
+                .unwrap_or_default()
+            {
+                if let Some(source) = projection.config_map.as_ref()
+                    && !source.name.is_empty()
+                {
+                    pod_refs.push(("ConfigMap", source.name.clone(), "projected volume"));
+                }
+                if let Some(source) = projection.secret.as_ref() {
+                    pod_refs.push(("Secret", source.name.clone(), "projected volume"));
+                }
+            }
+        }
+        for container in &spec.containers {
+            container_use_refs(container, &mut pod_refs);
+        }
+        if let Some(init_containers) = spec.init_containers.as_ref() {
+            for container in init_containers {
+                container_use_refs(container, &mut pod_refs);
+            }
+        }
+        for (kind, name, mechanism) in pod_refs {
+            if let Some(to) = id(kind, &namespace, &name) {
+                push_edge(
+                    &mut edges,
+                    &mut seen,
+                    from.clone(),
+                    to,
+                    KubeEdgeFamily::Use,
+                    mechanism,
+                );
+            }
+        }
+    }
+
+    let mut namespaces = namespaces
+        .iter()
+        .map(|namespace| meta_name(&namespace.metadata))
+        .filter(|name| !name.is_empty())
+        .chain(nodes.iter().map(|node| node.namespace.clone()))
+        .collect::<Vec<_>>();
+    namespaces.sort();
+    namespaces.dedup();
+
+    Ok(KubeSnapshotDto {
+        namespaces,
+        nodes,
+        edges,
+        warnings,
+    })
+}
+
+async fn list_of<K>(api: Api<K>) -> Result<Vec<K>, String>
+where
+    K: Clone + serde::de::DeserializeOwned + std::fmt::Debug + kube::Resource + Send + 'static,
+    K::DynamicType: Default,
+{
+    api.list(&ListParams::default())
+        .await
+        .map(|list| list.items)
+        .map_err(|err| err.to_string())
+}
+
+fn meta_name(meta: &ObjectMeta) -> String {
+    meta.name.clone().unwrap_or_default()
+}
+
+fn meta_namespace(meta: &ObjectMeta) -> String {
+    meta.namespace.clone().unwrap_or_default()
+}
+
+fn meta_labels(meta: &ObjectMeta) -> BTreeMap<String, String> {
+    meta.labels.clone().unwrap_or_default()
+}
+
+fn created_at(meta: &ObjectMeta) -> Option<String> {
+    meta.creation_timestamp
+        .as_ref()
+        .map(|time| time.0.to_string())
+}
+
+fn controller_owner(references: Option<&Vec<OwnerReference>>) -> Option<&OwnerReference> {
+    references.and_then(|list| {
+        list.iter()
+            .find(|reference| reference.controller.unwrap_or(false))
+    })
+}
+
+fn node_id(kind: &str, namespace: &str, name: &str) -> String {
+    format!("{kind}/{namespace}/{name}")
+}
+
+fn ingress_node_id(ingress: &Ingress) -> String {
+    node_id(
+        "Ingress",
+        &meta_namespace(&ingress.metadata),
+        &meta_name(&ingress.metadata),
+    )
+}
+
+fn service_node_id(service: &Service) -> String {
+    node_id(
+        "Service",
+        &meta_namespace(&service.metadata),
+        &meta_name(&service.metadata),
+    )
+}
+
+fn pod_node_id(pod: &Pod) -> String {
+    node_id(
+        "Pod",
+        &meta_namespace(&pod.metadata),
+        &meta_name(&pod.metadata),
+    )
+}
+
+fn hpa_node_id(hpa: &HorizontalPodAutoscaler) -> String {
+    node_id(
+        "HPA",
+        &meta_namespace(&hpa.metadata),
+        &meta_name(&hpa.metadata),
+    )
+}
+
+fn network_policy_node_id(policy: &NetworkPolicy) -> String {
+    node_id(
+        "NetworkPolicy",
+        &meta_namespace(&policy.metadata),
+        &meta_name(&policy.metadata),
+    )
+}
+
+/// Rank kinds in the order the tree reads them: entry, routing, control,
+/// runtime, dependency. Namespaces come from the backend but are not nodes.
+fn kind_rank(kind: &str) -> u8 {
+    match kind {
+        "Ingress" => 0,
+        "Service" => 1,
+        "Deployment" | "StatefulSet" | "DaemonSet" | "Job" => 2,
+        "HPA" => 3,
+        "Pod" => 4,
+        "ConfigMap" | "Secret" | "PVC" | "ServiceAccount" | "NetworkPolicy" => 5,
+        _ => 9,
+    }
+}
+
+fn push_edge(
+    edges: &mut Vec<KubeEdgeDto>,
+    seen: &mut BTreeSet<String>,
+    from: String,
+    to: String,
+    family: KubeEdgeFamily,
+    mechanism: &str,
+) {
+    let key = format!("{from}->{to}:{family:?}");
+    if !seen.insert(key) {
+        return;
+    }
+    edges.push(KubeEdgeDto {
+        from,
+        to,
+        family,
+        mechanism: mechanism.to_string(),
+    });
+}
+
+fn detail(label: &str, value: impl Into<String>) -> KubeDetailDto {
+    KubeDetailDto {
+        label: label.to_string(),
+        value: value.into(),
+        mono: false,
+    }
+}
+
+fn mono_detail(label: &str, value: impl Into<String>) -> KubeDetailDto {
+    KubeDetailDto {
+        label: label.to_string(),
+        value: value.into(),
+        mono: true,
+    }
+}
+
+fn format_selector(map: &BTreeMap<String, String>) -> String {
+    if map.is_empty() {
+        return "—".to_string();
+    }
+    map.iter()
+        .map(|(key, value)| format!("{key}={value}"))
+        .collect::<Vec<_>>()
+        .join(", ")
+}
+
+fn label_selector_text(selector: &LabelSelector) -> String {
+    let mut parts = selector
+        .match_labels
+        .clone()
+        .unwrap_or_default()
+        .iter()
+        .map(|(key, value)| format!("{key}={value}"))
+        .collect::<Vec<_>>();
+    for expression in selector.match_expressions.clone().unwrap_or_default() {
+        let values = expression.values.unwrap_or_default();
+        let value = match expression.operator.as_str() {
+            "In" => values.join(","),
+            "NotIn" => format!("!{}", values.join(",")),
+            "Exists" => "".to_string(),
+            "DoesNotExist" => "!".to_string(),
+            _ => values.join(","),
+        };
+        parts.push(format!(
+            "{} {}{}",
+            expression.key, expression.operator, value
+        ));
+    }
+    if parts.is_empty() {
+        "all pods".to_string()
+    } else {
+        parts.join(", ")
+    }
+}
+
+fn selector_matches(
+    labels: &BTreeMap<String, String>,
+    selector: &BTreeMap<String, String>,
+) -> bool {
+    !selector.is_empty()
+        && selector
+            .iter()
+            .all(|(key, value)| labels.get(key) == Some(value))
+}
+
+fn label_selector_matches(labels: &BTreeMap<String, String>, selector: &LabelSelector) -> bool {
+    let match_labels = selector.match_labels.clone().unwrap_or_default();
+    if !match_labels
+        .iter()
+        .all(|(key, value)| labels.get(key) == Some(value))
+    {
+        return false;
+    }
+    for expression in selector.match_expressions.clone().unwrap_or_default() {
+        let values = expression.values.unwrap_or_default();
+        let matched = match expression.operator.as_str() {
+            "In" => values
+                .iter()
+                .any(|value| labels.get(&expression.key) == Some(value)),
+            "NotIn" => !values
+                .iter()
+                .any(|value| labels.get(&expression.key) == Some(value)),
+            "Exists" => labels.contains_key(&expression.key),
+            "DoesNotExist" => !labels.contains_key(&expression.key),
+            _ => true,
+        };
+        if !matched {
+            return false;
+        }
+    }
+    true
+}
+
+fn target_pods<'a>(
+    pods: &'a [Pod],
+    namespace: &str,
+    selector: &BTreeMap<String, String>,
+) -> Vec<&'a Pod> {
+    pods.iter()
+        .filter(|pod| {
+            meta_namespace(&pod.metadata) == namespace
+                && selector_matches(&meta_labels(&pod.metadata), selector)
+        })
+        .collect()
+}
+
+fn pod_is_ready(pod: &Pod) -> bool {
+    pod.status
+        .as_ref()
+        .and_then(|status| status.container_statuses.as_ref())
+        .is_some_and(|statuses| statuses.iter().all(|status| status.ready))
+}
+
+fn first_image(containers: &[Container]) -> String {
+    containers
+        .first()
+        .and_then(|container| container.image.clone())
+        .unwrap_or_default()
+}
+
+fn container_state(status: Option<&ContainerStatus>) -> String {
+    let Some(state) = status.and_then(|status| status.state.as_ref()) else {
+        return "Waiting".to_string();
+    };
+    if state.running.is_some() {
+        "Running".to_string()
+    } else if let Some(terminated) = state.terminated.as_ref() {
+        if terminated.exit_code == 0 {
+            "Succeeded".to_string()
+        } else {
+            "Terminated".to_string()
+        }
+    } else {
+        "Waiting".to_string()
+    }
+}
+
+fn pod_containers(pod: &Pod) -> Vec<KubeContainerDto> {
+    let statuses: HashMap<&str, &ContainerStatus> = pod
+        .status
+        .as_ref()
+        .and_then(|status| status.container_statuses.as_ref())
+        .map(|list| {
+            list.iter()
+                .map(|status| (status.name.as_str(), status))
+                .collect()
+        })
+        .unwrap_or_default();
+    pod.spec
+        .as_ref()
+        .map(|spec| {
+            spec.containers
+                .iter()
+                .map(|container| {
+                    let status = statuses.get(container.name.as_str()).copied();
+                    KubeContainerDto {
+                        name: container.name.clone(),
+                        image: status
+                            .map(|status| status.image.clone())
+                            .or_else(|| container.image.clone())
+                            .unwrap_or_default(),
+                        ready: status.is_some_and(|status| status.ready),
+                        restarts: status.map(|status| status.restart_count).unwrap_or(0),
+                        state: container_state(status),
+                    }
+                })
+                .collect()
+        })
+        .unwrap_or_default()
+}
+
+fn service_ports(ports: &[ServicePort]) -> String {
+    ports
+        .iter()
+        .map(|port| match &port.target_port {
+            Some(IntOrString::Int(target)) if *target != port.port => {
+                format!("{} → {}", port.port, target)
+            }
+            Some(IntOrString::String(target)) => format!("{} → {}", port.port, target),
+            _ => format!("{}", port.port),
+        })
+        .collect::<Vec<_>>()
+        .join(", ")
+}
+
+fn ingress_port(port: Option<&k8s_openapi::api::networking::v1::ServiceBackendPort>) -> String {
+    match port {
+        Some(port) => port
+            .number
+            .map(|number| number.to_string())
+            .or_else(|| port.name.clone())
+            .unwrap_or_default(),
+        None => String::new(),
+    }
+}
+
+fn ingress_backends(ingress: &Ingress) -> Vec<String> {
+    let Some(spec) = ingress.spec.as_ref() else {
+        return Vec::new();
+    };
+    let mut backends = Vec::new();
+    if let Some(service) = spec
+        .default_backend
+        .as_ref()
+        .and_then(|backend| backend.service.as_ref())
+    {
+        backends.push(service.name.clone());
+    }
+    for rule in spec.rules.clone().unwrap_or_default() {
+        for path in rule
+            .http
+            .as_ref()
+            .map(|http| http.paths.clone())
+            .unwrap_or_default()
+        {
+            if let Some(service) = path.backend.service.as_ref() {
+                backends.push(service.name.clone());
+            }
+        }
+    }
+    backends.sort();
+    backends.dedup();
+    backends
+}
+
+fn first_backend(ingress: &Ingress) -> String {
+    let Some(spec) = ingress.spec.as_ref() else {
+        return "—".to_string();
+    };
+    if let Some(service) = spec
+        .default_backend
+        .as_ref()
+        .and_then(|backend| backend.service.as_ref())
+    {
+        return format!("{}:{}", service.name, ingress_port(service.port.as_ref()));
+    }
+    for rule in spec.rules.clone().unwrap_or_default() {
+        for path in rule
+            .http
+            .as_ref()
+            .map(|http| http.paths.clone())
+            .unwrap_or_default()
+        {
+            if let Some(service) = path.backend.service.as_ref() {
+                return format!("{}:{}", service.name, ingress_port(service.port.as_ref()));
+            }
+        }
+    }
+    "—".to_string()
+}
+
+fn ingress_host(ingress: &Ingress) -> String {
+    ingress
+        .spec
+        .as_ref()
+        .and_then(|spec| spec.rules.clone())
+        .and_then(|rules| rules.first().and_then(|rule| rule.host.clone()))
+        .unwrap_or_else(|| "—".to_string())
+}
+
+fn ingress_node(ingress: &Ingress) -> KubeNodeDto {
+    let meta = &ingress.metadata;
+    let class = ingress
+        .spec
+        .as_ref()
+        .and_then(|spec| spec.ingress_class_name.clone())
+        .or_else(|| {
+            meta.annotations
+                .as_ref()
+                .and_then(|annotations| annotations.get("kubernetes.io/ingress.class").cloned())
+        })
+        .unwrap_or_else(|| "—".to_string());
+    let host = ingress_host(ingress);
+    KubeNodeDto {
+        id: ingress_node_id(ingress),
+        namespace: meta_namespace(meta),
+        kind: "Ingress".to_string(),
+        name: meta_name(meta),
+        created_at: created_at(meta),
+        state: None,
+        ready: None,
+        desired: None,
+        restarts: None,
+        node: None,
+        subtitle: Some(format!("{class} · {host}")),
+        details: vec![
+            detail("Class", class),
+            mono_detail("Host", host),
+            mono_detail("Backend", first_backend(ingress)),
+        ],
+        containers: Vec::new(),
+    }
+}
+
+fn service_node(service: &Service, pods: &[Pod]) -> KubeNodeDto {
+    let meta = &service.metadata;
+    let namespace = meta_namespace(meta);
+    let spec = service.spec.as_ref();
+    let type_ = spec
+        .and_then(|spec| spec.type_.clone())
+        .unwrap_or_else(|| "ClusterIP".to_string());
+    let cluster_ip = spec
+        .and_then(|spec| spec.cluster_ip.clone())
+        .unwrap_or_else(|| "—".to_string());
+    let headless = cluster_ip == "None";
+    let ports = spec
+        .and_then(|spec| spec.ports.as_ref())
+        .map(|ports| service_ports(ports))
+        .unwrap_or_else(|| "—".to_string());
+    let selector = spec
+        .and_then(|spec| spec.selector.clone())
+        .unwrap_or_default();
+    let targeted = target_pods(pods, &namespace, &selector);
+    let ready = targeted.iter().filter(|pod| pod_is_ready(pod)).count();
+    let total = targeted.len();
+    KubeNodeDto {
+        id: service_node_id(service),
+        namespace,
+        kind: "Service".to_string(),
+        name: meta_name(meta),
+        created_at: created_at(meta),
+        state: None,
+        ready: None,
+        desired: None,
+        restarts: None,
+        node: None,
+        subtitle: Some(if headless {
+            "Headless · None".to_string()
+        } else {
+            format!("{type_} · {cluster_ip}")
+        }),
+        details: vec![
+            detail(
+                "Type",
+                if headless {
+                    "ClusterIP (headless)"
+                } else {
+                    &type_
+                },
+            ),
+            mono_detail("Cluster IP", cluster_ip),
+            detail("Ports", ports),
+            mono_detail("Selector", format_selector(&selector)),
+            detail("Endpoints", format!("{ready}/{total}")),
+        ],
+        containers: Vec::new(),
+    }
+}
+
+fn workload_details(
+    ready: i32,
+    desired: i32,
+    strategy: String,
+    selector: String,
+    image: String,
+) -> Vec<KubeDetailDto> {
+    vec![
+        detail("Ready", format!("{ready}/{desired}")),
+        detail("Strategy", strategy),
+        mono_detail("Selector", selector),
+        mono_detail("Image", image),
+    ]
+}
+
+fn deployment_node(deployment: &Deployment) -> KubeNodeDto {
+    let meta = &deployment.metadata;
+    let spec = &deployment.spec;
+    let desired = spec.replicas.unwrap_or(1);
+    let ready = deployment
+        .status
+        .as_ref()
+        .and_then(|status| status.ready_replicas)
+        .unwrap_or(0);
+    let strategy = spec
+        .strategy
+        .as_ref()
+        .and_then(|strategy| strategy.type_.clone())
+        .unwrap_or_else(|| "RollingUpdate".to_string());
+    let selector = spec.selector.match_labels.clone().unwrap_or_default();
+    let image = spec
+        .template
+        .spec
+        .as_ref()
+        .map(|pod| first_image(&pod.containers))
+        .unwrap_or_default();
+    KubeNodeDto {
+        id: node_id("Deployment", &meta_namespace(meta), &meta_name(meta)),
+        namespace: meta_namespace(meta),
+        kind: "Deployment".to_string(),
+        name: meta_name(meta),
+        created_at: created_at(meta),
+        state: None,
+        ready: Some(ready),
+        desired: Some(desired),
+        restarts: None,
+        node: None,
+        subtitle: Some(format!("Deployment · {ready}/{desired} ready")),
+        details: workload_details(ready, desired, strategy, format_selector(&selector), image),
+        containers: Vec::new(),
+    }
+}
+
+fn stateful_set_node(stateful_set: &StatefulSet) -> KubeNodeDto {
+    let meta = &stateful_set.metadata;
+    let spec = &stateful_set.spec;
+    let desired = spec.replicas.unwrap_or(1);
+    let ready = stateful_set
+        .status
+        .as_ref()
+        .and_then(|status| status.ready_replicas)
+        .unwrap_or(0);
+    let strategy = spec
+        .update_strategy
+        .as_ref()
+        .and_then(|strategy| strategy.type_.clone())
+        .unwrap_or_else(|| "RollingUpdate".to_string());
+    let selector = spec.selector.match_labels.clone().unwrap_or_default();
+    let image = spec
+        .template
+        .spec
+        .as_ref()
+        .map(|pod| first_image(&pod.containers))
+        .unwrap_or_default();
+    KubeNodeDto {
+        id: node_id("StatefulSet", &meta_namespace(meta), &meta_name(meta)),
+        namespace: meta_namespace(meta),
+        kind: "StatefulSet".to_string(),
+        name: meta_name(meta),
+        created_at: created_at(meta),
+        state: None,
+        ready: Some(ready),
+        desired: Some(desired),
+        restarts: None,
+        node: None,
+        subtitle: Some(format!("StatefulSet · {ready}/{desired} ready")),
+        details: workload_details(ready, desired, strategy, format_selector(&selector), image),
+        containers: Vec::new(),
+    }
+}
+
+fn daemon_set_node(daemon_set: &DaemonSet) -> KubeNodeDto {
+    let meta = &daemon_set.metadata;
+    let spec = &daemon_set.spec;
+    let desired = daemon_set
+        .status
+        .as_ref()
+        .map(|status| status.desired_number_scheduled)
+        .unwrap_or(0);
+    let ready = daemon_set
+        .status
+        .as_ref()
+        .map(|status| status.number_ready)
+        .unwrap_or(0);
+    let strategy = spec
+        .update_strategy
+        .as_ref()
+        .and_then(|strategy| strategy.type_.clone())
+        .unwrap_or_else(|| "RollingUpdate".to_string());
+    let selector = spec.selector.match_labels.clone().unwrap_or_default();
+    let image = spec
+        .template
+        .spec
+        .as_ref()
+        .map(|pod| first_image(&pod.containers))
+        .unwrap_or_default();
+    KubeNodeDto {
+        id: node_id("DaemonSet", &meta_namespace(meta), &meta_name(meta)),
+        namespace: meta_namespace(meta),
+        kind: "DaemonSet".to_string(),
+        name: meta_name(meta),
+        created_at: created_at(meta),
+        state: None,
+        ready: Some(ready),
+        desired: Some(desired),
+        restarts: None,
+        node: None,
+        subtitle: Some(format!("DaemonSet · {ready}/{desired} ready")),
+        details: workload_details(ready, desired, strategy, format_selector(&selector), image),
+        containers: Vec::new(),
+    }
+}
+
+fn job_node(job: &Job) -> KubeNodeDto {
+    let meta = &job.metadata;
+    let spec = job.spec.as_ref();
+    let desired = spec.and_then(|spec| spec.completions).unwrap_or(1);
+    let ready = job
+        .status
+        .as_ref()
+        .and_then(|status| status.succeeded)
+        .unwrap_or(0);
+    let strategy = spec
+        .and_then(|spec| spec.backoff_limit)
+        .map(|limit| format!("BackoffLimit {limit}"))
+        .unwrap_or_else(|| "BackoffLimit 6".to_string());
+    let selector = spec
+        .and_then(|spec| spec.selector.as_ref())
+        .and_then(|selector| selector.match_labels.clone())
+        .unwrap_or_default();
+    let image = spec
+        .and_then(|spec| spec.template.spec.as_ref())
+        .map(|pod| first_image(&pod.containers))
+        .unwrap_or_default();
+    KubeNodeDto {
+        id: node_id("Job", &meta_namespace(meta), &meta_name(meta)),
+        namespace: meta_namespace(meta),
+        kind: "Job".to_string(),
+        name: meta_name(meta),
+        created_at: created_at(meta),
+        state: None,
+        ready: Some(ready),
+        desired: Some(desired),
+        restarts: None,
+        node: None,
+        subtitle: Some(format!("Job · {ready}/{desired} complete")),
+        details: workload_details(ready, desired, strategy, format_selector(&selector), image),
+        containers: Vec::new(),
+    }
+}
+
+fn pod_node(pod: &Pod) -> KubeNodeDto {
+    let meta = &pod.metadata;
+    let containers = pod_containers(pod);
+    let ready = containers
+        .iter()
+        .filter(|container| container.ready)
+        .count() as i32;
+    let total = containers.len() as i32;
+    let restarts: i32 = containers.iter().map(|container| container.restarts).sum();
+    let node_name = pod
+        .spec
+        .as_ref()
+        .and_then(|spec| spec.node_name.clone())
+        .unwrap_or_else(|| "unscheduled".to_string());
+    let phase = pod
+        .status
+        .as_ref()
+        .and_then(|status| status.phase.clone())
+        .unwrap_or_else(|| "Unknown".to_string());
+    KubeNodeDto {
+        id: pod_node_id(pod),
+        namespace: meta_namespace(meta),
+        kind: "Pod".to_string(),
+        name: meta_name(meta),
+        created_at: created_at(meta),
+        state: Some(phase.clone()),
+        ready: Some(ready),
+        desired: Some(total),
+        restarts: Some(restarts),
+        node: Some(node_name.clone()),
+        subtitle: Some(format!("{node_name} · ↻ {restarts}")),
+        details: vec![
+            detail("State", phase),
+            detail("Ready", format!("{ready}/{total}")),
+            detail("Restarts", restarts.to_string()),
+            mono_detail("Node", node_name),
+        ],
+        containers,
+    }
+}
+
+fn config_map_node(config_map: &ConfigMap) -> KubeNodeDto {
+    let meta = &config_map.metadata;
+    let keys = config_map.data.as_ref().map_or(0, |data| data.len())
+        + config_map.binary_data.as_ref().map_or(0, |data| data.len());
+    KubeNodeDto {
+        id: node_id("ConfigMap", &meta_namespace(meta), &meta_name(meta)),
+        namespace: meta_namespace(meta),
+        kind: "ConfigMap".to_string(),
+        name: meta_name(meta),
+        created_at: created_at(meta),
+        state: None,
+        ready: None,
+        desired: None,
+        restarts: None,
+        node: None,
+        subtitle: Some(format!("{keys} key{}", if keys == 1 { "" } else { "s" })),
+        details: vec![detail("Keys", keys.to_string())],
+        containers: Vec::new(),
+    }
+}
+
+fn secret_node(secret: &Secret) -> KubeNodeDto {
+    let meta = &secret.metadata;
+    let keys = secret.data.as_ref().map_or(0, |data| data.len())
+        + secret.string_data.as_ref().map_or(0, |data| data.len());
+    let type_ = secret.type_.clone().unwrap_or_else(|| "Opaque".to_string());
+    KubeNodeDto {
+        id: node_id("Secret", &meta_namespace(meta), &meta_name(meta)),
+        namespace: meta_namespace(meta),
+        kind: "Secret".to_string(),
+        name: meta_name(meta),
+        created_at: created_at(meta),
+        state: None,
+        ready: None,
+        desired: None,
+        restarts: None,
+        node: None,
+        subtitle: Some(format!("{keys} key{}", if keys == 1 { "" } else { "s" })),
+        details: vec![detail("Keys", keys.to_string()), mono_detail("Type", type_)],
+        containers: Vec::new(),
+    }
+}
+
+fn pvc_node(pvc: &PersistentVolumeClaim) -> KubeNodeDto {
+    let meta = &pvc.metadata;
+    let spec = pvc.spec.as_ref();
+    let capacity = spec
+        .and_then(|spec| spec.resources.as_ref())
+        .and_then(|resources| resources.requests.as_ref())
+        .and_then(|requests| requests.get("storage"))
+        .map(|quantity| quantity.0.clone())
+        .unwrap_or_else(|| "—".to_string());
+    let access = spec
+        .and_then(|spec| spec.access_modes.clone())
+        .unwrap_or_default()
+        .join(", ");
+    let storage_class = spec
+        .and_then(|spec| spec.storage_class_name.clone())
+        .unwrap_or_else(|| "—".to_string());
+    let phase = pvc
+        .status
+        .as_ref()
+        .and_then(|status| status.phase.clone())
+        .unwrap_or_else(|| "Pending".to_string());
+    KubeNodeDto {
+        id: node_id("PVC", &meta_namespace(meta), &meta_name(meta)),
+        namespace: meta_namespace(meta),
+        kind: "PVC".to_string(),
+        name: meta_name(meta),
+        created_at: created_at(meta),
+        state: Some(phase.clone()),
+        ready: None,
+        desired: None,
+        restarts: None,
+        node: None,
+        subtitle: Some(format!("{capacity} · {phase}")),
+        details: vec![
+            detail("Capacity", capacity),
+            detail("Access", access),
+            mono_detail("StorageClass", storage_class),
+            detail("Status", phase),
+        ],
+        containers: Vec::new(),
+    }
+}
+
+fn service_account_node(account: &ServiceAccount) -> KubeNodeDto {
+    let meta = &account.metadata;
+    let automount = account.automount_service_account_token.unwrap_or(true);
+    KubeNodeDto {
+        id: node_id("ServiceAccount", &meta_namespace(meta), &meta_name(meta)),
+        namespace: meta_namespace(meta),
+        kind: "ServiceAccount".to_string(),
+        name: meta_name(meta),
+        created_at: created_at(meta),
+        state: None,
+        ready: None,
+        desired: None,
+        restarts: None,
+        node: None,
+        subtitle: Some(if automount {
+            "token automount".to_string()
+        } else {
+            "no automount".to_string()
+        }),
+        details: vec![detail(
+            "Automount",
+            if automount { "true" } else { "false" },
+        )],
+        containers: Vec::new(),
+    }
+}
+
+fn hpa_node(hpa: &HorizontalPodAutoscaler) -> KubeNodeDto {
+    let meta = &hpa.metadata;
+    let spec = &hpa.spec;
+    let min = spec.min_replicas.unwrap_or(1);
+    let max = spec.max_replicas;
+    let current = hpa
+        .status
+        .as_ref()
+        .and_then(|status| status.current_replicas)
+        .unwrap_or(0);
+    let target = format!(
+        "{}/{}",
+        spec.scale_target_ref.kind, spec.scale_target_ref.name
+    );
+    let metric = spec
+        .metrics
+        .as_ref()
+        .map(|metrics| {
+            metrics
+                .iter()
+                .map(|metric| {
+                    let name = metric
+                        .resource
+                        .as_ref()
+                        .map(|resource| resource.name.clone());
+                    match name {
+                        Some(name) => format!("{} {}", metric.type_, name),
+                        None => metric.type_.clone(),
+                    }
+                })
+                .collect::<Vec<_>>()
+                .join(", ")
+        })
+        .unwrap_or_else(|| "—".to_string());
+    KubeNodeDto {
+        id: hpa_node_id(hpa),
+        namespace: meta_namespace(meta),
+        kind: "HPA".to_string(),
+        name: meta_name(meta),
+        created_at: created_at(meta),
+        state: None,
+        ready: Some(current),
+        desired: Some(max),
+        restarts: None,
+        node: None,
+        subtitle: Some(format!("{min}–{max} · {current} current")),
+        details: vec![
+            detail("Replicas", format!("{current} ({min}–{max})")),
+            mono_detail("Target", target),
+            detail("Metric", metric),
+        ],
+        containers: Vec::new(),
+    }
+}
+
+fn network_policy_node(policy: &NetworkPolicy) -> KubeNodeDto {
+    let meta = &policy.metadata;
+    let spec = policy.spec.as_ref();
+    let selector = spec
+        .and_then(|spec| spec.pod_selector.clone())
+        .unwrap_or_default();
+    let rules = spec
+        .and_then(|spec| spec.ingress.as_ref())
+        .map(|rules| {
+            format!(
+                "ingress {} rule{}",
+                rules.len(),
+                if rules.len() == 1 { "" } else { "s" }
+            )
+        })
+        .unwrap_or_else(|| "no ingress rules".to_string());
+    let types = spec
+        .and_then(|spec| spec.policy_types.clone())
+        .unwrap_or_default()
+        .join(", ");
+    KubeNodeDto {
+        id: network_policy_node_id(policy),
+        namespace: meta_namespace(meta),
+        kind: "NetworkPolicy".to_string(),
+        name: meta_name(meta),
+        created_at: created_at(meta),
+        state: None,
+        ready: None,
+        desired: None,
+        restarts: None,
+        node: None,
+        subtitle: Some(label_selector_text(&selector)),
+        details: vec![
+            mono_detail("Selects", label_selector_text(&selector)),
+            detail("Rules", rules),
+            detail("Types", types),
+        ],
+        containers: Vec::new(),
+    }
+}
+
+fn container_use_refs(container: &Container, refs: &mut Vec<(&'static str, String, &'static str)>) {
+    for source in container.env_from.clone().unwrap_or_default() {
+        if let Some(config_map) = source.config_map_ref {
+            refs.push(("ConfigMap", config_map.name, "envFrom"));
+        }
+        if let Some(secret) = source.secret_ref {
+            refs.push(("Secret", secret.name, "envFrom"));
+        }
+    }
+    for env in container.env.clone().unwrap_or_default() {
+        let Some(value_from) = env.value_from else {
+            continue;
+        };
+        if let Some(config_map) = value_from.config_map_key_ref {
+            refs.push(("ConfigMap", config_map.name, "env"));
+        }
+        if let Some(secret) = value_from.secret_key_ref {
+            refs.push(("Secret", secret.name, "env"));
+        }
+    }
+}
+
+/// Backend has no clock-relative text: the UI renders age from
+/// `created_at`, so details never go stale between snapshots.
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn labels(pairs: &[(&str, &str)]) -> BTreeMap<String, String> {
+        pairs
+            .iter()
+            .map(|(key, value)| (key.to_string(), value.to_string()))
+            .collect()
+    }
+
+    fn selector(pairs: &[(&str, &str)]) -> LabelSelector {
+        LabelSelector {
+            match_labels: Some(labels(pairs)),
+            match_expressions: None,
+        }
+    }
+
+    #[test]
+    fn service_selectors_require_every_label() {
+        let pod = labels(&[("app", "web"), ("tier", "frontend")]);
+        assert!(selector_matches(&pod, &labels(&[("app", "web")])));
+        assert!(selector_matches(
+            &pod,
+            &labels(&[("app", "web"), ("tier", "frontend")])
+        ));
+        assert!(!selector_matches(&pod, &labels(&[("app", "api")])));
+        // An empty selector does not select anything (unlike NetworkPolicy).
+        assert!(!selector_matches(&pod, &BTreeMap::new()));
+    }
+
+    #[test]
+    fn label_selectors_honor_expressions_and_empty_selectors() {
+        let pod = labels(&[("app", "api"), ("tier", "backend")]);
+        assert!(label_selector_matches(&pod, &LabelSelector::default()));
+        assert!(label_selector_matches(&pod, &selector(&[("app", "api")])));
+        assert!(!label_selector_matches(&pod, &selector(&[("app", "web")])));
+        let exists = LabelSelector {
+            match_labels: None,
+            match_expressions: Some(vec![
+                k8s_openapi::apimachinery::pkg::apis::meta::v1::LabelSelectorRequirement {
+                    key: "tier".to_string(),
+                    operator: "Exists".to_string(),
+                    values: None,
+                },
+            ]),
+        };
+        assert!(label_selector_matches(&pod, &exists));
+    }
+
+    #[test]
+    fn ingress_backends_include_default_and_rule_services() {
+        let json = r#"{
+            "apiVersion": "networking.k8s.io/v1",
+            "kind": "Ingress",
+            "metadata": { "name": "web", "namespace": "shop" },
+            "spec": {
+                "defaultBackend": { "service": { "name": "default", "port": { "number": 80 } } },
+                "rules": [{
+                    "host": "shop.acme.dev",
+                    "http": { "paths": [{
+                        "path": "/",
+                        "pathType": "Prefix",
+                        "backend": { "service": { "name": "web", "port": { "number": 80 } } }
+                    }] }
+                }]
+            }
+        }"#;
+        let ingress: Ingress = serde_json::from_str(json).expect("ingress");
+        assert_eq!(ingress_backends(&ingress), vec!["default", "web"]);
+        assert_eq!(first_backend(&ingress), "default:80");
+        assert_eq!(ingress_host(&ingress), "shop.acme.dev");
+    }
+}

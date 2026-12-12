@@ -38,7 +38,7 @@ use crate::services::infrastructure::{
     IHttpDownloader, IProcessRunner, ITrayService, ReqwestDownloader, TauriAutostartService,
     TauriEventPublisher, TauriTrayService, TokioFileWriter, TokioProcessRunner,
 };
-use crate::services::kubernetes::{IKubernetesService, KubernetesService};
+use crate::services::kubernetes::{IKubernetesService, KubeApi, KubernetesService};
 use crate::services::metrics::{self, IMetricsService, MetricsService};
 use crate::services::provision::{IProvisionService, ProvisionService};
 use crate::services::session::{EngineSession, IEngineSession};
@@ -132,8 +132,15 @@ pub async fn build(app: &AppHandle, data_dir: &Path) -> Composition {
     let kubernetes: Arc<dyn IKubernetesService> = KubernetesService::builder()
         .runner(process_runner.clone())
         .streams(streams.clone())
-        .kubeconfigs(kubeconfigs)
-        .distros(wsl_distros)
+        .kubeconfigs(kubeconfigs.clone())
+        .distros(wsl_distros.clone())
+        .kube(
+            KubeApi::builder()
+                .kubeconfigs(kubeconfigs)
+                .distros(wsl_distros)
+                .build()
+                .into_arc(),
+        )
         .build()
         .into_arc();
     let provision: Arc<dyn IProvisionService> = ProvisionService::builder()

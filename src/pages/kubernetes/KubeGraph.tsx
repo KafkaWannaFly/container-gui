@@ -1,0 +1,488 @@
+import { useSize } from "ahooks";
+import { Button, Empty, Tooltip } from "antd";
+import { useMemo, useRef, useState } from "react";
+import type { KubeEdge, KubeEdgeFamily, KubeNode, KubeSnapshot } from "../../types/kubernetes";
+import { KubeKindIcon } from "./KubeKindIcon";
+import {
+  ALL_NAMESPACES,
+  edgesAround,
+  isWorkload,
+  kindColor,
+  kindLabel,
+  relativeAge,
+  stateColor,
+} from "./model";
+
+type Lane = { label: string; x: number; width: number };
+
+const LANE_LABELS = ["ENTRY", "ROUTING", "CONTROL", "RUNTIME", "DEPENDENCY"];
+/** Relative lane widths; normalized to the panel so the graph fits without a scrollbar. */
+const LANE_RATIOS = [0.14, 0.15, 0.21, 0.23, 0.18];
+const LANE_MIN_WIDTHS = [84, 92, 132, 146, 120];
+
+function computeLanes(width: number): Lane[] {
+  const gap = Math.max(12, Math.min(28, width * 0.026));
+  // Leave a small right gutter so subpixel rounding never creates a
+  // horizontal scrollbar just for one or two pixels.
+  const target = width * 0.97;
+  const usable = Math.max(0, target - 10 - 16 - gap * 4);
+  const totalRatio = LANE_RATIOS.reduce((sum, ratio) => sum + ratio, 0);
+  const lanes: Lane[] = [];
+  let x = 10;
+  LANE_RATIOS.forEach((ratio, index) => {
+    const laneWidth = Math.max(Math.floor((ratio / totalRatio) * usable), LANE_MIN_WIDTHS[index]);
+    lanes.push({ label: LANE_LABELS[index], x, width: laneWidth });
+    x += laneWidth + gap;
+  });
+  return lanes;
+}
+
+const LANE_OF: Record<string, number> = {
+  Ingress: 0,
+  Service: 1,
+  Deployment: 2,
+  StatefulSet: 2,
+  DaemonSet: 2,
+  Job: 2,
+  HPA: 2,
+  Pod: 3,
+  ConfigMap: 4,
+  Secret: 4,
+  PVC: 4,
+  ServiceAccount: 4,
+  NetworkPolicy: 4,
+};
+
+const ROW_HEIGHT: Record<string, number> = {
+  Ingress: 46,
+  Service: 44,
+  Deployment: 52,
+  StatefulSet: 52,
+  DaemonSet: 52,
+  Job: 52,
+  HPA: 46,
+  Pod: 46,
+  ConfigMap: 38,
+  Secret: 38,
+  PVC: 38,
+  ServiceAccount: 38,
+  NetworkPolicy: 46,
+};
+
+const FAMILY_COLOR: Record<KubeEdgeFamily, string> = {
+  own: "#565b63",
+  target: "var(--teal)",
+  use: "var(--lav)",
+};
+
+const FAMILY_LABEL: Record<KubeEdgeFamily, string> = {
+  own: "owns",
+  target: "targets",
+  use: "uses",
+};
+
+type Box = { x: number; y: number; w: number; h: number };
+
+function mean(values: number[]): number {
+  return values.reduce((sum, value) => sum + value, 0) / values.length;
+}
+
+function rowHeight(kind: string): number {
+  return ROW_HEIGHT[kind] ?? 46;
+}
+
+function laneOf(kind: string): number {
+  return LANE_OF[kind] ?? 4;
+}
+
+function truncate(value: string, max: number): string {
+  return value.length > max ? `${value.slice(0, max - 1)}…` : value;
+}
+
+function layout(
+  nodes: KubeNode[],
+  allEdges: KubeEdge[],
+  lanes: Lane[],
+): { position: Map<string, Box>; edges: { edge: KubeEdge; path: string }[]; width: number; height: number } {
+  const ids = new Set(nodes.map((node) => node.id));
+  const position = new Map<string, Box>();
+  const want = new Map<string, number | null>();
+
+  const center = (id: string): number | null => {
+    const box = position.get(id);
+    return box ? box.y + box.h / 2 : null;
+  };
+  const neighbors = (id: string): string[] =>
+    allEdges
+      .filter((edge) => edge.from === id || edge.to === id)
+      .map((edge) => (edge.from === id ? edge.to : edge.from))
+      .filter((other) => ids.has(other));
+  const meanCenter = (id: string): number | null => {
+    const centers = neighbors(id)
+      .map(center)
+      .filter((value): value is number => value != null);
+    return centers.length ? mean(centers) : null;
+  };
+  const setWant = (node: KubeNode, value: number | null) => {
+    want.set(node.id, value == null ? null : value - rowHeight(node.kind) / 2);
+  };
+  const placeLane = (lane: number, laneNodes: KubeNode[], gap = 8) => {
+    const items = [...laneNodes].sort((a, b) => {
+      const da = want.get(a.id);
+      const db = want.get(b.id);
+      if (da == null && db == null) return a.name.localeCompare(b.name);
+      if (da == null) return 1;
+      if (db == null) return -1;
+      return da - db;
+    });
+    let cursor = -Infinity;
+    for (const node of items) {
+      const height = rowHeight(node.kind);
+      const desired = want.get(node.id);
+      const top = Math.max(desired ?? 30, cursor + gap, 24);
+      position.set(node.id, {
+        x: lanes[lane].x,
+        y: top,
+        w: lanes[lane].width,
+        h: height,
+      });
+      cursor = top + height;
+    }
+  };
+
+  // Runtime lane first: Pods anchor every other lane.
+  const ownerOf = new Map<string, string>();
+  for (const edge of allEdges) {
+    if (edge.family === "own") ownerOf.set(edge.to, edge.from);
+  }
+  const pods = nodes
+    .filter((node) => node.kind === "Pod")
+    .sort((a, b) => {
+      const oa = ownerOf.get(a.id) ?? "~";
+      const ob = ownerOf.get(b.id) ?? "~";
+      return oa.localeCompare(ob) || a.name.localeCompare(b.name);
+    });
+  let y = 30;
+  let previousOwner: string | null = null;
+  for (const pod of pods) {
+    const owner = ownerOf.get(pod.id) ?? null;
+    if (previousOwner !== null && owner !== previousOwner) y += 14;
+    position.set(pod.id, {
+      x: lanes[3].x,
+      y,
+      w: lanes[3].width,
+      h: rowHeight("Pod"),
+    });
+    y += rowHeight("Pod") + 8;
+    previousOwner = owner;
+  }
+
+  // Control lane: workloads sit on their Pods; HPA sits just below its target.
+  const control = nodes.filter((node) => laneOf(node.kind) === 2);
+  const owners = control.filter((node) => node.kind !== "HPA");
+  const controllers = control.filter((node) => node.kind === "HPA");
+  for (const node of owners) setWant(node, meanCenter(node.id));
+  // Place owners provisionally so an HPA can anchor below its target; the
+  // lane pass below then resolves overlaps without losing that anchor.
+  for (const node of owners) {
+    const desired = want.get(node.id);
+    position.set(node.id, {
+      x: lanes[2].x,
+      y: desired ?? 30,
+      w: lanes[2].width,
+      h: rowHeight(node.kind),
+    });
+  }
+  for (const node of controllers) {
+    const center = meanCenter(node.id);
+    setWant(node, center == null ? null : center + 46);
+  }
+  placeLane(2, control, 10);
+
+  // Routing, entry and dependencies centre on whatever they point at.
+  const services = nodes.filter((node) => laneOf(node.kind) === 1);
+  for (const node of services) setWant(node, meanCenter(node.id));
+  placeLane(1, services);
+
+  const entries = nodes.filter((node) => laneOf(node.kind) === 0);
+  for (const node of entries) setWant(node, meanCenter(node.id));
+  placeLane(0, entries);
+
+  const dependencies = nodes.filter((node) => laneOf(node.kind) === 4);
+  for (const node of dependencies) setWant(node, meanCenter(node.id));
+  placeLane(4, dependencies);
+
+  let width = 16;
+  let height = 16;
+  for (const box of position.values()) {
+    width = Math.max(width, box.x + box.w + 16);
+    height = Math.max(height, box.y + box.h + 16);
+  }
+
+  const routed = allEdges.flatMap((edge) => {
+    const source = position.get(edge.from);
+    const target = position.get(edge.to);
+    if (!source || !target) return [];
+    let path: string;
+    if (Math.abs(source.x - target.x) < 1) {
+      const x = source.x + source.w / 2;
+      const down = target.y > source.y;
+      const y1 = down ? source.y + source.h : source.y;
+      const y2 = down ? target.y : target.y + target.h;
+      const direction = down ? 1 : -1;
+      path = `M${x},${y1} C${x},${y1 + direction * 22} ${x},${y2 - direction * 22} ${x},${y2}`;
+    } else {
+      const x1 = source.x + source.w;
+      const y1 = source.y + source.h / 2;
+      const x2 = target.x;
+      const y2 = target.y + target.h / 2;
+      const dx = Math.max(36, (x2 - x1) * 0.55);
+      path = `M${x1},${y1} C${x1 + dx},${y1} ${x2 - dx},${y2} ${x2},${y2}`;
+    }
+    return [{ edge, path }];
+  });
+
+  // Keep the lane rules readable while routing needs the same coordinates.
+  return { position, edges: routed, width, height };
+}
+
+function NodeTip({
+  node,
+  snapshot,
+  hiddenKinds,
+  hiddenFamilies,
+}: {
+  node: KubeNode;
+  snapshot: KubeSnapshot;
+  hiddenKinds: Set<string>;
+  hiddenFamilies: Set<KubeEdgeFamily>;
+}) {
+  const byId = useMemo(() => new Map(snapshot.nodes.map((item) => [item.id, item])), [snapshot.nodes]);
+  const relations = edgesAround(node.id, snapshot.edges)
+    .filter((edge) => {
+      if (hiddenFamilies.has(edge.family)) return false;
+      const other = byId.get(edge.from === node.id ? edge.to : edge.from);
+      return other != null && !hiddenKinds.has(other.kind);
+    })
+    .slice(0, 5);
+  return (
+    <div className="k8s-tip">
+      <div className="k8s-tip-head">
+        <span className="sw" style={{ background: kindColor(node.kind) }} />
+        {kindLabel(node.kind)} · {node.namespace}
+      </div>
+      <div className="k8s-tip-name mono">{node.name}</div>
+      <div className="k8s-tip-grid">
+        {node.details.map((detail) => (
+          <span key={detail.label} className="k8s-tip-row">
+            <span className="k">{detail.label}</span>
+            <span className={detail.mono ? "v mono" : "v"}>{detail.value}</span>
+          </span>
+        ))}
+        <span className="k8s-tip-row">
+          <span className="k">Age</span>
+          <span className="v">{relativeAge(node.createdAt)}</span>
+        </span>
+      </div>
+      {relations.length ? (
+        <div className="k8s-tip-rel">
+          {relations.map((edge) => {
+            const outgoing = edge.from === node.id;
+            const other = byId.get(outgoing ? edge.to : edge.from);
+            if (!other) return null;
+            return (
+              <span key={`${edge.from}:${edge.to}:${edge.family}`} className="rel">
+                <span className={`fam ${edge.family}`}>{FAMILY_LABEL[edge.family]}</span>
+                <span className="who mono">
+                  {other.kind}/{other.name}
+                </span>
+                <span className="why">{edge.mechanism}</span>
+              </span>
+            );
+          })}
+        </div>
+      ) : null}
+      <div className="k8s-tip-hint">click to focus · Esc to clear</div>
+    </div>
+  );
+}
+
+export default function KubeGraph({
+  snapshot,
+  namespace,
+  namespaces,
+  hiddenKinds,
+  hiddenFamilies,
+  selectedId,
+  focus,
+  onSelect,
+  onPickNamespace,
+}: {
+  snapshot: KubeSnapshot;
+  namespace: string;
+  namespaces: string[];
+  hiddenKinds: Set<string>;
+  hiddenFamilies: Set<KubeEdgeFamily>;
+  selectedId: string | null;
+  focus: Set<string> | null;
+  onSelect: (id: string) => void;
+  onPickNamespace: (namespace: string) => void;
+}) {
+  const [hovered, setHovered] = useState<string | null>(null);
+  const scrollRef = useRef<HTMLDivElement>(null);
+  const size = useSize(() => scrollRef.current);
+  const lanes = useMemo(() => computeLanes(size?.width ?? 820), [size?.width]);
+
+  const visibleNodes = useMemo(
+    () =>
+      namespace === ALL_NAMESPACES
+        ? []
+        : snapshot.nodes.filter((node) => node.namespace === namespace && !hiddenKinds.has(node.kind)),
+    [snapshot.nodes, namespace, hiddenKinds],
+  );
+
+  const model = useMemo(
+    () => layout(visibleNodes, snapshot.edges, lanes),
+    [visibleNodes, snapshot.edges, lanes],
+  );
+
+  // Suggest namespaces that actually hold workloads first; alphabetical order
+  // would offer empty system namespaces before the user's own.
+  const suggestedNamespaces = useMemo(() => {
+    const working = new Set(
+      snapshot.nodes.filter((node) => isWorkload(node.kind)).map((node) => node.namespace),
+    );
+    return [...namespaces]
+      .sort((a, b) => Number(working.has(b)) - Number(working.has(a)) || a.localeCompare(b))
+      .slice(0, 5);
+  }, [namespaces, snapshot.nodes]);
+
+  if (namespace === ALL_NAMESPACES) {
+    return (
+      <div className="k8s-graph-empty">
+        <div className="big">
+          <KubeKindIcon kind="Service" size={22} color="var(--lav)" />
+        </div>
+        <h3>Pick a namespace</h3>
+        <p>
+          The graph is scoped on purpose — a whole-cluster map is a hairball. The tree still works across
+          namespaces.
+        </p>
+        <div className="row">
+          {suggestedNamespaces.map((name) => (
+            <Button key={name} size="small" onClick={() => onPickNamespace(name)}>
+              {name}
+            </Button>
+          ))}
+        </div>
+      </div>
+    );
+  }
+
+  if (visibleNodes.length === 0) {
+    return (
+      <div className="k8s-graph-empty">
+        <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="No objects to show" />
+      </div>
+    );
+  }
+
+  return (
+    <div className="k8s-graph-scroll" ref={scrollRef}>
+      <div className="k8s-graph" style={{ width: model.width, height: model.height }}>
+        <svg width={model.width} height={model.height} aria-label="Kubernetes relationship graph">
+          <defs>
+            {(Object.keys(FAMILY_COLOR) as KubeEdgeFamily[]).map((family) => (
+              <marker
+                key={family}
+                id={`k8s-arrow-${family}`}
+                viewBox="0 0 8 8"
+                refX="7"
+                refY="4"
+                markerWidth="5"
+                markerHeight="5"
+                orient="auto"
+              >
+                <path d="M0,0 L8,4 L0,8 z" fill={FAMILY_COLOR[family]} />
+              </marker>
+            ))}
+          </defs>
+          {model.edges.map(({ edge, path }) => {
+            if (hiddenFamilies.has(edge.family)) return null;
+            const inFocus = focus == null || (focus.has(edge.from) && focus.has(edge.to));
+            const isHovered = hovered != null && (edge.from === hovered || edge.to === hovered);
+            const faded = hovered != null && !isHovered;
+            const className = [
+              "k8s-edge",
+              edge.family,
+              inFocus ? "" : "dim",
+              isHovered ? "hov" : "",
+              faded ? "fade" : "",
+            ]
+              .filter(Boolean)
+              .join(" ");
+            return (
+              <path
+                key={`${edge.from}:${edge.to}:${edge.family}`}
+                className={className}
+                d={path}
+                markerEnd={`url(#k8s-arrow-${edge.family})`}
+              />
+            );
+          })}
+        </svg>
+
+        {lanes.map((lane) => (
+          <span key={lane.label} className="k8s-lane" style={{ left: lane.x }}>
+            {lane.label}
+          </span>
+        ))}
+
+        {visibleNodes.map((node) => {
+          const box = model.position.get(node.id);
+          if (!box) return null;
+          const isSelected = selectedId === node.id;
+          const dimmed = focus != null && !focus.has(node.id);
+          const selectedClass = isSelected ? " sel" : "";
+          const dimClass = dimmed ? " dim" : "";
+          const hoverClass = hovered === node.id ? " hov" : "";
+          return (
+            <Tooltip
+              key={node.id}
+              title={
+                <NodeTip
+                  node={node}
+                  snapshot={snapshot}
+                  hiddenKinds={hiddenKinds}
+                  hiddenFamilies={hiddenFamilies}
+                />
+              }
+              placement="rightTop"
+              mouseEnterDelay={0.25}
+              arrow={false}
+              onOpenChange={(open) => setHovered(open ? node.id : null)}
+            >
+              <button
+                type="button"
+                className={`k8s-gnode${selectedClass}${dimClass}${hoverClass}`}
+                style={{ left: box.x, top: box.y, width: box.w, height: box.h }}
+                onClick={() => onSelect(node.id)}
+              >
+                <KubeKindIcon kind={node.kind} color={kindColor(node.kind)} />
+                <span className="nm mono">{truncate(node.name, node.kind === "Pod" ? 20 : 20)}</span>
+                <span className="sub">{truncate(node.subtitle ?? kindLabel(node.kind), 26)}</span>
+                {node.kind === "Pod" ? (
+                  <span
+                    className="st"
+                    style={{ background: stateColor(node.state) }}
+                    aria-label={node.state ?? "Unknown"}
+                  />
+                ) : null}
+              </button>
+            </Tooltip>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
