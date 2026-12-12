@@ -1,17 +1,9 @@
 import { useSize } from "ahooks";
-import { Button, Empty, Tooltip } from "antd";
+import { Empty, Tooltip } from "antd";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { KubeEdge, KubeEdgeFamily, KubeNode, KubeSnapshot } from "../../types/kubernetes";
 import { KubeKindIcon } from "./KubeKindIcon";
-import {
-  ALL_NAMESPACES,
-  edgesAround,
-  isWorkload,
-  kindColor,
-  kindLabel,
-  relativeAge,
-  stateColor,
-} from "./model";
+import { ALL_NAMESPACES, edgesAround, kindColor, kindLabel, relativeAge, stateColor } from "./model";
 
 type Lane = { label: string; x: number; width: number };
 
@@ -112,6 +104,7 @@ function layout(
   nodes: KubeNode[],
   allEdges: KubeEdge[],
   lanes: Lane[],
+  top = 0,
 ): { position: Map<string, Box>; edges: { edge: KubeEdge; path: string }[]; width: number; height: number } {
   const ids = new Set(nodes.map((node) => node.id));
   const position = new Map<string, Box>();
@@ -148,14 +141,14 @@ function layout(
     for (const node of items) {
       const height = rowHeight(node.kind);
       const desired = want.get(node.id);
-      const top = Math.max(desired ?? 30, cursor + gap, 24);
+      const y = Math.max(desired ?? top + 30, cursor + gap, top + 24);
       position.set(node.id, {
         x: lanes[lane].x,
-        y: top,
+        y,
         w: lanes[lane].width,
         h: height,
       });
-      cursor = top + height;
+      cursor = y + height;
     }
   };
 
@@ -171,7 +164,7 @@ function layout(
       const ob = ownerOf.get(b.id) ?? "~";
       return oa.localeCompare(ob) || a.name.localeCompare(b.name);
     });
-  let y = 30;
+  let y = top + 30;
   let previousOwner: string | null = null;
   for (const pod of pods) {
     const owner = ownerOf.get(pod.id) ?? null;
@@ -197,7 +190,7 @@ function layout(
     const desired = want.get(node.id);
     position.set(node.id, {
       x: lanes[2].x,
-      y: desired ?? 30,
+      y: desired ?? top + 30,
       w: lanes[2].width,
       h: rowHeight(node.kind),
     });
@@ -222,7 +215,7 @@ function layout(
   placeLane(4, dependencies);
 
   let width = 16;
-  let height = 16;
+  let height = top + 16;
   for (const box of position.values()) {
     width = Math.max(width, box.x + box.w + 16);
     height = Math.max(height, box.y + box.h + 16);
@@ -253,6 +246,66 @@ function layout(
 
   // Keep the lane rules readable while routing needs the same coordinates.
   return { position, edges: routed, width, height };
+}
+
+type GraphGroup = { namespace: string; nodes: KubeNode[] };
+type GraphLayout = {
+  position: Map<string, Box>;
+  edges: { edge: KubeEdge; path: string }[];
+  width: number;
+  height: number;
+  bands: { namespace: string; y: number }[];
+};
+
+/** Breathing room above the first band, under the lane labels. */
+const BAND_TOP = 26;
+const BAND_GAP = 26;
+
+/** Split visible nodes into one group per namespace, alphabetical. */
+function groupNodes(nodes: KubeNode[], namespace: string): GraphGroup[] {
+  if (namespace !== ALL_NAMESPACES) return [{ namespace, nodes }];
+  const groups = new Map<string, KubeNode[]>();
+  for (const node of nodes) {
+    const list = groups.get(node.namespace) ?? [];
+    list.push(node);
+    groups.set(node.namespace, list);
+  }
+  return [...groups.entries()]
+    .sort(([a], [b]) => a.localeCompare(b))
+    .map(([key, list]) => ({ namespace: key, nodes: list }));
+}
+
+/**
+ * All namespaces are drawn as stacked bands, each laid out independently so
+ * their lanes never interleave. Edges never cross a namespace boundary, so
+ * routing stays inside the band that owns both endpoints.
+ */
+function layoutGroups(
+  groups: GraphGroup[],
+  allEdges: KubeEdge[],
+  lanes: Lane[],
+  banded: boolean,
+): GraphLayout {
+  if (!banded) {
+    const single = layout(groups[0]?.nodes ?? [], allEdges, lanes);
+    return { ...single, bands: [] };
+  }
+  const position = new Map<string, Box>();
+  const edges: { edge: KubeEdge; path: string }[] = [];
+  const bands: { namespace: string; y: number }[] = [];
+  let width = 16;
+  let height = BAND_TOP;
+  let cursor = BAND_TOP;
+  for (const group of groups) {
+    bands.push({ namespace: group.namespace, y: cursor });
+    const block = layout(group.nodes, allEdges, lanes, cursor);
+    for (const [id, box] of block.position) position.set(id, box);
+    edges.push(...block.edges);
+    width = Math.max(width, block.width);
+    height = Math.max(height, block.height);
+    cursor = block.height + BAND_GAP;
+  }
+  return { position, edges, width, height, bands };
 }
 
 function NodeTip({
@@ -319,23 +372,19 @@ function NodeTip({
 export default function KubeGraph({
   snapshot,
   namespace,
-  namespaces,
   hiddenKinds,
   hiddenFamilies,
   selectedId,
   focus,
   onSelect,
-  onPickNamespace,
 }: {
   snapshot: KubeSnapshot;
   namespace: string;
-  namespaces: string[];
   hiddenKinds: Set<string>;
   hiddenFamilies: Set<KubeEdgeFamily>;
   selectedId: string | null;
   focus: Set<string> | null;
   onSelect: (id: string) => void;
-  onPickNamespace: (namespace: string) => void;
 }) {
   const [hovered, setHovered] = useState<string | null>(null);
   const [zoom, setZoom] = useState(1);
@@ -360,29 +409,21 @@ export default function KubeGraph({
 
   const visibleNodes = useMemo(
     () =>
-      namespace === ALL_NAMESPACES
-        ? []
-        : snapshot.nodes.filter((node) => node.namespace === namespace && !hiddenKinds.has(node.kind)),
+      snapshot.nodes.filter(
+        (node) =>
+          (namespace === ALL_NAMESPACES || node.namespace === namespace) && !hiddenKinds.has(node.kind),
+      ),
     [snapshot.nodes, namespace, hiddenKinds],
   );
 
+  const groups = useMemo(() => groupNodes(visibleNodes, namespace), [visibleNodes, namespace]);
+
   const model = useMemo(
-    () => layout(visibleNodes, snapshot.edges, lanes),
-    [visibleNodes, snapshot.edges, lanes],
+    () => layoutGroups(groups, snapshot.edges, lanes, namespace === ALL_NAMESPACES),
+    [groups, snapshot.edges, lanes, namespace],
   );
 
-  // Suggest namespaces that actually hold workloads first; alphabetical order
-  // would offer empty system namespaces before the user's own.
-  const suggestedNamespaces = useMemo(() => {
-    const working = new Set(
-      snapshot.nodes.filter((node) => isWorkload(node.kind)).map((node) => node.namespace),
-    );
-    return [...namespaces]
-      .sort((a, b) => Number(working.has(b)) - Number(working.has(a)) || a.localeCompare(b))
-      .slice(0, 5);
-  }, [namespaces, snapshot.nodes]);
-
-  const hasGraph = namespace !== ALL_NAMESPACES && visibleNodes.length > 0;
+  const hasGraph = visibleNodes.length > 0;
 
   useEffect(() => {
     zoomRef.current = zoom;
@@ -514,28 +555,6 @@ export default function KubeGraph({
     event.stopPropagation();
   };
 
-  if (namespace === ALL_NAMESPACES) {
-    return (
-      <div className="k8s-graph-empty">
-        <div className="big">
-          <KubeKindIcon kind="Service" size={22} color="var(--lav)" />
-        </div>
-        <h3>Pick a namespace</h3>
-        <p>
-          The graph is scoped on purpose — a whole-cluster map is a hairball. The tree still works across
-          namespaces.
-        </p>
-        <div className="row">
-          {suggestedNamespaces.map((name) => (
-            <Button key={name} size="small" onClick={() => onPickNamespace(name)}>
-              {name}
-            </Button>
-          ))}
-        </div>
-      </div>
-    );
-  }
-
   if (visibleNodes.length === 0) {
     return (
       <div className="k8s-graph-empty">
@@ -605,6 +624,12 @@ export default function KubeGraph({
           {lanes.map((lane) => (
             <span key={lane.label} className="k8s-lane" style={{ left: lane.x }}>
               {lane.label}
+            </span>
+          ))}
+
+          {model.bands.map((band) => (
+            <span key={band.namespace} className="k8s-band" style={{ top: band.y + 2 }}>
+              {band.namespace}
             </span>
           ))}
 

@@ -140,7 +140,9 @@ export default function KubeTree({
         )
         .sort(compareNodes);
       if (namespace === ALL_NAMESPACES) {
-        if (visible.length === 0 && orphans.length === 0) continue;
+        // Unscoped, every namespace deserves a row so "All namespaces" really
+        // lists all of them; while searching, drop the ones without matches.
+        if (search.active && visible.length === 0 && orphans.length === 0) continue;
         result.push({
           type: "namespace",
           namespace: ns,

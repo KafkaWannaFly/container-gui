@@ -57,22 +57,19 @@ function defaultNamespace(namespaces: string[], nodes: KubeNode[]): string {
 }
 
 /**
- * Tree rows that can open: namespace shells, workloads and pods. Only rows the
- * tree would actually render are counted, so an empty namespace cannot keep the
- * header toggle stuck on "Expand all".
+ * Tree rows that can open: namespace shells, workloads and pods. Every
+ * namespace is listed when the tree is unscoped, so empty ones count too.
  */
 function expandableKeys(snapshot: KubeSnapshot, namespace: string): string[] {
   const keys: string[] = [];
-  const populated = new Set<string>();
   for (const node of snapshot.nodes) {
     const workload = isWorkload(node.kind);
     if (!workload && node.kind !== "Pod") continue;
-    populated.add(node.namespace);
     if (namespace !== ALL_NAMESPACES && node.namespace !== namespace) continue;
     keys.push(`${workload ? "w" : "p"}:${node.id}`);
   }
   if (namespace === ALL_NAMESPACES) {
-    for (const name of populated) keys.push(`ns:${name}`);
+    for (const name of snapshot.namespaces) keys.push(`ns:${name}`);
   }
   return keys;
 }
@@ -324,7 +321,7 @@ export default function KubernetesWorkspacePage() {
             <h2>Relationships</h2>
             <span className="k8s-hint">
               {namespace === ALL_NAMESPACES
-                ? "scope: all namespaces"
+                ? `scope: all namespaces · ${scoped.length} objects`
                 : `${namespace} · ${scoped.length} objects`}
             </span>
             {snapshot.warnings.length ? (
@@ -388,13 +385,11 @@ export default function KubernetesWorkspacePage() {
             <KubeGraph
               snapshot={snapshot}
               namespace={namespace}
-              namespaces={snapshot.namespaces}
               hiddenKinds={hiddenKinds}
               hiddenFamilies={hiddenFamilies}
               selectedId={activeSelection?.id ?? null}
               focus={focus}
               onSelect={(id) => selectNode({ id, container: null })}
-              onPickNamespace={selectNamespace}
             />
           </div>
         </section>
