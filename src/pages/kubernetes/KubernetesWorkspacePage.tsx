@@ -12,7 +12,7 @@ import { SearchInput, useSearch } from "../../components/ui";
 import { useClusterSwitcher } from "../../hooks/useClusterSwitcher";
 import { queryKeys } from "../../lib/queryClient";
 import { getKubeSnapshot } from "../../services/tauriApi";
-import type { KubeEdgeFamily, KubeNode } from "../../types/kubernetes";
+import type { KubeEdgeFamily, KubeNode, KubeSnapshot } from "../../types/kubernetes";
 import KubeGraph from "./KubeGraph";
 import KubeTree from "./KubeTree";
 import {
@@ -54,6 +54,27 @@ function defaultNamespace(namespaces: string[], nodes: KubeNode[]): string {
   const withWorkloads = new Set(nodes.filter((node) => isWorkload(node.kind)).map((node) => node.namespace));
   if (withWorkloads.has("default")) return "default";
   return namespaces.find((name) => withWorkloads.has(name)) ?? namespaces[0] ?? ALL_NAMESPACES;
+}
+
+/**
+ * Tree rows that can open: namespace shells, workloads and pods. Only rows the
+ * tree would actually render are counted, so an empty namespace cannot keep the
+ * header toggle stuck on "Expand all".
+ */
+function expandableKeys(snapshot: KubeSnapshot, namespace: string): string[] {
+  const keys: string[] = [];
+  const populated = new Set<string>();
+  for (const node of snapshot.nodes) {
+    const workload = isWorkload(node.kind);
+    if (!workload && node.kind !== "Pod") continue;
+    populated.add(node.namespace);
+    if (namespace !== ALL_NAMESPACES && node.namespace !== namespace) continue;
+    keys.push(`${workload ? "w" : "p"}:${node.id}`);
+  }
+  if (namespace === ALL_NAMESPACES) {
+    for (const name of populated) keys.push(`ns:${name}`);
+  }
+  return keys;
 }
 
 function isAbortError(error: unknown): boolean {
@@ -203,19 +224,23 @@ export default function KubernetesWorkspacePage() {
     });
   };
 
-  const expandAll = () => {
-    if (!snapshot) return;
-    const next = new Set<string>();
-    for (const name of snapshot.namespaces) next.add(`ns:${name}`);
-    for (const node of snapshot.nodes) {
-      if (isWorkload(node.kind)) next.add(`w:${node.id}`);
-      if (node.kind === "Pod") next.add(`p:${node.id}`);
-    }
-    setExpanded(next);
-  };
+  // Every key the tree can expand in the current scope. The header toggle
+  // compares against these to decide whether it expands or collapses.
+  const expandable = useMemo(
+    () => (snapshot ? expandableKeys(snapshot, namespace) : []),
+    [snapshot, namespace],
+  );
+  const allExpanded = expandable.length > 0 && expandable.every((key) => expanded.has(key));
 
-  const collapseAll = () => {
-    setExpanded(new Set(namespace === ALL_NAMESPACES ? [] : [`ns:${namespace}`]));
+  const toggleAll = () => {
+    setExpanded((previous) => {
+      const next = new Set(previous);
+      for (const key of expandable) {
+        if (allExpanded) next.delete(key);
+        else next.add(key);
+      }
+      return next;
+    });
   };
 
   useEffect(() => {
@@ -381,22 +406,15 @@ export default function KubernetesWorkspacePage() {
               {pods.length} pods · {workloads.length} workloads
             </span>
             <span className="spacer" />
-            <Tooltip title="Expand all">
+            <Tooltip title={allExpanded ? "Collapse all" : "Expand all"}>
               <Button
                 type="text"
                 size="small"
-                aria-label="Expand all"
-                icon={<ExpandAltOutlined />}
-                onClick={expandAll}
-              />
-            </Tooltip>
-            <Tooltip title="Collapse all">
-              <Button
-                type="text"
-                size="small"
-                aria-label="Collapse all"
-                icon={<ShrinkOutlined />}
-                onClick={collapseAll}
+                aria-label={allExpanded ? "Collapse all" : "Expand all"}
+                aria-pressed={allExpanded}
+                icon={allExpanded ? <ShrinkOutlined /> : <ExpandAltOutlined />}
+                disabled={expandable.length === 0}
+                onClick={toggleAll}
               />
             </Tooltip>
           </div>
