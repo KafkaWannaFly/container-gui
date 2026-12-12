@@ -2068,11 +2068,28 @@ pre.logs .dim {
   position: absolute;
   inset: 0;
   overflow: auto;
+  cursor: grab;
+}
+
+.k8s-graph-scroll.panning {
+  cursor: grabbing;
+  user-select: none;
+}
+
+/* While dragging, nodes stop claiming the pointer so hover tooltips do not
+   pop up mid-pan. */
+.k8s-graph-scroll.panning .k8s-gnode {
+  pointer-events: none;
+}
+
+.k8s-graph-stage {
+  position: relative;
+  margin: 0 auto;
 }
 
 .k8s-graph {
   position: relative;
-  margin: 0 auto;
+  transform-origin: 0 0;
   background-image: radial-gradient(rgba(255, 255, 255, 0.055) 1px, transparent 1px);
   background-size: 18px 18px;
 }
