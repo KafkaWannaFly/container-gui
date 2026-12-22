@@ -697,6 +697,8 @@ pub struct KubeContainerDto {
     pub image: String,
     pub ready: bool,
     pub restarts: i32,
+    /// RFC 3339 end of the run before the latest restart.
+    pub last_restart_at: Option<String>,
     /// Running, Waiting, Terminated or Succeeded.
     pub state: String,
 }

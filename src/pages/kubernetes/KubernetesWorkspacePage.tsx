@@ -1,34 +1,26 @@
 import { useQuery } from "@tanstack/react-query";
 import { Button, Empty, Result, Select, Spin, Tooltip } from "antd";
-import { useEffect, useMemo, useState } from "react";
-import {
-  CloseOutlined,
-  ExpandAltOutlined,
-  ReloadOutlined,
-  ShrinkOutlined,
-  WarningOutlined,
-} from "../../components/icons";
+import { type ReactNode, useEffect, useMemo, useState } from "react";
+import { ExpandAltOutlined, ReloadOutlined, ShrinkOutlined, WarningOutlined } from "../../components/icons";
 import { SearchInput, useSearch } from "../../components/ui";
 import { useClusterSwitcher } from "../../hooks/useClusterSwitcher";
 import { queryKeys } from "../../lib/queryClient";
 import { getKubeSnapshot } from "../../services/tauriApi";
 import type { KubeEdgeFamily, KubeNode, KubeSnapshot } from "../../types/kubernetes";
 import KubeGraph from "./KubeGraph";
+import { KubeKindIcon } from "./KubeKindIcon";
 import KubeTree from "./KubeTree";
 import {
   ALL_NAMESPACES,
-  focusAround,
+  isPodReady,
   isWorkload,
   type KubeSelection,
-  podRestarts,
   workloadOfPod,
+  DEFAULT_KINDS,
+  KIND_ORDER,
+  kindColor,
+  kindLabel,
 } from "./model";
-
-const KIND_TOGGLES = [
-  { kind: "HPA", label: "HPA", title: "Show HorizontalPodAutoscaler" },
-  { kind: "NetworkPolicy", label: "NetPol", title: "Show NetworkPolicy" },
-  { kind: "ServiceAccount", label: "SA", title: "Show ServiceAccount" },
-];
 
 const FAMILY_LEGEND: { family: KubeEdgeFamily; label: string; title: string }[] = [
   {
@@ -49,6 +41,44 @@ const FAMILY_LEGEND: { family: KubeEdgeFamily; label: string; title: string }[] 
       "Uses — reads, mounts or authenticates with another object at runtime: ConfigMap, Secret, ServiceAccount, PVC.",
   },
 ];
+
+const ALL_FAMILIES = FAMILY_LEGEND.map((item) => item.family);
+const DEFAULT_HIDDEN_KINDS = KIND_ORDER.filter((kind) => !DEFAULT_KINDS.includes(kind));
+
+/** Bulk actions under a filter's options. */
+function filterActions<T extends string>(all: T[], defaults: T[], value: T[], onChange: (next: T[]) => void) {
+  const isDefault = value.length === defaults.length && defaults.every((item) => value.includes(item));
+  const actions = [
+    { label: "All", next: all, disabled: value.length === all.length },
+    { label: "None", next: [], disabled: value.length === 0 },
+    { label: "Reset", next: defaults, disabled: isDefault },
+  ];
+  return (menu: ReactNode) => (
+    <>
+      {menu}
+      {/* Keeps the Select focused, so the popup stays open. */}
+      <div
+        className="k8s-filter-actions"
+        role="toolbar"
+        tabIndex={-1}
+        aria-label="Selection actions"
+        onMouseDown={(event) => event.preventDefault()}
+      >
+        {actions.map((action) => (
+          <Button
+            key={action.label}
+            type="link"
+            size="small"
+            disabled={action.disabled}
+            onClick={() => onChange(action.next)}
+          >
+            {action.label}
+          </Button>
+        ))}
+      </div>
+    </>
+  );
+}
 
 function defaultNamespace(namespaces: string[], nodes: KubeNode[]): string {
   const withWorkloads = new Set(nodes.filter((node) => isWorkload(node.kind)).map((node) => node.namespace));
@@ -93,9 +123,7 @@ export default function KubernetesWorkspacePage() {
   const [namespaceChoice, setNamespaceChoice] = useState<string | null>(null);
   const [selected, setSelected] = useState<KubeSelection | null>(null);
   const [expanded, setExpanded] = useState<Set<string>>(new Set());
-  const [hiddenKinds, setHiddenKinds] = useState<Set<string>>(
-    () => new Set(["HPA", "NetworkPolicy", "ServiceAccount"]),
-  );
+  const [hiddenKinds, setHiddenKinds] = useState<Set<string>>(() => new Set(DEFAULT_HIDDEN_KINDS));
   const [hiddenFamilies, setHiddenFamilies] = useState<Set<KubeEdgeFamily>>(() => new Set());
   const search = useSearch();
   const setSearchQuery = search.setQuery;
@@ -110,7 +138,7 @@ export default function KubernetesWorkspacePage() {
   }, []);
 
   // A different cluster is a different graph: drop the namespace pick and
-  // focus so nothing carries across clusters. Adjusting state during render
+  // selection so nothing carries across clusters. Adjusting state during render
   // is React's pattern for this (rather than a cascading effect).
   const clusterKey = selection?.id ?? "";
   if (clusterKey !== lastCluster) {
@@ -159,14 +187,8 @@ export default function KubernetesWorkspacePage() {
   }
 
   // A refetch can remove the selected object (kubectl delete). Keep the
-  // selection state, but stop dimming the graph around something that no
-  // longer exists.
+  // selection state, but stop highlighting something that no longer exists.
   const activeSelection = selected && byId.has(selected.id) ? selected : null;
-
-  const focus = useMemo(() => {
-    if (!activeSelection) return null;
-    return focusAround(activeSelection.id, snapshot?.edges ?? [], byId);
-  }, [activeSelection, snapshot?.edges, byId]);
 
   const reveal = (id: string) => {
     if (!snapshot) return;
@@ -202,23 +224,33 @@ export default function KubernetesWorkspacePage() {
     });
   };
 
-  const toggleKind = (kind: string) => {
+  const shownFamilies = ALL_FAMILIES.filter((family) => !hiddenFamilies.has(family));
+  const scoped = useMemo(
+    () =>
+      (snapshot?.nodes ?? []).filter((node) => namespace === ALL_NAMESPACES || node.namespace === namespace),
+    [snapshot?.nodes, namespace],
+  );
+  // Only the types the current namespace actually has are offered.
+  const presentKinds = KIND_ORDER.filter((kind) => scoped.some((node) => node.kind === kind));
+  const shownKinds = presentKinds.filter((kind) => !hiddenKinds.has(kind));
+  const defaultKinds = presentKinds.filter((kind) => DEFAULT_KINDS.includes(kind));
+
+  const showKinds = (kinds: string[]) => {
+    // Types absent from this namespace keep their setting.
     setHiddenKinds((previous) => {
       const next = new Set(previous);
-      if (next.has(kind)) next.delete(kind);
-      else next.add(kind);
+      for (const kind of presentKinds) {
+        if (kinds.includes(kind)) next.delete(kind);
+        else next.add(kind);
+      }
       return next;
     });
-    if (selected && byId.get(selected.id)?.kind === kind) setSelected(null);
+    const selectedKind = selected ? byId.get(selected.id)?.kind : undefined;
+    if (selectedKind && !kinds.includes(selectedKind)) setSelected(null);
   };
 
-  const toggleFamily = (family: KubeEdgeFamily) => {
-    setHiddenFamilies((previous) => {
-      const next = new Set(previous);
-      if (next.has(family)) next.delete(family);
-      else next.add(family);
-      return next;
-    });
+  const showFamilies = (families: KubeEdgeFamily[]) => {
+    setHiddenFamilies(new Set(ALL_FAMILIES.filter((family) => !families.includes(family))));
   };
 
   // Every key the tree can expand in the current scope. The header toggle
@@ -248,16 +280,11 @@ export default function KubernetesWorkspacePage() {
     return () => document.removeEventListener("keydown", onKey);
   }, []);
 
-  const scoped = useMemo(
-    () =>
-      (snapshot?.nodes ?? []).filter((node) => namespace === ALL_NAMESPACES || node.namespace === namespace),
-    [snapshot?.nodes, namespace],
-  );
   const workloads = scoped.filter((node) => isWorkload(node.kind));
   const pods = scoped.filter((node) => node.kind === "Pod");
-  const running = pods.filter((node) => node.state === "Running").length;
-  const restarts = pods.reduce((sum, pod) => sum + podRestarts(pod), 0);
-  const namespaceLabel = namespace === ALL_NAMESPACES ? "all namespaces" : `namespace ${namespace}`;
+  // Completed Job pods are done, not unready.
+  const livePods = pods.filter((node) => node.state !== "Succeeded");
+  const readyPods = livePods.filter(isPodReady).length;
   const clusterLabel = selection?.name ?? "No cluster";
 
   const namespaceOptions = [
@@ -340,46 +367,53 @@ export default function KubernetesWorkspacePage() {
               </Tooltip>
             ) : null}
             <span className="spacer" />
-            <div className="k8s-legend">
-              {FAMILY_LEGEND.map((item) => (
-                <Tooltip key={item.family} title={item.title}>
-                  <button
-                    type="button"
-                    className="k8s-legend-btn"
-                    aria-pressed={!hiddenFamilies.has(item.family)}
-                    onClick={() => toggleFamily(item.family)}
-                  >
-                    <span className={`swatch ${item.family}`} />
-                    {item.label}
-                  </button>
-                </Tooltip>
-              ))}
-            </div>
-            <div className="k8s-kinds">
-              {KIND_TOGGLES.map((item) => (
-                <Tooltip key={item.kind} title={item.title}>
-                  <button
-                    type="button"
-                    className="k8s-kchip"
-                    aria-pressed={!hiddenKinds.has(item.kind)}
-                    onClick={() => toggleKind(item.kind)}
-                  >
-                    {hiddenKinds.has(item.kind) ? "+ " : "✓ "}
-                    {item.label}
-                  </button>
-                </Tooltip>
-              ))}
-            </div>
-            <Tooltip title="Clear focus">
-              <Button
-                type="text"
-                size="small"
-                aria-label="Clear focus"
-                icon={<CloseOutlined />}
-                disabled={!activeSelection}
-                onClick={() => setSelected(null)}
-              />
-            </Tooltip>
+            <Select
+              mode="multiple"
+              size="small"
+              className="k8s-filter"
+              aria-label="Relations shown"
+              value={shownFamilies}
+              onChange={showFamilies}
+              popupRender={filterActions(ALL_FAMILIES, ALL_FAMILIES, shownFamilies, showFamilies)}
+              options={FAMILY_LEGEND.map((item) => ({
+                value: item.family,
+                label: item.label,
+                title: item.title,
+              }))}
+              optionRender={(option) => (
+                <span className="k8s-filter-option">
+                  <span className={`k8s-swatch ${option.value}`} />
+                  {option.label}
+                </span>
+              )}
+              showSearch={false}
+              maxTagCount={0}
+              maxTagPlaceholder={(omitted) => `Relations ${omitted.length}/${FAMILY_LEGEND.length}`}
+              placeholder={`Relations 0/${FAMILY_LEGEND.length}`}
+              popupMatchSelectWidth={180}
+            />
+            <Select
+              mode="multiple"
+              size="small"
+              className="k8s-filter"
+              aria-label="Object types shown"
+              value={shownKinds}
+              onChange={showKinds}
+              popupRender={filterActions(presentKinds, defaultKinds, shownKinds, showKinds)}
+              options={presentKinds.map((kind) => ({ value: kind, label: kindLabel(kind) }))}
+              optionRender={(option) => (
+                <span className="k8s-filter-option">
+                  <KubeKindIcon kind={String(option.value)} color={kindColor(String(option.value))} />
+                  {option.label}
+                </span>
+              )}
+              showSearch={false}
+              maxTagCount={0}
+              maxTagPlaceholder={(omitted) => `Types ${omitted.length}/${presentKinds.length}`}
+              placeholder={`Types 0/${presentKinds.length}`}
+              popupMatchSelectWidth={240}
+              listHeight={480}
+            />
           </div>
           <div className="k8s-panel-body">
             <KubeGraph
@@ -388,7 +422,6 @@ export default function KubernetesWorkspacePage() {
               hiddenKinds={hiddenKinds}
               hiddenFamilies={hiddenFamilies}
               selectedId={activeSelection?.id ?? null}
-              focus={focus}
               onSelect={(id) => selectNode({ id, container: null })}
             />
           </div>
@@ -420,7 +453,6 @@ export default function KubernetesWorkspacePage() {
               namespaces={snapshot.namespaces}
               search={search}
               selected={activeSelection}
-              focus={focus}
               expanded={expanded}
               onToggle={toggle}
               onSelect={selectNode}
@@ -435,10 +467,16 @@ export default function KubernetesWorkspacePage() {
     <div className="k8s-page">
       <div className="k8s-head">
         <div className="k8s-title">
-          <h1>Kubernetes</h1>
           <span className="k8s-sub">
-            {clusterLabel} · {namespaceLabel}
-            {pods.length ? ` · ${running}/${pods.length} pods running · ${restarts} restarts` : ""}
+            {clusterLabel}
+            {pods.length ? (
+              <>
+                {" · "}
+                <span className={readyPods < livePods.length ? "k8s-attention" : undefined}>
+                  {readyPods}/{livePods.length} pods ready
+                </span>
+              </>
+            ) : null}
           </span>
         </div>
         <span className="spacer" />

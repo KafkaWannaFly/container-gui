@@ -5,9 +5,21 @@ import type { KubeEdge, KubeEdgeFamily, KubeNode, KubeSnapshot } from "../../typ
 import { KubeKindIcon } from "./KubeKindIcon";
 import { ALL_NAMESPACES, edgesAround, kindColor, kindLabel, relativeAge, stateColor } from "./model";
 
-type Lane = { label: string; x: number; width: number };
+type Lane = { label: string; tip: string; x: number; width: number };
 
-const LANE_LABELS = ["ENTRY", "ROUTING", "CONTROL", "RUNTIME", "DEPENDENCY"];
+const LANE_HEADINGS = [
+  { label: "ENTRY", tip: "Where outside traffic comes in: Ingress" },
+  { label: "ROUTING", tip: "A stable address that sends traffic to Pods: Service" },
+  {
+    label: "CONTROL",
+    tip: "What creates and scales Pods: Deployment, StatefulSet, DaemonSet, Job, HorizontalPodAutoscaler",
+  },
+  { label: "RUNTIME", tip: "What is actually running: Pod" },
+  {
+    label: "DEPENDENCY",
+    tip: "What Pods use or are restricted by: ConfigMap, Secret, PersistentVolumeClaim, ServiceAccount, NetworkPolicy",
+  },
+];
 /** Relative lane widths; normalized to the panel so the graph fits without a scrollbar. */
 const LANE_RATIOS = [0.14, 0.15, 0.21, 0.23, 0.18];
 const LANE_MIN_WIDTHS = [84, 92, 132, 146, 120];
@@ -23,7 +35,7 @@ function computeLanes(width: number): Lane[] {
   let x = 10;
   LANE_RATIOS.forEach((ratio, index) => {
     const laneWidth = Math.max(Math.floor((ratio / totalRatio) * usable), LANE_MIN_WIDTHS[index]);
-    lanes.push({ label: LANE_LABELS[index], x, width: laneWidth });
+    lanes.push({ ...LANE_HEADINGS[index], x, width: laneWidth });
     x += laneWidth + gap;
   });
   return lanes;
@@ -62,7 +74,7 @@ const ROW_HEIGHT: Record<string, number> = {
 };
 
 const FAMILY_COLOR: Record<KubeEdgeFamily, string> = {
-  own: "#565b63",
+  own: "var(--ash)",
   target: "var(--teal)",
   use: "var(--lav)",
 };
@@ -257,8 +269,10 @@ type GraphLayout = {
   bands: { namespace: string; y: number }[];
 };
 
+/** Extra room between the lane labels and the first objects. */
+const LANE_HEAD_GAP = 10;
 /** Breathing room above the first band, under the lane labels. */
-const BAND_TOP = 26;
+const BAND_TOP = 26 + LANE_HEAD_GAP;
 const BAND_GAP = 26;
 
 /** Split visible nodes into one group per namespace, alphabetical. */
@@ -287,7 +301,7 @@ function layoutGroups(
   banded: boolean,
 ): GraphLayout {
   if (!banded) {
-    const single = layout(groups[0]?.nodes ?? [], allEdges, lanes);
+    const single = layout(groups[0]?.nodes ?? [], allEdges, lanes, LANE_HEAD_GAP);
     return { ...single, bands: [] };
   }
   const position = new Map<string, Box>();
@@ -364,7 +378,7 @@ function NodeTip({
           })}
         </div>
       ) : null}
-      <div className="k8s-tip-hint">click to focus · Esc to clear</div>
+      <div className="k8s-tip-hint">click to select · Esc to clear</div>
     </div>
   );
 }
@@ -375,7 +389,6 @@ export default function KubeGraph({
   hiddenKinds,
   hiddenFamilies,
   selectedId,
-  focus,
   onSelect,
 }: {
   snapshot: KubeSnapshot;
@@ -383,7 +396,6 @@ export default function KubeGraph({
   hiddenKinds: Set<string>;
   hiddenFamilies: Set<KubeEdgeFamily>;
   selectedId: string | null;
-  focus: Set<string> | null;
   onSelect: (id: string) => void;
 }) {
   const [hovered, setHovered] = useState<string | null>(null);
@@ -424,6 +436,13 @@ export default function KubeGraph({
   );
 
   const hasGraph = visibleNodes.length > 0;
+
+  useEffect(() => {
+    if (!selectedId) return;
+    scrollRef.current
+      ?.querySelector(".k8s-gnode.sel")
+      ?.scrollIntoView({ block: "nearest", inline: "nearest" });
+  }, [selectedId]);
 
   useEffect(() => {
     zoomRef.current = zoom;
@@ -598,16 +617,9 @@ export default function KubeGraph({
             </defs>
             {model.edges.map(({ edge, path }) => {
               if (hiddenFamilies.has(edge.family)) return null;
-              const inFocus = focus == null || (focus.has(edge.from) && focus.has(edge.to));
               const isHovered = hovered != null && (edge.from === hovered || edge.to === hovered);
               const faded = hovered != null && !isHovered;
-              const className = [
-                "k8s-edge",
-                edge.family,
-                inFocus ? "" : "dim",
-                isHovered ? "hov" : "",
-                faded ? "fade" : "",
-              ]
+              const className = ["k8s-edge", edge.family, isHovered ? "hov" : "", faded ? "fade" : ""]
                 .filter(Boolean)
                 .join(" ");
               return (
@@ -622,9 +634,11 @@ export default function KubeGraph({
           </svg>
 
           {lanes.map((lane) => (
-            <span key={lane.label} className="k8s-lane" style={{ left: lane.x }}>
-              {lane.label}
-            </span>
+            <Tooltip key={lane.label} title={lane.tip}>
+              <span className="k8s-lane" style={{ left: lane.x, width: lane.width }}>
+                {lane.label}
+              </span>
+            </Tooltip>
           ))}
 
           {model.bands.map((band) => (
@@ -637,9 +651,7 @@ export default function KubeGraph({
             const box = model.position.get(node.id);
             if (!box) return null;
             const isSelected = selectedId === node.id;
-            const dimmed = focus != null && !focus.has(node.id);
             const selectedClass = isSelected ? " sel" : "";
-            const dimClass = dimmed ? " dim" : "";
             const hoverClass = hovered === node.id ? " hov" : "";
             return (
               <Tooltip
@@ -659,7 +671,7 @@ export default function KubeGraph({
               >
                 <button
                   type="button"
-                  className={`k8s-gnode${selectedClass}${dimClass}${hoverClass}`}
+                  className={`k8s-gnode${selectedClass}${hoverClass}`}
                   style={{ left: box.x, top: box.y, width: box.w, height: box.h }}
                   onClick={() => onSelect(node.id)}
                 >

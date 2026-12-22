@@ -1,12 +1,9 @@
-import type { KubeEdge, KubeNode } from "../../types/kubernetes";
+import type { KubeContainer, KubeEdge, KubeNode } from "../../types/kubernetes";
 
 /** Objects that own Pods and form the roots of the ownership tree. */
 export const WORKLOAD_KINDS = ["Deployment", "StatefulSet", "DaemonSet", "Job"];
 
-/** Dependency kinds that are one hop from the object they belong to. */
-const SHALLOW_KINDS = ["Pod", "ConfigMap", "Secret", "PVC", "ServiceAccount", "NetworkPolicy"];
-
-const KIND_ORDER = [
+export const KIND_ORDER = [
   "Ingress",
   "Service",
   "Deployment",
@@ -20,6 +17,38 @@ const KIND_ORDER = [
   "PVC",
   "ServiceAccount",
   "NetworkPolicy",
+];
+
+/** Restarts older than this are history, not a warning. */
+const RECENT_RESTART_MS = 10 * 60 * 1000;
+
+export function restartedRecently(container: KubeContainer): boolean {
+  if (!container.lastRestartAt) return false;
+  return Date.now() - new Date(container.lastRestartAt).getTime() < RECENT_RESTART_MS;
+}
+
+export function isPodReady(node: KubeNode): boolean {
+  const { ready, total } = podReady(node);
+  return node.state === "Running" && ready === total;
+}
+
+/**
+ * Types drawn until the user picks otherwise: what `kubectl get all` lists, plus
+ * what an app is wired to. ServiceAccount (every namespace has a `default` one)
+ * and NetworkPolicy (security policy) are opt-in.
+ */
+export const DEFAULT_KINDS = [
+  "Ingress",
+  "Service",
+  "Deployment",
+  "StatefulSet",
+  "DaemonSet",
+  "Job",
+  "HPA",
+  "Pod",
+  "ConfigMap",
+  "Secret",
+  "PVC",
 ];
 
 export function isWorkload(kind: string): boolean {
@@ -122,37 +151,6 @@ export function podReady(node: KubeNode): { ready: number; total: number } {
 
 export function podRestarts(node: KubeNode): number {
   return node.restarts ?? node.containers.reduce((sum, container) => sum + container.restarts, 0);
-}
-
-/**
- * Focus walks the graph from one node. Dependencies stay one hop away so a
- * ConfigMap never pulls in the cluster; everything else walks two hops, but
- * only continues through Pods — a workload does not drag in every Service
- * that selects it.
- */
-export function focusAround(id: string, edges: KubeEdge[], byId: Map<string, KubeNode>): Set<string> {
-  const start = byId.get(id);
-  if (!start) return new Set([id]);
-  const incident = new Map<string, string[]>();
-  for (const edge of edges) {
-    incident.set(edge.from, [...(incident.get(edge.from) ?? []), edge.to]);
-    incident.set(edge.to, [...(incident.get(edge.to) ?? []), edge.from]);
-  }
-  const depth = SHALLOW_KINDS.includes(start.kind) ? 1 : 2;
-  const set = new Set([id]);
-  let frontier = [id];
-  for (let hop = 0; hop < depth; hop += 1) {
-    const next: string[] = [];
-    for (const current of frontier) {
-      for (const other of incident.get(current) ?? []) {
-        if (set.has(other)) continue;
-        set.add(other);
-        next.push(other);
-      }
-    }
-    frontier = next.filter((other) => byId.get(other)?.kind === "Pod");
-  }
-  return set;
 }
 
 /** All edges touching a node, in a stable order. */

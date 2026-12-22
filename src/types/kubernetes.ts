@@ -63,6 +63,7 @@ export const KubeContainerSchema = z.object({
   image: z.string(),
   ready: z.boolean(),
   restarts: z.number().int(),
+  lastRestartAt: z.string().nullable(),
   state: z.string(),
 });
 export type KubeContainer = z.infer<typeof KubeContainerSchema>;

@@ -989,11 +989,11 @@ pre.logs .dim {
 }
 
 .lg-chip.warn.on {
-  background: rgba(217, 164, 65, 0.16);
+  background: color-mix(in srgb, var(--amber) 16%, transparent);
 }
 
 .lg-chip.error.on {
-  background: rgba(235, 87, 87, 0.16);
+  background: color-mix(in srgb, var(--coral) 16%, transparent);
 }
 
 .lg-chip.zero {
@@ -1301,7 +1301,7 @@ pre.logs .dim {
   padding: 6px 12px;
   font-size: 12px;
   color: var(--amber);
-  background: rgba(217, 164, 65, 0.06);
+  background: color-mix(in srgb, var(--amber) 6%, transparent);
   border-bottom: 1px solid var(--graphite);
 }
 
@@ -1719,11 +1719,11 @@ pre.logs .dim {
 }
 
 .g-near {
-  background: rgba(2, 184, 204, 0.07);
+  background: color-mix(in srgb, var(--teal) 7%, transparent);
 }
 
 .g-anchor {
-  background: rgba(2, 184, 204, 0.16);
+  background: color-mix(in srgb, var(--teal) 16%, transparent);
 }
 
 .g-split {
@@ -1805,7 +1805,7 @@ pre.logs .dim {
 }
 
 .g-ln.drift .t {
-  background: rgba(217, 164, 65, 0.12);
+  background: color-mix(in srgb, var(--amber) 12%, transparent);
 }
 
 .g-ln.drift .n {
@@ -1910,7 +1910,7 @@ pre.logs .dim {
 }
 
 .cmd-palette-item.danger.active {
-  background: rgba(235, 87, 87, 0.12);
+  background: color-mix(in srgb, var(--coral) 12%, transparent);
   color: var(--coral);
 }
 
@@ -1978,13 +1978,6 @@ pre.logs .dim {
   align-items: baseline;
   gap: 10px;
   min-width: 0;
-}
-
-.k8s-title h1 {
-  margin: 0;
-  font-size: 19px;
-  font-weight: 600;
-  color: var(--paper);
 }
 
 .k8s-sub {
@@ -2090,7 +2083,7 @@ pre.logs .dim {
 .k8s-graph {
   position: relative;
   transform-origin: 0 0;
-  background-image: radial-gradient(rgba(255, 255, 255, 0.055) 1px, transparent 1px);
+  background-image: radial-gradient(color-mix(in srgb, var(--paper) 7%, transparent) 1px, transparent 1px);
   background-size: 18px 18px;
 }
 
@@ -2104,6 +2097,7 @@ pre.logs .dim {
   color: var(--ash);
   user-select: none;
   white-space: nowrap;
+  text-align: center;
 }
 
 /* Namespace band heading when the graph shows every namespace at once. */
@@ -2137,7 +2131,7 @@ pre.logs .dim {
 }
 
 .k8s-edge.own {
-  stroke: #565b63;
+  stroke: var(--ash);
 }
 
 .k8s-edge.target {
@@ -2149,10 +2143,6 @@ pre.logs .dim {
   stroke: var(--lav);
   stroke-dasharray: 2 3;
   stroke-width: 1.3;
-}
-
-.k8s-edge.dim {
-  opacity: 0.07;
 }
 
 .k8s-edge.fade {
@@ -2171,9 +2161,9 @@ pre.logs .dim {
   column-gap: 7px;
   align-content: center;
   padding: 0 9px;
-  border: 1px solid #2c2f34;
+  border: 1px solid var(--graphite);
   border-radius: 8px;
-  background: #101112;
+  background: var(--obsidian);
   color: inherit;
   font: inherit;
   text-align: left;
@@ -2195,11 +2185,7 @@ pre.logs .dim {
 
 .k8s-gnode.sel {
   border-color: var(--lime);
-  background: #15170d;
-}
-
-.k8s-gnode.dim {
-  opacity: 0.3;
+  background: color-mix(in srgb, var(--lime) 10%, var(--carbon));
 }
 
 .k8s-gnode > svg {
@@ -2251,91 +2237,43 @@ pre.logs .dim {
   z-index: 2;
 }
 
-/* legend + kind chips */
-.k8s-legend {
-  display: flex;
-  align-items: center;
-  gap: 2px;
+/* graph view filters */
+.k8s-filter {
+  width: 150px;
 }
 
-.k8s-legend-btn {
+.k8s-filter.ant-select-multiple .ant-select-content .ant-select-selection-item {
+  margin: 0;
+  padding: 0 0 0 4px;
+  border: 0;
+  background: transparent;
+}
+
+.k8s-filter-actions {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 4px;
+  padding-top: 4px;
+  border-top: 1px solid var(--graphite);
+}
+
+.k8s-filter-option {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  height: 24px;
-  padding: 0 8px;
-  border-radius: 5px;
-  border: 1px solid transparent;
-  background: transparent;
-  color: var(--fog);
-  font-size: 11px;
-  cursor: pointer;
+  gap: 8px;
 }
 
-.k8s-legend-btn:hover {
-  background: var(--obsidian);
-  color: var(--mist);
-}
-
-.k8s-legend-btn[aria-pressed="false"] {
-  opacity: 0.35;
-}
-
-.k8s-legend-btn .swatch {
+.k8s-swatch {
   width: 16px;
-  height: 0;
-  border-top: 1.6px solid var(--fog);
-  border-radius: 2px;
+  border-top: 1.6px solid var(--ash);
 }
 
-.k8s-legend-btn .swatch.own {
-  border-color: #62666d;
+.k8s-swatch.target {
+  border-top: 1.6px dashed var(--teal);
 }
 
-.k8s-legend-btn .swatch.target {
-  border-color: var(--teal);
-  border-top-style: dashed;
-}
-
-.k8s-legend-btn .swatch.use {
-  border-color: var(--lav);
-  border-top-style: dashed;
-}
-
-.k8s-kinds {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  padding-left: 8px;
-  border-left: 1px solid var(--graphite);
-}
-
-.k8s-kchip {
-  height: 24px;
-  padding: 0 8px;
-  border-radius: 5px;
-  border: 1px dashed var(--graphite);
-  background: transparent;
-  color: var(--ash);
-  font-size: 11px;
-  white-space: nowrap;
-  cursor: pointer;
-  transition:
-    color 0.12s,
-    border-color 0.12s,
-    background-color 0.12s;
-}
-
-.k8s-kchip:hover {
-  border-color: var(--smoke);
-  color: var(--mist);
-}
-
-.k8s-kchip[aria-pressed="true"] {
-  border-style: solid;
-  border-color: var(--smoke);
-  background: rgba(255, 255, 255, 0.05);
-  color: var(--bone);
+.k8s-swatch.use {
+  border-top: 1.6px dashed var(--lav);
 }
 
 .k8s-warn {
@@ -2470,7 +2408,7 @@ pre.logs .dim {
 .k8s-tip-hint {
   margin-top: 7px;
   font-size: 10px;
-  color: #4c5158;
+  color: var(--ash);
 }
 
 /* tree */
@@ -2494,16 +2432,12 @@ pre.logs .dim {
 }
 
 .k8s-trow:hover {
-  background: rgba(255, 255, 255, 0.035);
+  background: color-mix(in srgb, var(--paper) 4%, transparent);
 }
 
 .k8s-trow.sel {
-  background: rgba(228, 242, 34, 0.08);
-  box-shadow: inset 0 0 0 1px rgba(228, 242, 34, 0.32);
-}
-
-.k8s-trow.dimmed {
-  opacity: 0.42;
+  background: color-mix(in srgb, var(--lime) 8%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--lime) 32%, transparent);
 }
 
 .k8s-trow.nsrow {
@@ -2525,7 +2459,7 @@ pre.logs .dim {
 
 .k8s-indents .g {
   width: 15px;
-  border-left: 1px solid rgba(56, 59, 63, 0.55);
+  border-left: 1px solid color-mix(in srgb, var(--smoke) 55%, transparent);
 }
 
 .k8s-chev {
@@ -2545,7 +2479,7 @@ pre.logs .dim {
 
 .k8s-chev:hover {
   color: var(--bone);
-  background: rgba(255, 255, 255, 0.05);
+  background: color-mix(in srgb, var(--paper) 5%, transparent);
 }
 
 .k8s-chev.leaf {
@@ -2593,17 +2527,26 @@ pre.logs .dim {
   padding: 0 6px;
   border-radius: 4px;
   flex: 0 0 auto;
-  background: rgba(39, 166, 68, 0.14);
-  color: #4fc96a;
+  background: color-mix(in srgb, var(--green) 14%, transparent);
+  color: var(--green);
 }
 
 .k8s-badge.warn {
-  background: rgba(217, 164, 65, 0.14);
+  background: color-mix(in srgb, var(--amber) 14%, transparent);
+  color: var(--amber);
+}
+
+.k8s-badge.muted {
+  background: color-mix(in srgb, var(--paper) 5%, transparent);
+  color: var(--ash);
+}
+
+.k8s-attention {
   color: var(--amber);
 }
 
 .k8s-badge.err {
-  background: rgba(235, 87, 87, 0.14);
+  background: color-mix(in srgb, var(--coral) 14%, transparent);
   color: var(--coral);
 }
 
@@ -2613,7 +2556,7 @@ pre.logs .dim {
   gap: 5px;
   padding: 1px 7px;
   border-radius: 5px;
-  background: rgba(255, 255, 255, 0.05);
+  background: color-mix(in srgb, var(--paper) 5%, transparent);
   color: var(--fog);
   font-size: 11px;
   font-weight: 500;

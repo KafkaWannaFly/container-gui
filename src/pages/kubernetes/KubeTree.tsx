@@ -1,5 +1,5 @@
 import { Tooltip } from "antd";
-import { type KeyboardEvent, type ReactNode, useMemo } from "react";
+import { type KeyboardEvent, type ReactNode, useEffect, useMemo, useRef } from "react";
 import { CaretRightOutlined } from "../../components/icons";
 import type { useSearch } from "../../components/ui";
 import type { KubeContainer, KubeNode, KubeSnapshot } from "../../types/kubernetes";
@@ -13,6 +13,7 @@ import {
   podReady,
   podRestarts,
   relativeAge,
+  restartedRecently,
   stateColor,
 } from "./model";
 
@@ -56,8 +57,32 @@ function Indents({ depth }: { depth: number }) {
   );
 }
 
-function Badge({ children, tone }: { children: ReactNode; tone?: "warn" | "err" }) {
-  return <span className={`k8s-badge${tone ? ` ${tone}` : ""}`}>{children}</span>;
+function Badge({
+  children,
+  tip,
+  tone,
+}: {
+  children: ReactNode;
+  tip: string;
+  tone?: "warn" | "err" | "muted";
+}) {
+  return (
+    <Tooltip title={tip}>
+      {/* The empty title stops the row's native tooltip showing over this one. */}
+      <span className={`k8s-badge${tone ? ` ${tone}` : ""}`} title="">
+        {children}
+      </span>
+    </Tooltip>
+  );
+}
+
+function restartTip(restarts: number, containers: KubeContainer[]): string {
+  const count = `${restarts} restart${restarts === 1 ? "" : "s"} since the pod was created`;
+  const last = containers
+    .map((container) => container.lastRestartAt)
+    .filter((time) => time != null)
+    .sort((a, b) => Date.parse(b) - Date.parse(a))[0];
+  return last ? `${count}, last one ${relativeAge(last)} ago` : count;
 }
 
 function matchesNode(search: ReturnType<typeof useSearch>, node: KubeNode): boolean {
@@ -82,7 +107,6 @@ export default function KubeTree({
   namespaces,
   search,
   selected,
-  focus,
   expanded,
   onToggle,
   onSelect,
@@ -92,7 +116,6 @@ export default function KubeTree({
   namespaces: string[];
   search: ReturnType<typeof useSearch>;
   selected: KubeSelection | null;
-  focus: Set<string> | null;
   expanded: Set<string>;
   onToggle: (key: string) => void;
   onSelect: (selection: KubeSelection) => void;
@@ -198,10 +221,14 @@ export default function KubeTree({
     return result;
   }, [snapshot.nodes, namespaces, namespace, search, expanded, podsOfWorkload]);
 
-  const dimmed = (id: string) => focus !== null && !focus.has(id);
+  const treeRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!selected) return;
+    treeRef.current?.querySelector(".k8s-trow.sel")?.scrollIntoView({ block: "nearest" });
+  }, [selected]);
 
   return (
-    <div className="k8s-tree" role="tree" aria-label="Kubernetes objects">
+    <div ref={treeRef} className="k8s-tree" role="tree" aria-label="Kubernetes objects">
       {rows.map((row, index) => {
         if (row.type === "namespace") {
           const open = expanded.has(`ns:${row.namespace}`);
@@ -236,7 +263,7 @@ export default function KubeTree({
           return (
             <div
               key={node.id}
-              className={`k8s-trow${selectedHere ? " sel" : ""}${dimmed(node.id) ? " dimmed" : ""}`}
+              className={`k8s-trow${selectedHere ? " sel" : ""}`}
               role="treeitem"
               aria-selected={selectedHere}
               aria-expanded={row.open}
@@ -252,7 +279,10 @@ export default function KubeTree({
               <span className="k8s-tmode">{node.kind}</span>
               <span className="k8s-tright">
                 {desired > 0 ? (
-                  <Badge tone={ready < desired ? "warn" : undefined}>
+                  <Badge
+                    tone={ready < desired ? "warn" : undefined}
+                    tip={`${ready} of ${desired} ${node.kind === "Job" ? "completions succeeded" : "replicas ready"}`}
+                  >
                     {ready}/{desired}
                   </Badge>
                 ) : null}
@@ -270,7 +300,7 @@ export default function KubeTree({
           return (
             <div
               key={pod.id}
-              className={`k8s-trow${podSelected ? " sel" : ""}${dimmed(pod.id) ? " dimmed" : ""}`}
+              className={`k8s-trow${podSelected ? " sel" : ""}`}
               role="treeitem"
               aria-selected={podSelected}
               aria-expanded={row.open}
@@ -292,9 +322,19 @@ export default function KubeTree({
               />
               <span className="k8s-tname mono">{pod.name}</span>
               <span className="k8s-tright">
-                {restarts > 0 ? <Badge tone="warn">↻ {restarts}</Badge> : null}
+                {restarts > 0 ? (
+                  <Badge
+                    tone={pod.containers.some(restartedRecently) ? "warn" : "muted"}
+                    tip={restartTip(restarts, pod.containers)}
+                  >
+                    ↻ {restarts}
+                  </Badge>
+                ) : null}
                 {ready.total > 1 ? (
-                  <Badge tone={ready.ready < ready.total ? "warn" : undefined}>
+                  <Badge
+                    tone={ready.ready < ready.total ? "warn" : undefined}
+                    tip={`${ready.ready} of ${ready.total} containers ready`}
+                  >
                     {ready.ready}/{ready.total}
                   </Badge>
                 ) : null}
@@ -308,7 +348,7 @@ export default function KubeTree({
         return (
           <div
             key={`${row.pod.id}:${row.container.name}:${index}`}
-            className={`k8s-trow${podSelected ? " sel" : ""}${dimmed(row.pod.id) ? " dimmed" : ""}`}
+            className={`k8s-trow${podSelected ? " sel" : ""}`}
             role="treeitem"
             aria-selected={podSelected}
             title={`${row.container.name} · ${row.container.image}`}
@@ -328,7 +368,14 @@ export default function KubeTree({
               <span className="k8s-tmode mono k8s-timage">{row.container.image}</span>
             </Tooltip>
             <span className="k8s-tright">
-              {row.container.restarts > 0 ? <Badge tone="warn">↻ {row.container.restarts}</Badge> : null}
+              {row.container.restarts > 0 ? (
+                <Badge
+                  tone={restartedRecently(row.container) ? "warn" : "muted"}
+                  tip={restartTip(row.container.restarts, [row.container])}
+                >
+                  ↻ {row.container.restarts}
+                </Badge>
+              ) : null}
             </span>
           </div>
         );

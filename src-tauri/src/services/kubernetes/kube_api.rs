@@ -727,6 +727,11 @@ fn pod_containers(pod: &Pod) -> Vec<KubeContainerDto> {
                             .unwrap_or_default(),
                         ready: status.is_some_and(|status| status.ready),
                         restarts: status.map(|status| status.restart_count).unwrap_or(0),
+                        last_restart_at: status
+                            .and_then(|status| status.last_state.as_ref())
+                            .and_then(|state| state.terminated.as_ref())
+                            .and_then(|terminated| terminated.finished_at.as_ref())
+                            .map(|time| time.0.to_string()),
                         state: container_state(status),
                     }
                 })
@@ -1374,6 +1379,33 @@ mod tests {
             match_labels: Some(labels(pairs)),
             match_expressions: None,
         }
+    }
+
+    #[test]
+    fn pod_containers_report_when_they_last_restarted() {
+        let pod: Pod = serde_json::from_value(serde_json::json!({
+            "spec": { "containers": [{ "name": "web" }, { "name": "sidecar" }] },
+            "status": { "containerStatuses": [{
+                "name": "web",
+                "image": "nginx",
+                "imageID": "",
+                "ready": true,
+                "restartCount": 1,
+                "lastState": { "terminated": {
+                    "exitCode": 255,
+                    "finishedAt": "2026-12-22T09:29:50Z"
+                } }
+            }] }
+        }))
+        .unwrap();
+
+        let containers = pod_containers(&pod);
+
+        assert_eq!(
+            containers[0].last_restart_at.as_deref(),
+            Some("2026-12-22T09:29:50Z")
+        );
+        assert_eq!(containers[1].last_restart_at, None);
     }
 
     #[test]
