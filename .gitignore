@@ -69,8 +69,8 @@ web_modules/
 .env
 .env.*
 !.env.example
-# test-data/.env is a fixture (fake secrets only)
-!test-data/.env
+# test-data/compose/.env is a fixture (fake secrets only)
+!test-data/compose/.env
 
 # parcel-bundler cache (https://parceljs.org/)
 .cache
@@ -170,6 +170,6 @@ rustc-ice-*.txt
 #.idea/
 
 plans/*
-test-data/backups/*
-!test-data/backups/.gitkeep
+test-data/compose/backups/*
+!test-data/compose/backups/.gitkeep
 .playwright-mcp

@@ -64,6 +64,9 @@ import {
   KubeLifecycleEventSchema,
   type KubeLifecycleRequest,
   type KubeProbeRequest,
+  type KubeSnapshot,
+  KubeSnapshotSchema,
+  type KubeSnapshotRequest,
   type KubeStatus,
   KubeStatusSchema,
 } from "../types/kubernetes";
@@ -404,6 +407,11 @@ export function listKubeClusters(includeWsl: boolean): Promise<KubeCluster[]> {
 /** Probe one cluster (or bare endpoint) with a real kube client. */
 export function probeKubeCluster(request: KubeProbeRequest): Promise<KubeStatus> {
   return call("kubernetes_probe", { request }, KubeStatusSchema);
+}
+
+/** One point-in-time object graph for the Kubernetes workspace. */
+export function getKubeSnapshot(request: KubeSnapshotRequest): Promise<KubeSnapshot> {
+  return call("kubernetes_snapshot", { request }, KubeSnapshotSchema);
 }
 
 /**

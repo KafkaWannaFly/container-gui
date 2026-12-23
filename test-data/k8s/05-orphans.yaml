@@ -1,0 +1,55 @@
+# Bare Pods with no workload controller. The tree shows them as root rows;
+# the graph still resolves the Service selector and ConfigMap reference.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: orphan-config
+  namespace: cgui-orphans
+data:
+  MODE: orphan
+  TARGET: orphan-a
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: orphan-a
+  namespace: cgui-orphans
+  labels:
+    app: orphan-a
+spec:
+  containers:
+    - name: main
+      image: registry.k8s.io/pause:3.9
+      imagePullPolicy: IfNotPresent
+      envFrom:
+        - configMapRef:
+            name: orphan-config
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: orphan-b
+  namespace: cgui-orphans
+  labels:
+    app: orphan-b
+spec:
+  containers:
+    - name: sidecar-one
+      image: registry.k8s.io/pause:3.9
+      imagePullPolicy: IfNotPresent
+    - name: sidecar-two
+      image: registry.k8s.io/pause:3.9
+      imagePullPolicy: IfNotPresent
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: orphan-svc
+  namespace: cgui-orphans
+spec:
+  selector:
+    app: orphan-a
+  ports:
+    - name: http
+      port: 80
+      targetPort: 8080

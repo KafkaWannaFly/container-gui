@@ -6,6 +6,7 @@ import { useEffect, useRef, useState } from "react";
 import type { z } from "zod";
 import { queryKeys } from "../lib/queryClient";
 import { DockerEventSchema, DockerStatusSchema } from "../types/docker";
+import { KubeChangedSchema } from "../types/kubernetes";
 
 /**
  * Subscribe to a Tauri event for the lifetime of the component. Payloads that
@@ -87,6 +88,12 @@ export function useDockerEvents(quiet = false) {
         flushInvalidations();
         break;
     }
+  });
+
+  // The backend mirrors the picked cluster with watches and signals changes
+  // (already debounced); the snapshot itself is served from that mirror.
+  useTauriEvent("kubernetes://changed", KubeChangedSchema, () => {
+    void queryClient.invalidateQueries({ queryKey: queryKeys.kubeSnapshot().slice(0, 1) });
   });
 
   useTauriEvent("docker://status", DockerStatusSchema, (status) => {

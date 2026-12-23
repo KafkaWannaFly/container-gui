@@ -989,11 +989,11 @@ pre.logs .dim {
 }
 
 .lg-chip.warn.on {
-  background: rgba(217, 164, 65, 0.16);
+  background: color-mix(in srgb, var(--amber) 16%, transparent);
 }
 
 .lg-chip.error.on {
-  background: rgba(235, 87, 87, 0.16);
+  background: color-mix(in srgb, var(--coral) 16%, transparent);
 }
 
 .lg-chip.zero {
@@ -1301,7 +1301,7 @@ pre.logs .dim {
   padding: 6px 12px;
   font-size: 12px;
   color: var(--amber);
-  background: rgba(217, 164, 65, 0.06);
+  background: color-mix(in srgb, var(--amber) 6%, transparent);
   border-bottom: 1px solid var(--graphite);
 }
 
@@ -1719,11 +1719,11 @@ pre.logs .dim {
 }
 
 .g-near {
-  background: rgba(2, 184, 204, 0.07);
+  background: color-mix(in srgb, var(--teal) 7%, transparent);
 }
 
 .g-anchor {
-  background: rgba(2, 184, 204, 0.16);
+  background: color-mix(in srgb, var(--teal) 16%, transparent);
 }
 
 .g-split {
@@ -1805,7 +1805,7 @@ pre.logs .dim {
 }
 
 .g-ln.drift .t {
-  background: rgba(217, 164, 65, 0.12);
+  background: color-mix(in srgb, var(--amber) 12%, transparent);
 }
 
 .g-ln.drift .n {
@@ -1910,7 +1910,7 @@ pre.logs .dim {
 }
 
 .cmd-palette-item.danger.active {
-  background: rgba(235, 87, 87, 0.12);
+  background: color-mix(in srgb, var(--coral) 12%, transparent);
   color: var(--coral);
 }
 
@@ -1949,6 +1949,693 @@ pre.logs .dim {
   border-top: 1px solid var(--graphite);
   background: var(--void);
   font-size: 12px;
+}
+
+/* ---------- Kubernetes workspace ---------- */
+.k8s-page {
+  height: 100%;
+  min-height: 0;
+  padding: 20px 24px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.k8s-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.k8s-head .spacer,
+.k8s-panel-head .spacer {
+  flex: 1;
+}
+
+.k8s-title {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  min-width: 0;
+}
+
+.k8s-sub {
+  color: var(--ash);
+  font-size: 12px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 52vw;
+}
+
+.k8s-workspace {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) clamp(300px, 26vw, 420px);
+  gap: 12px;
+}
+
+.k8s-panel {
+  background: var(--carbon);
+  border: 1px solid var(--graphite);
+  border-radius: 12px;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  min-width: 0;
+  overflow: hidden;
+}
+
+.k8s-graph-card {
+  grid-column: 1;
+}
+
+.k8s-tree-card {
+  grid-column: 2;
+}
+
+.k8s-panel-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  row-gap: 6px;
+  min-height: 42px;
+  padding: 6px 10px;
+  border-bottom: 1px solid var(--graphite);
+  flex: 0 0 auto;
+}
+
+.k8s-panel-head h2 {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--bone);
+}
+
+.k8s-hint {
+  font-size: 11px;
+  color: var(--ash);
+  white-space: nowrap;
+}
+
+.k8s-panel-body {
+  flex: 1;
+  min-height: 0;
+  position: relative;
+}
+
+.k8s-fill-empty {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+}
+
+/* graph */
+.k8s-graph-scroll {
+  position: absolute;
+  inset: 0;
+  overflow: auto;
+  cursor: grab;
+}
+
+.k8s-graph-scroll.panning {
+  cursor: grabbing;
+  user-select: none;
+}
+
+/* While dragging, nodes stop claiming the pointer so hover tooltips do not
+   pop up mid-pan. */
+.k8s-graph-scroll.panning .k8s-gnode {
+  pointer-events: none;
+}
+
+.k8s-graph-stage {
+  position: relative;
+  margin: 0 auto;
+}
+
+.k8s-graph {
+  position: relative;
+  transform-origin: 0 0;
+  background-image: radial-gradient(color-mix(in srgb, var(--paper) 7%, transparent) 1px, transparent 1px);
+  background-size: 18px 18px;
+}
+
+.k8s-lane {
+  position: absolute;
+  top: 4px;
+  font-size: 8.5px;
+  font-weight: 600;
+  letter-spacing: 0.13em;
+  text-transform: uppercase;
+  color: var(--ash);
+  user-select: none;
+  white-space: nowrap;
+  text-align: center;
+}
+
+/* Namespace band heading when the graph shows every namespace at once. */
+.k8s-band {
+  position: absolute;
+  left: 10px;
+  right: 10px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  color: var(--mist);
+  user-select: none;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.k8s-band::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  background: var(--graphite);
+}
+
+.k8s-edge {
+  fill: none;
+  stroke-width: 1.4;
+  transition: opacity 0.15s;
+}
+
+.k8s-edge.own {
+  stroke: var(--ash);
+}
+
+.k8s-edge.target {
+  stroke: var(--teal);
+  stroke-dasharray: 4 3;
+}
+
+.k8s-edge.use {
+  stroke: var(--lav);
+  stroke-dasharray: 2 3;
+  stroke-width: 1.3;
+}
+
+.k8s-edge.fade {
+  opacity: 0.12;
+}
+
+.k8s-edge.hov {
+  opacity: 0.95;
+}
+
+.k8s-gnode {
+  position: absolute;
+  display: grid;
+  grid-template-columns: 14px minmax(0, 1fr);
+  grid-template-rows: auto auto;
+  column-gap: 7px;
+  align-content: center;
+  padding: 0 9px;
+  border: 1px solid var(--graphite);
+  border-radius: 8px;
+  background: var(--obsidian);
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  overflow: hidden;
+  transition:
+    border-color 0.12s,
+    background-color 0.12s,
+    opacity 0.12s;
+}
+
+.k8s-frame {
+  position: absolute;
+  border: 1px solid var(--smoke);
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--paper) 2%, transparent);
+}
+
+/* The workload naming a frame: no card of its own until hovered or selected. */
+.k8s-gnode.head {
+  border-color: transparent;
+  background: transparent;
+}
+
+.k8s-gnode.head .nm {
+  font-weight: 600;
+}
+
+.k8s-gnode:hover {
+  border-color: var(--smoke);
+}
+
+.k8s-gnode.hov {
+  border-color: var(--fog);
+}
+
+.k8s-gnode.sel {
+  border-color: var(--lime);
+  background: color-mix(in srgb, var(--lime) 10%, var(--carbon));
+}
+
+.k8s-gnode > svg {
+  grid-row: 1 / span 2;
+  align-self: center;
+}
+
+.k8s-gnode .nm {
+  align-self: end;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--bone);
+  font-size: 11.5px;
+  letter-spacing: -0.013em;
+}
+
+.k8s-gnode .sub {
+  align-self: start;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--ash);
+  font-size: 10px;
+}
+
+.k8s-gnode .st {
+  position: absolute;
+  right: 8px;
+  top: 9px;
+  width: 6px;
+  height: 6px;
+  border-radius: 99px;
+}
+
+.k8s-graph-empty {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  gap: 6px;
+  padding: 24px;
+  background: var(--carbon);
+  z-index: 2;
+}
+
+/* graph view filters */
+.k8s-filter {
+  width: 150px;
+}
+
+.k8s-filter.ant-select-multiple .ant-select-content .ant-select-selection-item {
+  margin: 0;
+  padding: 0 0 0 4px;
+  border: 0;
+  background: transparent;
+}
+
+.k8s-filter-actions {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 4px;
+  padding-top: 4px;
+  border-top: 1px solid var(--graphite);
+}
+
+.k8s-filter-option {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.k8s-swatch {
+  width: 16px;
+  border-top: 1.6px solid var(--ash);
+}
+
+.k8s-swatch.target {
+  border-top: 1.6px dashed var(--teal);
+}
+
+.k8s-swatch.use {
+  border-top: 1.6px dashed var(--lav);
+}
+
+.k8s-warn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--amber);
+  font-size: 11px;
+}
+
+.k8s-warn-list {
+  max-height: 240px;
+  overflow: auto;
+  font-size: 11px;
+  line-height: 1.6;
+}
+
+/* hover card */
+.k8s-tip {
+  min-width: 210px;
+  max-width: 320px;
+}
+
+.k8s-tip-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--ash);
+}
+
+.k8s-tip-head .sw {
+  width: 7px;
+  height: 7px;
+  border-radius: 2px;
+}
+
+.k8s-tip-name {
+  margin-top: 2px;
+  font-size: 12.5px;
+  color: var(--paper);
+  overflow-wrap: anywhere;
+}
+
+.k8s-tip-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-top: 8px;
+  font-size: 11.5px;
+}
+
+.k8s-tip-row {
+  display: grid;
+  grid-template-columns: 62px minmax(0, 1fr);
+  column-gap: 8px;
+}
+
+.k8s-tip-row .k {
+  color: var(--ash);
+  font-size: 10.5px;
+}
+
+.k8s-tip-row .v {
+  color: var(--mist);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.k8s-tip-row .v.mono {
+  font-size: 11px;
+}
+
+.k8s-tip-rel {
+  margin-top: 8px;
+  padding-top: 7px;
+  border-top: 1px solid var(--graphite);
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  font-size: 10.5px;
+  color: var(--ash);
+}
+
+.k8s-tip-rel .rel {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  min-width: 0;
+}
+
+.k8s-tip-rel .fam {
+  flex: 0 0 auto;
+  width: 74px;
+  font-size: 9px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.k8s-tip-rel .fam.own {
+  color: var(--fog);
+}
+
+.k8s-tip-rel .fam.target {
+  color: var(--teal);
+}
+
+.k8s-tip-rel .fam.use {
+  color: var(--lav);
+}
+
+.k8s-tip-rel .who {
+  flex: 0 1 auto;
+  min-width: 0;
+  color: var(--mist);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.k8s-tip-rel .why {
+  flex: 0 0 auto;
+  color: var(--ash);
+  font-size: 9.5px;
+}
+
+/* tree */
+.k8s-tree {
+  position: absolute;
+  inset: 0;
+  overflow: auto;
+  padding: 6px 6px 10px;
+}
+
+.k8s-trow {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  height: 32px;
+  padding: 0 8px 0 4px;
+  border-radius: 6px;
+  position: relative;
+  color: var(--mist);
+  cursor: default;
+}
+
+.k8s-trow:hover {
+  background: color-mix(in srgb, var(--paper) 4%, transparent);
+}
+
+.k8s-trow.sel {
+  background: color-mix(in srgb, var(--lime) 8%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--lime) 32%, transparent);
+}
+
+.k8s-trow.nsrow {
+  height: 30px;
+  color: var(--fog);
+  cursor: pointer;
+}
+
+.k8s-trow.nsrow .k8s-tname {
+  color: var(--bone);
+  font-weight: 600;
+}
+
+.k8s-indents {
+  display: flex;
+  align-self: stretch;
+  flex: 0 0 auto;
+}
+
+.k8s-indents .g {
+  width: 15px;
+  border-left: 1px solid color-mix(in srgb, var(--smoke) 55%, transparent);
+}
+
+.k8s-chev {
+  width: 16px;
+  height: 16px;
+  flex: 0 0 auto;
+  border: 0;
+  background: transparent;
+  color: var(--ash);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 4px;
+  padding: 0;
+  cursor: pointer;
+}
+
+.k8s-chev:hover {
+  color: var(--bone);
+  background: color-mix(in srgb, var(--paper) 5%, transparent);
+}
+
+.k8s-chev.leaf {
+  visibility: hidden;
+}
+
+.k8s-tname {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 12.5px;
+}
+
+.k8s-tmode {
+  font-size: 11px;
+  color: var(--ash);
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.k8s-timage {
+  max-width: 45%;
+}
+
+.k8s-tright {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: 0 0 auto;
+}
+
+.k8s-tmeta {
+  font-size: 10.5px;
+  color: var(--ash);
+}
+
+.k8s-badge {
+  font-size: 10.5px;
+  font-weight: 600;
+  padding: 0 6px;
+  border-radius: 4px;
+  flex: 0 0 auto;
+  background: color-mix(in srgb, var(--green) 14%, transparent);
+  color: var(--green);
+}
+
+.k8s-badge.warn {
+  background: color-mix(in srgb, var(--amber) 14%, transparent);
+  color: var(--amber);
+}
+
+.k8s-badge.muted {
+  background: color-mix(in srgb, var(--paper) 5%, transparent);
+  color: var(--ash);
+}
+
+.k8s-attention {
+  color: var(--amber);
+}
+
+.k8s-badge.err {
+  background: color-mix(in srgb, var(--coral) 14%, transparent);
+  color: var(--coral);
+}
+
+.k8s-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 1px 7px;
+  border-radius: 5px;
+  background: color-mix(in srgb, var(--paper) 5%, transparent);
+  color: var(--fog);
+  font-size: 11px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.k8s-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 99px;
+  flex: 0 0 auto;
+}
+
+.k8s-tree-empty {
+  padding: 24px 12px;
+  text-align: center;
+  color: var(--ash);
+  font-size: 12px;
+}
+
+@media (max-width: 1400px) {
+  .k8s-graph-card .k8s-hint {
+    display: none;
+  }
+}
+
+@media (max-width: 1240px) {
+  .k8s-workspace {
+    grid-template-columns: minmax(0, 1fr) 300px;
+  }
+}
+
+@media (max-width: 980px) {
+  .k8s-page {
+    height: auto;
+  }
+
+  .k8s-workspace {
+    flex: none;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: 40vh 52vh;
+    min-height: 0;
+  }
+
+  .k8s-tree-card,
+  .k8s-graph-card {
+    grid-column: 1;
+    grid-row: auto;
+  }
+
+  .k8s-tree-card {
+    order: -1;
+  }
+
+  .k8s-sub {
+    display: none;
+  }
+}
+
+@media (max-width: 640px) {
+  .k8s-page {
+    padding: 12px;
+  }
+
+  .k8s-head .ant-input-affix-wrapper {
+    flex: 1 1 100%;
+    width: auto !important;
+  }
 }
 
 /* ---------- Aurora theme (prototypes/aurora.md) ---------- */

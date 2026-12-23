@@ -1,0 +1,47 @@
+# The smallest useful namespace: one packaged app, no storage or policy.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: hello-config
+  namespace: cgui-minimal
+data:
+  GREETING: hello
+  MODE: simple
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: hello
+  namespace: cgui-minimal
+  labels:
+    app: hello
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: hello
+  template:
+    metadata:
+      labels:
+        app: hello
+    spec:
+      containers:
+        - name: hello
+          image: registry.k8s.io/pause:3.9
+          imagePullPolicy: IfNotPresent
+          envFrom:
+            - configMapRef:
+                name: hello-config
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: hello
+  namespace: cgui-minimal
+spec:
+  selector:
+    app: hello
+  ports:
+    - name: http
+      port: 80
+      targetPort: 8080

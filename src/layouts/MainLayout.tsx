@@ -42,6 +42,7 @@ const NAV = [
   { key: "/containers", label: "Containers", icon: CodeSandboxOutlined },
   { key: "/images", label: "Images", icon: BlockOutlined },
   { key: "/volumes", label: "Volumes", icon: HddOutlined },
+  { key: "/kubernetes", label: "Kubernetes", icon: KubernetesGlyph },
   { key: "/settings", label: "Settings", icon: SettingOutlined },
 ];
 
@@ -316,10 +317,14 @@ export default function MainLayout() {
   });
 
   const standby = isError || (status != null && status.state === "standby");
-  // Preferences hosts the backend switcher, so it must stay reachable while Docker is down.
-  const preferences = `/${location.pathname.split("/")[1] ?? ""}` === "/settings";
-  const showStandby = standby && !preferences;
-  const showSpinner = status == null && !preferences;
+  // Preferences hosts the backend switcher, so it must stay reachable while
+  // Docker is down. The Kubernetes workspace is cluster-scoped too — it must
+  // not be hidden behind the Docker engine's standby screen.
+  const section = `/${location.pathname.split("/")[1] ?? ""}`;
+  const preferences = section === "/settings";
+  const appScoped = preferences || section === "/kubernetes";
+  const showStandby = standby && !appScoped;
+  const showSpinner = status == null && !appScoped;
 
   // The settings dropdown can pick an endpoint whose engine is down; the
   // session then targets the pick in standby. The bar shows the pick and,

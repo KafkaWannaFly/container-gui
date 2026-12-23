@@ -26,7 +26,7 @@ import {
   SearchOutlined,
   SettingOutlined,
 } from "./icons";
-import { Mono } from "./ui";
+import { KubernetesGlyph, Mono } from "./ui";
 
 export default function CommandPalette() {
   const open = useCommandPaletteStore((state) => state.open);
@@ -235,6 +235,14 @@ export default function CommandPalette() {
         keywords: "navigation page volumes list storage",
         icon: <HddOutlined />,
         action: () => navigate("/volumes"),
+      },
+      {
+        id: "nav.kubernetes",
+        group: "Navigation",
+        label: "Go to Kubernetes",
+        keywords: "navigation page kubernetes k8s cluster pods",
+        icon: <KubernetesGlyph />,
+        action: () => navigate("/kubernetes"),
       },
       {
         id: "nav.settings",

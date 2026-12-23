@@ -144,6 +144,7 @@ pub fn run() {
             commands::provision::install_engine,
             commands::kubernetes::kubernetes_clusters,
             commands::kubernetes::kubernetes_probe,
+            commands::kubernetes::kubernetes_snapshot,
             commands::kubernetes::kubernetes_lifecycle,
             commands::settings::set_close_to_tray,
             commands::settings::set_autostart,

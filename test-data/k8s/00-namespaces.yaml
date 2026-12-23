@@ -1,0 +1,46 @@
+# Kubernetes workspace fixtures.
+#
+# Five namespaces, smallest to largest, so the tree/graph can be exercised
+# against empty, orphan-only, small, realistic and dense clusters:
+#
+#   cgui-empty     no objects at all
+#   cgui-orphans   bare Pods only (no workload owner)
+#   cgui-minimal   a Deployment + Service + ConfigMap
+#   cgui-standard  a normal app (workloads, routing, config, storage, policy)
+#   cgui-busy      every supported family, many objects, degrading states
+#
+# Apply with `make k8s-up` (or `kubectl apply -f test-data/k8s`).
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: cgui-empty
+  labels:
+    cgui.test/scope: empty
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: cgui-orphans
+  labels:
+    cgui.test/scope: orphans
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: cgui-minimal
+  labels:
+    cgui.test/scope: minimal
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: cgui-standard
+  labels:
+    cgui.test/scope: standard
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: cgui-busy
+  labels:
+    cgui.test/scope: busy

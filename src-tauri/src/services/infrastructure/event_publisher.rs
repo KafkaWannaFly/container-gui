@@ -9,6 +9,8 @@ pub trait IEventPublisher: Send + Sync {
     fn status(&self, status: &DockerStatusDto);
     /// `docker://event`: an engine resource changed.
     fn engine_event(&self, event: &DockerEventDto);
+    /// `kubernetes://changed`: objects in the watched cluster changed.
+    fn kube_changed(&self);
 }
 
 #[derive(bon::Builder)]
@@ -23,5 +25,9 @@ impl IEventPublisher for TauriEventPublisher {
 
     fn engine_event(&self, event: &DockerEventDto) {
         let _ = self.app.emit("docker://event", event);
+    }
+
+    fn kube_changed(&self) {
+        let _ = self.app.emit("kubernetes://changed", ());
     }
 }

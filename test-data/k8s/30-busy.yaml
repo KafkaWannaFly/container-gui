@@ -1,0 +1,1064 @@
+# Dense namespace: every supported family, many edges, and the awkward states
+# the UI must survive (ImagePullBackOff, CrashLoopBackOff, unschedulable Pod,
+# scaled-to-zero workload, Pending PVC, empty Service, missing Ingress backend).
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: frontend-config
+  namespace: cgui-busy
+data:
+  app.js: "console.log('frontend')"
+  theme: dark
+  locale: en
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: checkout-config
+  namespace: cgui-busy
+data:
+  checkout.yaml: "currency: eur"
+  timeout: "30s"
+  retries: "3"
+  log-level: info
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: catalog-config
+  namespace: cgui-busy
+data:
+  page-size: "24"
+  currency: eur
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: search-config
+  namespace: cgui-busy
+data:
+  engine: "fixture"
+  page-size: "10"
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: payments-config
+  namespace: cgui-busy
+data:
+  provider: "fixture-pay"
+  timeout: "20s"
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: notifications-config
+  namespace: cgui-busy
+data:
+  channel: email
+  from: "noreply@cgui.test"
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: shared-flags
+  namespace: cgui-busy
+data:
+  REGION: eu-west
+  TELEMETRY: "true"
+  LOG_FORMAT: json
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: very-long-configuration-name-for-the-checkout-service
+  namespace: cgui-busy
+data:
+  feature-a: "on"
+  feature-b: "off"
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: unused-config-a
+  namespace: cgui-busy
+data:
+  NOTE: "nothing references this ConfigMap"
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: unused-config-b
+  namespace: cgui-busy
+data:
+  NOTE: "nothing references this ConfigMap either"
+---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: checkout-secret
+  namespace: cgui-busy
+type: Opaque
+stringData:
+  api-key: fixture-checkout-key
+  webhook-secret: fixture-webhook
+---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: catalog-secret
+  namespace: cgui-busy
+type: Opaque
+stringData:
+  api-key: fixture-catalog-key
+  index-token: fixture-index
+---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: db-credentials
+  namespace: cgui-busy
+type: Opaque
+stringData:
+  username: cgui
+  password: cgui-test-password
+---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: registry-credentials
+  namespace: cgui-busy
+type: kubernetes.io/dockerconfigjson
+stringData:
+  .dockerconfigjson: '{"auths":{"registry.cgui.test":{"username":"test","password":"test","auth":"dGVzdDp0ZXN0"}}}'
+---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: unused-secret
+  namespace: cgui-busy
+type: Opaque
+stringData:
+  NOTE: "nothing references this Secret"
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: frontend
+  namespace: cgui-busy
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: backend
+  namespace: cgui-busy
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: batch
+  namespace: cgui-busy
+automountServiceAccountToken: false
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: cache-data
+  namespace: cgui-busy
+spec:
+  accessModes: ["ReadWriteOnce"]
+  resources:
+    requests:
+      storage: 1Gi
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: db-data
+  namespace: cgui-busy
+spec:
+  accessModes: ["ReadWriteOnce"]
+  resources:
+    requests:
+      storage: 2Gi
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: media-data
+  namespace: cgui-busy
+spec:
+  accessModes: ["ReadWriteOnce"]
+  resources:
+    requests:
+      storage: 5Gi
+---
+# No class by this name: the claim intentionally stays Pending.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: archive-data
+  namespace: cgui-busy
+spec:
+  storageClassName: cgui-missing-class
+  accessModes: ["ReadWriteOnce"]
+  resources:
+    requests:
+      storage: 1Gi
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: frontend
+  namespace: cgui-busy
+  labels:
+    app: frontend
+spec:
+  replicas: 3
+  selector:
+    matchLabels:
+      app: frontend
+  template:
+    metadata:
+      labels:
+        app: frontend
+    spec:
+      serviceAccountName: frontend
+      containers:
+        - name: frontend
+          image: registry.k8s.io/pause:3.9
+          imagePullPolicy: IfNotPresent
+          envFrom:
+            - configMapRef:
+                name: frontend-config
+            - configMapRef:
+                name: shared-flags
+          volumeMounts:
+            - name: frontend-config
+              mountPath: /etc/frontend
+      volumes:
+        - name: frontend-config
+          configMap:
+            name: frontend-config
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: checkout
+  namespace: cgui-busy
+  labels:
+    app: checkout
+spec:
+  replicas: 3
+  selector:
+    matchLabels:
+      app: checkout
+  template:
+    metadata:
+      labels:
+        app: checkout
+    spec:
+      serviceAccountName: backend
+      initContainers:
+        - name: prepare
+          image: busybox:1.36
+          imagePullPolicy: IfNotPresent
+          command: ["sh", "-c", "echo preparing checkout; sleep 1"]
+          envFrom:
+            - configMapRef:
+                name: checkout-config
+      containers:
+        - name: checkout
+          image: registry.k8s.io/pause:3.9
+          imagePullPolicy: IfNotPresent
+          envFrom:
+            - configMapRef:
+                name: checkout-config
+            - configMapRef:
+                name: shared-flags
+          env:
+            - name: CHECKOUT_API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: checkout-secret
+                  key: api-key
+          volumeMounts:
+            - name: long-config
+              mountPath: /etc/checkout
+        - name: worker
+          image: registry.k8s.io/pause:3.9
+          imagePullPolicy: IfNotPresent
+          envFrom:
+            - configMapRef:
+                name: shared-flags
+      volumes:
+        - name: long-config
+          configMap:
+            name: very-long-configuration-name-for-the-checkout-service
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: catalog
+  namespace: cgui-busy
+  labels:
+    app: catalog
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: catalog
+  template:
+    metadata:
+      labels:
+        app: catalog
+    spec:
+      serviceAccountName: backend
+      containers:
+        - name: catalog
+          image: registry.k8s.io/pause:3.9
+          imagePullPolicy: IfNotPresent
+          envFrom:
+            - configMapRef:
+                name: catalog-config
+          env:
+            - name: CATALOG_API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: catalog-secret
+                  key: api-key
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: search
+  namespace: cgui-busy
+  labels:
+    app: search
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: search
+  template:
+    metadata:
+      labels:
+        app: search
+    spec:
+      containers:
+        - name: search
+          image: registry.k8s.io/pause:3.9
+          imagePullPolicy: IfNotPresent
+          envFrom:
+            - configMapRef:
+                name: search-config
+            - configMapRef:
+                name: shared-flags
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: payments
+  namespace: cgui-busy
+  labels:
+    app: payments
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: payments
+  template:
+    metadata:
+      labels:
+        app: payments
+    spec:
+      containers:
+        - name: payments
+          image: registry.k8s.io/pause:3.9
+          imagePullPolicy: IfNotPresent
+          envFrom:
+            - configMapRef:
+                name: payments-config
+          env:
+            - name: PAYMENT_API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: checkout-secret
+                  key: api-key
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: notifications
+  namespace: cgui-busy
+  labels:
+    app: notifications
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: notifications
+  template:
+    metadata:
+      labels:
+        app: notifications
+    spec:
+      containers:
+        - name: notifications
+          image: registry.k8s.io/pause:3.9
+          imagePullPolicy: IfNotPresent
+          envFrom:
+            - configMapRef:
+                name: notifications-config
+---
+# Scaled to zero: the workload exists, but it owns no Pods.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: reports
+  namespace: cgui-busy
+  labels:
+    app: reports
+spec:
+  replicas: 0
+  selector:
+    matchLabels:
+      app: reports
+  template:
+    metadata:
+      labels:
+        app: reports
+    spec:
+      containers:
+        - name: reports
+          image: registry.k8s.io/pause:3.9
+          imagePullPolicy: IfNotPresent
+          envFrom:
+            - configMapRef:
+                name: unused-config-a
+---
+# Image never resolves: the Pod reaches ImagePullBackOff.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: broken-image
+  namespace: cgui-busy
+  labels:
+    app: broken-image
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: broken-image
+  template:
+    metadata:
+      labels:
+        app: broken-image
+    spec:
+      containers:
+        - name: missing
+          image: registry.invalid/cgui/missing:1.0
+          imagePullPolicy: Always
+---
+# Exits immediately: restart count climbs in the tree.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: crashloop
+  namespace: cgui-busy
+  labels:
+    app: crashloop
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: crashloop
+  template:
+    metadata:
+      labels:
+        app: crashloop
+    spec:
+      containers:
+        - name: crashing
+          image: busybox:1.36
+          imagePullPolicy: IfNotPresent
+          command: ["sh", "-c", "echo boom; exit 1"]
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: db
+  namespace: cgui-busy
+  labels:
+    app: db
+spec:
+  serviceName: db
+  replicas: 1
+  selector:
+    matchLabels:
+      app: db
+  template:
+    metadata:
+      labels:
+        app: db
+    spec:
+      containers:
+        - name: db
+          image: registry.k8s.io/pause:3.9
+          imagePullPolicy: IfNotPresent
+          envFrom:
+            - secretRef:
+                name: db-credentials
+          volumeMounts:
+            - name: data
+              mountPath: /var/lib/db
+      volumes:
+        - name: data
+          persistentVolumeClaim:
+            claimName: db-data
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: cache
+  namespace: cgui-busy
+  labels:
+    app: cache
+spec:
+  serviceName: cache
+  replicas: 1
+  selector:
+    matchLabels:
+      app: cache
+  template:
+    metadata:
+      labels:
+        app: cache
+    spec:
+      containers:
+        - name: cache
+          image: registry.k8s.io/pause:3.9
+          imagePullPolicy: IfNotPresent
+          volumeMounts:
+            - name: data
+              mountPath: /data
+      volumes:
+        - name: data
+          persistentVolumeClaim:
+            claimName: cache-data
+---
+apiVersion: apps/v1
+kind: DaemonSet
+metadata:
+  name: agent
+  namespace: cgui-busy
+  labels:
+    app: agent
+spec:
+  selector:
+    matchLabels:
+      app: agent
+  template:
+    metadata:
+      labels:
+        app: agent
+    spec:
+      containers:
+        - name: agent
+          image: registry.k8s.io/pause:3.9
+          imagePullPolicy: IfNotPresent
+          envFrom:
+            - configMapRef:
+                name: shared-flags
+---
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: backfill
+  namespace: cgui-busy
+  labels:
+    app: backfill
+spec:
+  backoffLimit: 0
+  ttlSecondsAfterFinished: 3600
+  template:
+    metadata:
+      labels:
+        app: backfill
+    spec:
+      restartPolicy: Never
+      serviceAccountName: batch
+      containers:
+        - name: backfill
+          image: busybox:1.36
+          imagePullPolicy: IfNotPresent
+          command: ["sh", "-c", "echo backfill done; sleep 1"]
+---
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: failing-job
+  namespace: cgui-busy
+  labels:
+    app: failing-job
+spec:
+  backoffLimit: 0
+  ttlSecondsAfterFinished: 3600
+  template:
+    metadata:
+      labels:
+        app: failing-job
+    spec:
+      restartPolicy: Never
+      containers:
+        - name: failing
+          image: busybox:1.36
+          imagePullPolicy: IfNotPresent
+          command: ["sh", "-c", "echo failing job; exit 1"]
+---
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: nightly
+  namespace: cgui-busy
+spec:
+  schedule: "*/1 * * * *"
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 1
+  failedJobsHistoryLimit: 1
+  jobTemplate:
+    spec:
+      backoffLimit: 0
+      ttlSecondsAfterFinished: 300
+      template:
+        metadata:
+          labels:
+            app: nightly
+        spec:
+          restartPolicy: OnFailure
+          containers:
+            - name: tick
+              image: busybox:1.36
+              imagePullPolicy: IfNotPresent
+              command: ["sh", "-c", "date; echo tick"]
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: debug
+  namespace: cgui-busy
+  labels:
+    app: debug
+spec:
+  serviceAccountName: backend
+  containers:
+    - name: debug
+      image: registry.k8s.io/pause:3.9
+      imagePullPolicy: IfNotPresent
+---
+# Multi-container Pod with an init container and references to shared objects.
+apiVersion: v1
+kind: Pod
+metadata:
+  name: init-demo
+  namespace: cgui-busy
+  labels:
+    app: init-demo
+spec:
+  serviceAccountName: backend
+  initContainers:
+    - name: init
+      image: busybox:1.36
+      imagePullPolicy: IfNotPresent
+      command: ["sh", "-c", "echo init-demo"]
+      envFrom:
+        - configMapRef:
+            name: shared-flags
+  containers:
+    - name: app
+      image: registry.k8s.io/pause:3.9
+      imagePullPolicy: IfNotPresent
+      envFrom:
+        - configMapRef:
+            name: shared-flags
+      volumeMounts:
+        - name: config
+          mountPath: /etc/init-demo
+    - name: sidecar
+      image: registry.k8s.io/pause:3.9
+      imagePullPolicy: IfNotPresent
+  volumes:
+    - name: config
+      configMap:
+        name: payments-config
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: pending-large
+  namespace: cgui-busy
+  labels:
+    app: pending-large
+spec:
+  containers:
+    - name: main
+      image: registry.k8s.io/pause:3.9
+      imagePullPolicy: IfNotPresent
+      resources:
+        requests:
+          cpu: "100"
+          memory: 128Mi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: frontend
+  namespace: cgui-busy
+spec:
+  selector:
+    app: frontend
+  ports:
+    - name: http
+      port: 80
+      targetPort: 8080
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: checkout
+  namespace: cgui-busy
+spec:
+  selector:
+    app: checkout
+  ports:
+    - name: http
+      port: 80
+      targetPort: 8080
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: catalog
+  namespace: cgui-busy
+spec:
+  selector:
+    app: catalog
+  ports:
+    - name: http
+      port: 80
+      targetPort: 8080
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: search
+  namespace: cgui-busy
+spec:
+  selector:
+    app: search
+  ports:
+    - name: http
+      port: 80
+      targetPort: 8080
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: payments
+  namespace: cgui-busy
+spec:
+  selector:
+    app: payments
+  ports:
+    - name: http
+      port: 80
+      targetPort: 8080
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: notifications
+  namespace: cgui-busy
+spec:
+  selector:
+    app: notifications
+  ports:
+    - name: http
+      port: 80
+      targetPort: 8080
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: db
+  namespace: cgui-busy
+spec:
+  clusterIP: None
+  selector:
+    app: db
+  ports:
+    - name: db
+      port: 5432
+      targetPort: 5432
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: cache
+  namespace: cgui-busy
+spec:
+  clusterIP: None
+  selector:
+    app: cache
+  ports:
+    - name: cache
+      port: 6379
+      targetPort: 6379
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: frontend-lb
+  namespace: cgui-busy
+spec:
+  type: LoadBalancer
+  selector:
+    app: frontend
+  ports:
+    - name: http
+      port: 80
+      targetPort: 8080
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: frontend-nodeport
+  namespace: cgui-busy
+spec:
+  type: NodePort
+  selector:
+    app: frontend
+  ports:
+    - name: http
+      port: 80
+      targetPort: 8080
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: external-db
+  namespace: cgui-busy
+spec:
+  type: ExternalName
+  externalName: db.example.com
+---
+# Selector matches no Pods; endpoints stay 0/0.
+apiVersion: v1
+kind: Service
+metadata:
+  name: media
+  namespace: cgui-busy
+spec:
+  selector:
+    app: media
+  ports:
+    - name: http
+      port: 80
+      targetPort: 8080
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: debug
+  namespace: cgui-busy
+spec:
+  selector:
+    app: debug
+  ports:
+    - name: debug
+      port: 9000
+      targetPort: 9000
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: public
+  namespace: cgui-busy
+spec:
+  ingressClassName: nginx
+  defaultBackend:
+    service:
+      name: frontend
+      port:
+        number: 80
+  rules:
+    - host: shop.cgui.test
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: frontend
+                port:
+                  number: 80
+          - path: /checkout
+            pathType: Prefix
+            backend:
+              service:
+                name: checkout
+                port:
+                  number: 80
+          - path: /catalog
+            pathType: Prefix
+            backend:
+              service:
+                name: catalog
+                port:
+                  number: 80
+          - path: /missing
+            pathType: Prefix
+            backend:
+              service:
+                name: missing-service
+                port:
+                  number: 80
+    - host: admin.cgui.test
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: frontend
+                port:
+                  number: 80
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: api
+  namespace: cgui-busy
+spec:
+  ingressClassName: traefik
+  rules:
+    - host: api.cgui.test
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: checkout
+                port:
+                  number: 80
+---
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: frontend
+  namespace: cgui-busy
+spec:
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: frontend
+  minReplicas: 2
+  maxReplicas: 6
+  metrics:
+    - type: Resource
+      resource:
+        name: cpu
+        target:
+          type: Utilization
+          averageUtilization: 75
+---
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: checkout
+  namespace: cgui-busy
+spec:
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: checkout
+  minReplicas: 2
+  maxReplicas: 4
+  metrics:
+    - type: Resource
+      resource:
+        name: cpu
+        target:
+          type: Utilization
+          averageUtilization: 70
+---
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: db
+  namespace: cgui-busy
+spec:
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: StatefulSet
+    name: db
+  minReplicas: 1
+  maxReplicas: 3
+  metrics:
+    - type: Resource
+      resource:
+        name: cpu
+        target:
+          type: Utilization
+          averageUtilization: 80
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: frontend-allow
+  namespace: cgui-busy
+spec:
+  podSelector:
+    matchLabels:
+      app: frontend
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              app: checkout
+---
+# Selects two kinds of Pods through matchExpressions, not matchLabels.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: backend-policy
+  namespace: cgui-busy
+spec:
+  podSelector:
+    matchExpressions:
+      - key: app
+        operator: In
+        values: [checkout, catalog]
+  policyTypes: [Ingress, Egress]
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              app: frontend
+  egress:
+    - to:
+        - podSelector:
+            matchLabels:
+              app: db
+---
+# Empty podSelector means every Pod in the namespace is selected.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: default-deny
+  namespace: cgui-busy
+spec:
+  podSelector: {}
+  policyTypes: [Ingress]
