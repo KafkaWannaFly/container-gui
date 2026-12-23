@@ -2175,6 +2175,23 @@ pre.logs .dim {
     opacity 0.12s;
 }
 
+.k8s-frame {
+  position: absolute;
+  border: 1px solid var(--smoke);
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--paper) 2%, transparent);
+}
+
+/* The workload naming a frame: no card of its own until hovered or selected. */
+.k8s-gnode.head {
+  border-color: transparent;
+  background: transparent;
+}
+
+.k8s-gnode.head .nm {
+  font-weight: 600;
+}
+
 .k8s-gnode:hover {
   border-color: var(--smoke);
 }

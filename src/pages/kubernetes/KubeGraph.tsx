@@ -11,25 +11,24 @@ const LANE_HEADINGS = [
   { label: "ENTRY", tip: "Where outside traffic comes in: Ingress" },
   { label: "ROUTING", tip: "A stable address that sends traffic to Pods: Service" },
   {
-    label: "CONTROL",
-    tip: "What creates and scales Pods: Deployment, StatefulSet, DaemonSet, Job, HorizontalPodAutoscaler",
+    label: "WORKLOAD",
+    tip: "What runs, framed by what manages it: Deployment, StatefulSet, DaemonSet and Job around their Pods, plus HorizontalPodAutoscaler",
   },
-  { label: "RUNTIME", tip: "What is actually running: Pod" },
   {
     label: "DEPENDENCY",
     tip: "What Pods use or are restricted by: ConfigMap, Secret, PersistentVolumeClaim, ServiceAccount, NetworkPolicy",
   },
 ];
 /** Relative lane widths; normalized to the panel so the graph fits without a scrollbar. */
-const LANE_RATIOS = [0.14, 0.15, 0.21, 0.23, 0.18];
-const LANE_MIN_WIDTHS = [80, 80, 112, 128, 100];
+const LANE_RATIOS = [0.17, 0.18, 0.34, 0.22];
+const LANE_MIN_WIDTHS = [80, 80, 160, 100];
 
 function computeLanes(width: number): Lane[] {
   const gap = Math.max(32, Math.min(56, width * 0.047));
   // Leave a small right gutter so subpixel rounding never creates a
   // horizontal scrollbar just for one or two pixels.
   const target = width * 0.97;
-  const usable = Math.max(0, target - 10 - 16 - gap * 4);
+  const usable = Math.max(0, target - 10 - 16 - gap * (LANE_RATIOS.length - 1));
   const totalRatio = LANE_RATIOS.reduce((sum, ratio) => sum + ratio, 0);
   const lanes: Lane[] = [];
   let x = 10;
@@ -49,12 +48,12 @@ const LANE_OF: Record<string, number> = {
   DaemonSet: 2,
   Job: 2,
   HPA: 2,
-  Pod: 3,
-  ConfigMap: 4,
-  Secret: 4,
-  PVC: 4,
-  ServiceAccount: 4,
-  NetworkPolicy: 4,
+  Pod: 2,
+  ConfigMap: 3,
+  Secret: 3,
+  PVC: 3,
+  ServiceAccount: 3,
+  NetworkPolicy: 3,
 };
 
 const ROW_HEIGHT: Record<string, number> = {
@@ -98,6 +97,8 @@ const MAX_ZOOM = 2.5;
 const PAN_THRESHOLD = 4;
 /** Vertical space between neighbouring objects in a lane. */
 const NODE_GAP = 16;
+/** Space inside a workload frame, around and between its Pods. */
+const FRAME_PAD = 6;
 
 function clampZoom(value: number): number {
   return Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, value));
@@ -114,20 +115,40 @@ function rowHeight(kind: string): number {
 }
 
 function laneOf(kind: string): number {
-  return LANE_OF[kind] ?? 4;
+  return LANE_OF[kind] ?? 3;
 }
 
 function truncate(value: string, max: number): string {
   return value.length > max ? `${value.slice(0, max - 1)}…` : value;
 }
 
-function layout(
-  nodes: KubeNode[],
-  allEdges: KubeEdge[],
-  lanes: Lane[],
-  top = 0,
-): { position: Map<string, Box>; edges: { edge: KubeEdge; path: string }[]; width: number; height: number } {
-  const ids = new Set(nodes.map((node) => node.id));
+/**
+ * A relation every Pod of a frame shares is drawn once, to the frame. Anything
+ * only some Pods have keeps its own line. Ownership is the frame itself.
+ */
+function bundleEdges(edges: KubeEdge[], frames: Map<string, string[]>, frameOf: Map<string, string>) {
+  const keyOf = (edge: KubeEdge) => {
+    const from = frameOf.get(edge.from);
+    const to = frameOf.get(edge.to);
+    return `${edge.family}:${from ?? edge.from}:${to ?? edge.to}`;
+  };
+  const counts = new Map<string, number>();
+  for (const edge of edges) counts.set(keyOf(edge), (counts.get(keyOf(edge)) ?? 0) + 1);
+  const drawn = new Map<string, KubeEdge>();
+  for (const edge of edges) {
+    if (edge.family === "own" && frameOf.get(edge.to) === edge.from) continue;
+    const frame = frameOf.get(edge.from) ?? frameOf.get(edge.to);
+    const shared = frame != null && counts.get(keyOf(edge)) === frames.get(frame)?.length;
+    const next = shared
+      ? { ...edge, from: frameOf.get(edge.from) ?? edge.from, to: frameOf.get(edge.to) ?? edge.to }
+      : edge;
+    drawn.set(`${next.from}:${next.to}:${next.family}`, next);
+  }
+  return [...drawn.values()];
+}
+
+function layout(nodes: KubeNode[], allEdges: KubeEdge[], lanes: Lane[], top = 0): Block {
+  const byId = new Map(nodes.map((node) => [node.id, node]));
   const position = new Map<string, Box>();
   const want = new Map<string, number | null>();
 
@@ -135,14 +156,10 @@ function layout(
     const box = position.get(id);
     return box ? box.y + box.h / 2 : null;
   };
-  const neighbors = (id: string): string[] =>
-    allEdges
-      .filter((edge) => edge.from === id || edge.to === id)
-      .map((edge) => (edge.from === id ? edge.to : edge.from))
-      .filter((other) => ids.has(other));
   const meanCenter = (id: string): number | null => {
-    const centers = neighbors(id)
-      .map(center)
+    const centers = allEdges
+      .filter((edge) => edge.from === id || edge.to === id)
+      .map((edge) => center(edge.from === id ? edge.to : edge.from))
       .filter((value): value is number => value != null);
     return centers.length ? mean(centers) : null;
   };
@@ -173,67 +190,57 @@ function layout(
     }
   };
 
-  // Runtime lane first: Pods anchor every other lane.
-  const ownerOf = new Map<string, string>();
+  const frames = new Map<string, string[]>();
+  const frameOf = new Map<string, string>();
   for (const edge of allEdges) {
-    if (edge.family === "own") ownerOf.set(edge.to, edge.from);
-  }
-  const pods = nodes
-    .filter((node) => node.kind === "Pod")
-    .sort((a, b) => {
-      const oa = ownerOf.get(a.id) ?? "~";
-      const ob = ownerOf.get(b.id) ?? "~";
-      return oa.localeCompare(ob) || a.name.localeCompare(b.name);
-    });
-  let y = top + 30;
-  let previousOwner: string | null = null;
-  for (const pod of pods) {
-    const owner = ownerOf.get(pod.id) ?? null;
-    if (previousOwner !== null && owner !== previousOwner) y += 14;
-    position.set(pod.id, {
-      x: lanes[3].x,
-      y,
-      w: lanes[3].width,
-      h: rowHeight("Pod"),
-    });
-    y += rowHeight("Pod") + NODE_GAP;
-    previousOwner = owner;
+    if (edge.family !== "own" || !byId.has(edge.from) || byId.get(edge.to)?.kind !== "Pod") continue;
+    frames.set(edge.from, [...(frames.get(edge.from) ?? []), edge.to]);
+    frameOf.set(edge.to, edge.from);
   }
 
-  // Control lane: workloads sit on their Pods; HPA sits just below its target.
-  const control = nodes.filter((node) => laneOf(node.kind) === 2);
-  const owners = control.filter((node) => node.kind !== "HPA");
-  const controllers = control.filter((node) => node.kind === "HPA");
-  for (const node of owners) setWant(node, meanCenter(node.id));
-  // Place owners provisionally so an HPA can anchor below its target; the
-  // lane pass below then resolves overlaps without losing that anchor.
-  for (const node of owners) {
-    const desired = want.get(node.id);
-    position.set(node.id, {
-      x: lanes[2].x,
-      y: desired ?? top + 30,
-      w: lanes[2].width,
-      h: rowHeight(node.kind),
-    });
+  // Workload lane first: it anchors every other lane. Each workload is followed
+  // by its HPA, then come the Pods nothing manages.
+  const byName = (a: KubeNode, b: KubeNode) => a.name.localeCompare(b.name);
+  const column = nodes.filter((node) => laneOf(node.kind) === 2);
+  const scaledBy = (id: string) =>
+    column.filter(
+      (node) => node.kind === "HPA" && allEdges.some((edge) => edge.from === node.id && edge.to === id),
+    );
+  const workloads = column.filter((node) => node.kind !== "Pod" && node.kind !== "HPA").sort(byName);
+  const units = [
+    ...workloads.flatMap((node) => [node, ...scaledBy(node.id)]),
+    ...column.filter((node) => node.kind === "Pod" && !frameOf.has(node.id)).sort(byName),
+  ];
+  const placed = new Set(units);
+  units.push(...column.filter((node) => node.kind === "HPA" && !placed.has(node)).sort(byName));
+
+  const { x, width: laneWidth } = lanes[2];
+  let y = top + 30;
+  for (const node of units) {
+    const members = (frames.get(node.id) ?? []).sort((a, b) => a.localeCompare(b));
+    let height = rowHeight(node.kind);
+    if (members.length) {
+      height += FRAME_PAD * 2;
+      for (const id of members) {
+        position.set(id, {
+          x: x + FRAME_PAD,
+          y: y + height,
+          w: laneWidth - FRAME_PAD * 2,
+          h: rowHeight("Pod"),
+        });
+        height += rowHeight("Pod") + FRAME_PAD;
+      }
+    }
+    position.set(node.id, { x, y, w: laneWidth, h: height });
+    y += height + NODE_GAP;
   }
-  for (const node of controllers) {
-    const center = meanCenter(node.id);
-    setWant(node, center == null ? null : center + 46);
-  }
-  placeLane(2, control);
 
   // Routing, entry and dependencies centre on whatever they point at.
-  const services = nodes.filter((node) => laneOf(node.kind) === 1);
-  for (const node of services) setWant(node, meanCenter(node.id));
-  placeLane(1, services);
-
-  const entries = nodes.filter((node) => laneOf(node.kind) === 0);
-  for (const node of entries) setWant(node, meanCenter(node.id));
-  placeLane(0, entries);
-
-  const dependencies = nodes.filter((node) => laneOf(node.kind) === 4);
-  for (const node of dependencies) setWant(node, meanCenter(node.id));
-  placeLane(4, dependencies);
+  for (const lane of [1, 0, 3]) {
+    const laneNodes = nodes.filter((node) => laneOf(node.kind) === lane);
+    for (const node of laneNodes) setWant(node, meanCenter(node.id));
+    placeLane(lane, laneNodes);
+  }
 
   let width = 16;
   let height = top + 16;
@@ -242,74 +249,44 @@ function layout(
     height = Math.max(height, box.y + box.h + 16);
   }
 
-  // Lines that skip the control lane cross it between cards, so they never look
-  // like they connect to a workload.
-  const crossing = lanes[2];
-  const blocks = [...position.values()].filter((box) => box.x === crossing.x).sort((a, b) => a.y - b.y);
-  const gapNear = (y: number) => {
-    let best = y;
-    let distance = Infinity;
-    let from = top + 24;
-    for (const box of [...blocks, { y: Infinity, h: 0 }]) {
-      const inset = Math.min(5, (box.y - from) / 2);
-      if (inset >= 0) {
-        const candidate = Math.min(Math.max(y, from + inset), box.y - inset);
-        if (Math.abs(candidate - y) < distance) {
-          best = candidate;
-          distance = Math.abs(candidate - y);
-        }
-      }
-      from = Math.max(from, box.y + box.h);
-    }
-    return best;
-  };
-
-  const routed = allEdges.flatMap((edge) => {
+  const routed = bundleEdges(allEdges, frames, frameOf).flatMap((edge) => {
     const source = position.get(edge.from);
     const target = position.get(edge.to);
     if (!source || !target) return [];
     let path: string;
-    if (Math.abs(source.x - target.x) < 1) {
+    if (Math.abs(source.x + source.w / 2 - (target.x + target.w / 2)) < 1) {
       const x = source.x + source.w / 2;
       const down = target.y > source.y;
       const y1 = down ? source.y + source.h : source.y;
       const y2 = down ? target.y : target.y + target.h;
       const direction = down ? 1 : -1;
       path = `M${x},${y1} C${x},${y1 + direction * 22} ${x},${y2 - direction * 22} ${x},${y2}`;
-    } else if (blocks.length && source.x < crossing.x && target.x > crossing.x) {
-      const x1 = source.x + source.w;
-      const y1 = source.y + source.h / 2;
-      const x2 = target.x;
-      const y2 = target.y + target.h / 2;
-      const left = crossing.x;
-      const right = crossing.x + crossing.width;
-      const y = gapNear((y1 + y2) / 2);
-      const into = (left - x1) * 0.55;
-      const out = (x2 - right) * 0.55;
-      path = `M${x1},${y1} C${x1 + into},${y1} ${left - into},${y} ${left},${y} H${right} C${right + out},${y} ${x2 - out},${y2} ${x2},${y2}`;
     } else {
-      const x1 = source.x + source.w;
+      // NetworkPolicies point back to the left, so leave from the facing sides.
+      const forward = source.x < target.x;
+      const x1 = forward ? source.x + source.w : source.x;
       const y1 = source.y + source.h / 2;
-      const x2 = target.x;
+      const x2 = forward ? target.x : target.x + target.w;
       const y2 = target.y + target.h / 2;
-      const dx = Math.max(36, (x2 - x1) * 0.55);
+      const dx = Math.max(36, Math.abs(x2 - x1) * 0.55) * (forward ? 1 : -1);
       path = `M${x1},${y1} C${x1 + dx},${y1} ${x2 - dx},${y2} ${x2},${y2}`;
     }
     return [{ edge, path }];
   });
 
-  // Keep the lane rules readable while routing needs the same coordinates.
-  return { position, edges: routed, width, height };
+  return { position, edges: routed, frameOf, width, height };
 }
 
 type GraphGroup = { namespace: string; nodes: KubeNode[] };
-type GraphLayout = {
+type Block = {
   position: Map<string, Box>;
   edges: { edge: KubeEdge; path: string }[];
+  /** Pod id to the workload framing it. */
+  frameOf: Map<string, string>;
   width: number;
   height: number;
-  bands: { namespace: string; y: number }[];
 };
+type GraphLayout = Block & { bands: { namespace: string; y: number }[] };
 
 /** Extra room between the lane labels and the first objects. */
 const LANE_HEAD_GAP = 10;
@@ -348,6 +325,7 @@ function layoutGroups(
   }
   const position = new Map<string, Box>();
   const edges: { edge: KubeEdge; path: string }[] = [];
+  const frameOf = new Map<string, string>();
   const bands: { namespace: string; y: number }[] = [];
   let width = 16;
   let height = BAND_TOP;
@@ -357,11 +335,12 @@ function layoutGroups(
     const block = layout(group.nodes, allEdges, lanes, cursor);
     for (const [id, box] of block.position) position.set(id, box);
     edges.push(...block.edges);
+    for (const [pod, frame] of block.frameOf) frameOf.set(pod, frame);
     width = Math.max(width, block.width);
     height = Math.max(height, block.height);
     cursor = block.height + BAND_GAP;
   }
-  return { position, edges, width, height, bands };
+  return { position, edges, frameOf, width, height, bands };
 }
 
 function NodeTip({
@@ -481,8 +460,17 @@ export default function KubeGraph({
   );
 
   const hasGraph = visibleNodes.length > 0;
+  const framed = new Set(model.frameOf.values());
   // Hover previews another node's arrows; otherwise the selected node keeps its own lit.
   const active = hovered ?? (selectedId != null && model.position.has(selectedId) ? selectedId : null);
+  // A Pod lights its frame's bundled lines; a workload lights its Pods' own lines.
+  const lit = new Set<string>();
+  if (active != null) {
+    lit.add(active);
+    const frame = model.frameOf.get(active);
+    if (frame) lit.add(frame);
+    for (const [pod, owner] of model.frameOf) if (owner === active) lit.add(pod);
+  }
 
   useEffect(() => {
     if (!selectedId) return;
@@ -656,6 +644,18 @@ export default function KubeGraph({
           className="k8s-graph"
           style={{ width: model.width, height: model.height, transform: `scale(${zoom})` }}
         >
+          {[...framed].map((id) => {
+            const box = model.position.get(id);
+            if (!box) return null;
+            return (
+              <div
+                key={id}
+                className="k8s-frame"
+                style={{ left: box.x, top: box.y, width: box.w, height: box.h }}
+              />
+            );
+          })}
+
           <svg width={model.width} height={model.height} aria-label="Kubernetes relationship graph">
             <defs>
               {(Object.keys(FAMILY_COLOR) as KubeEdgeFamily[]).map((family) => (
@@ -675,7 +675,7 @@ export default function KubeGraph({
             </defs>
             {model.edges.map(({ edge, path }) => {
               if (hiddenFamilies.has(edge.family)) return null;
-              const isHighlighted = active != null && (edge.from === active || edge.to === active);
+              const isHighlighted = lit.has(edge.from) || lit.has(edge.to);
               const faded = active != null && !isHighlighted;
               const className = ["k8s-edge", edge.family, isHighlighted ? "hov" : "", faded ? "fade" : ""]
                 .filter(Boolean)
@@ -711,6 +711,8 @@ export default function KubeGraph({
             const isSelected = selectedId === node.id;
             const selectedClass = isSelected ? " sel" : "";
             const hoverClass = hovered === node.id ? " hov" : "";
+            const isFrame = framed.has(node.id);
+            const headClass = isFrame ? " head" : "";
             return (
               <Tooltip
                 key={node.id}
@@ -729,8 +731,17 @@ export default function KubeGraph({
               >
                 <button
                   type="button"
-                  className={`k8s-gnode${selectedClass}${hoverClass}`}
-                  style={{ left: box.x, top: box.y, width: box.w, height: box.h }}
+                  className={`k8s-gnode${headClass}${selectedClass}${hoverClass}`}
+                  style={
+                    isFrame
+                      ? {
+                          left: box.x + FRAME_PAD,
+                          top: box.y + FRAME_PAD,
+                          width: box.w - FRAME_PAD * 2,
+                          height: rowHeight(node.kind),
+                        }
+                      : { left: box.x, top: box.y, width: box.w, height: box.h }
+                  }
                   onClick={() => onSelect(node.id)}
                 >
                   <KubeKindIcon kind={node.kind} color={kindColor(node.kind)} />

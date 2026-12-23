@@ -24,11 +24,6 @@ import {
 
 const FAMILY_LEGEND: { family: KubeEdgeFamily; label: string; title: string }[] = [
   {
-    family: "own",
-    label: "owns",
-    title: "Owns — lifecycle ownership via ownerReferences. Deleting the owner garbage-collects this.",
-  },
-  {
     family: "target",
     label: "targets",
     title:
