@@ -13,8 +13,7 @@ K8S_PROFILE ?= minikube
 # interpolation explicit so commands work no matter where make is invoked.
 COMPOSE_ENV := test-data/compose/.env
 COMPOSE_BASE := test-data/compose/compose.yaml
-COMPOSE_OVERRIDE := test-data/compose/compose.override.yaml
-COMPOSE_CMD := docker compose --env-file $(COMPOSE_ENV) -f $(COMPOSE_BASE) -f $(COMPOSE_OVERRIDE)
+COMPOSE_CMD := docker compose --env-file $(COMPOSE_ENV) -f $(COMPOSE_BASE)
 
 # Clearing MAKEFLAGS per cargo target hides Make's jobserver from cargo, which
 # would otherwise warn that it is ignoring the inherited `-j`.
