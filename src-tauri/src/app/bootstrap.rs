@@ -138,6 +138,7 @@ pub async fn build(app: &AppHandle, data_dir: &Path) -> Composition {
             KubeApi::builder()
                 .kubeconfigs(kubeconfigs)
                 .distros(wsl_distros)
+                .publisher(publisher.clone())
                 .build()
                 .into_arc(),
         )

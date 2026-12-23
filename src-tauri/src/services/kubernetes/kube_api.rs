@@ -1,43 +1,106 @@
-//! Reads a point-in-time Kubernetes snapshot with a real kube client:
-//! every object family the workspace renders, plus the ownership and
-//! reference edges that connect them. The tree and the graph are built from
-//! this one node set, so they can never disagree about what exists.
+//! Serves Kubernetes workspace snapshots: every object family the workspace
+//! renders, plus the ownership and reference edges that connect them. The
+//! objects come from a watch-backed mirror of the cluster (`watch.rs`); the
+//! tree and the graph are built from one node set, so they can never
+//! disagree about what exists.
 
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::sync::Arc;
+use std::time::Duration;
 
 use async_trait::async_trait;
 use k8s_openapi::api::apps::v1::{DaemonSet, Deployment, ReplicaSet, StatefulSet};
 use k8s_openapi::api::autoscaling::v2::HorizontalPodAutoscaler;
 use k8s_openapi::api::batch::v1::{CronJob, Job};
 use k8s_openapi::api::core::v1::{
-    ConfigMap, Container, ContainerStatus, Namespace, PersistentVolumeClaim, Pod, Secret, Service,
+    ConfigMap, Container, ContainerStatus, PersistentVolumeClaim, Pod, Secret, Service,
     ServiceAccount, ServicePort,
 };
 use k8s_openapi::api::networking::v1::{Ingress, NetworkPolicy};
 use k8s_openapi::apimachinery::pkg::apis::meta::v1::{LabelSelector, ObjectMeta, OwnerReference};
 use k8s_openapi::apimachinery::pkg::util::intstr::IntOrString;
-use kube::Client;
-use kube::api::{Api, ListParams, ObjectList, PartialObjectMeta};
+use kube::api::PartialObjectMeta;
+use tokio::sync::Mutex;
 
 use super::IKubeApi;
 use super::connection::{self, ConnectTarget};
+use super::watch::ClusterWatch;
 use crate::error::{AppError, AppResult};
 use crate::models::dto::{
     KubeContainerDto, KubeDetailDto, KubeEdgeDto, KubeEdgeFamily, KubeNodeDto, KubeSnapshotDto,
     KubeSnapshotRequest,
 };
 use crate::repositories::{IKubeconfigRepository, IWslDistroRepository};
+use crate::services::infrastructure::IEventPublisher;
+
+/// How long the first snapshot of a watch waits for the initial lists.
+const READY_TIMEOUT: Duration = Duration::from_secs(15);
+/// A watch nobody has asked for in this long is stopped. The page polls
+/// while visible, so this only fires once it is closed or hidden.
+const IDLE_TIMEOUT: Duration = Duration::from_secs(5 * 60);
+const IDLE_CHECK: Duration = Duration::from_secs(60);
 
 #[derive(bon::Builder)]
 pub struct KubeApi {
     kubeconfigs: Arc<dyn IKubeconfigRepository>,
     distros: Arc<dyn IWslDistroRepository>,
+    publisher: Arc<dyn IEventPublisher>,
+    /// The one cluster being mirrored. Switching clusters replaces it.
+    #[builder(skip)]
+    active: Arc<Mutex<Option<Arc<ClusterWatch>>>>,
 }
 
 #[async_trait]
 impl IKubeApi for KubeApi {
     async fn snapshot(&self, request: &KubeSnapshotRequest) -> AppResult<KubeSnapshotDto> {
+        let watch = self.watch_for(request).await?;
+        watch.touch();
+        // The first snapshot waits for the initial lists; later ones answer
+        // from whatever is in the stores right now.
+        let wait = if watch.is_primed() {
+            Duration::ZERO
+        } else {
+            READY_TIMEOUT
+        };
+        let ready = watch.stores.ready_families(wait).await;
+        let errors = watch
+            .errors
+            .lock()
+            .unwrap_or_else(|err| err.into_inner())
+            .clone();
+        if ready.is_empty() {
+            // Nothing ever listed: the server is unreachable. Drop the watch
+            // so the next attempt reconnects from scratch.
+            self.forget(&watch.key).await;
+            let reason = errors.values().next().cloned().unwrap_or_default();
+            return Err(AppError::Message(format!(
+                "The cluster API server is not reachable. {reason}"
+            )));
+        }
+        watch.mark_primed();
+        let objects = watch
+            .stores
+            .objects(request.namespace.as_deref(), &ready, &errors);
+        Ok(build_snapshot(objects))
+    }
+}
+
+impl KubeApi {
+    /// The watch for this target, starting it (and stopping any other) when
+    /// needed.
+    async fn watch_for(&self, request: &KubeSnapshotRequest) -> AppResult<Arc<ClusterWatch>> {
+        let key = format!(
+            "{}\n{}\n{}",
+            request.endpoint,
+            request.context.as_deref().unwrap_or_default(),
+            request.distro.as_deref().unwrap_or_default()
+        );
+        let mut active = self.active.lock().await;
+        if let Some(watch) = active.as_ref().filter(|watch| watch.key == key) {
+            return Ok(watch.clone());
+        }
+        // Stop the previous cluster's watches before opening new ones.
+        *active = None;
         let client = connection::connect(
             &self.kubeconfigs,
             &self.distros,
@@ -45,30 +108,48 @@ impl IKubeApi for KubeApi {
                 endpoint: &request.endpoint,
                 context: request.context.as_deref(),
                 distro: request.distro.as_deref(),
+                watch: true,
             },
         )
         .await
         .map_err(AppError::Message)?;
-        let objects = list_objects(client, request.namespace.as_deref())
-            .await
-            .map_err(AppError::Message)?;
-        Ok(build_snapshot(objects))
+        let watch = Arc::new(ClusterWatch::start(
+            key.clone(),
+            client,
+            self.publisher.clone(),
+        ));
+        *active = Some(watch.clone());
+        self.spawn_idle_stop(key);
+        Ok(watch)
     }
-}
 
-/// Every list is independent: a denied kind (RBAC) becomes a warning and the
-/// rest of the snapshot still renders. Explicitly take an `Ok` list or record
-/// the failure; the snapshot stays usable either way.
-macro_rules! take {
-    ($result:expr, $label:literal, $warnings:ident) => {
-        match $result {
-            Ok(items) => items,
-            Err(err) => {
-                $warnings.push(format!("{} unavailable: {}", $label, err));
-                Vec::new()
-            }
+    async fn forget(&self, key: &str) {
+        let mut active = self.active.lock().await;
+        if active.as_ref().is_some_and(|watch| watch.key == key) {
+            *active = None;
         }
-    };
+    }
+
+    /// Stops the watch for `key` once nobody has asked for it in a while.
+    /// Ends on its own when the watch is replaced.
+    fn spawn_idle_stop(&self, key: String) {
+        let active = self.active.clone();
+        tokio::spawn(async move {
+            loop {
+                tokio::time::sleep(IDLE_CHECK).await;
+                let mut slot = active.lock().await;
+                match slot.as_ref() {
+                    Some(watch) if watch.key == key => {
+                        if watch.idle_for() >= IDLE_TIMEOUT {
+                            *slot = None;
+                            return;
+                        }
+                    }
+                    _ => return,
+                }
+            }
+        });
+    }
 }
 
 /// Every object the workspace renders, from one source (paged lists or a
@@ -96,118 +177,6 @@ pub(super) struct ClusterObjects {
     pub network_policies: Vec<NetworkPolicy>,
     /// Resource types that could not be read, as user-facing text.
     pub warnings: Vec<String>,
-}
-
-/// Namespaced APIs for one namespace, or across all of them.
-fn scoped<K>(client: &Client, namespace: Option<&str>) -> Api<K>
-where
-    K: kube::Resource<Scope = k8s_openapi::NamespaceResourceScope>,
-    K::DynamicType: Default,
-{
-    match namespace {
-        Some(namespace) => Api::namespaced(client.clone(), namespace),
-        None => Api::all(client.clone()),
-    }
-}
-
-/// Every list is independent: a denied kind (RBAC) becomes a warning and the
-/// rest of the snapshot still renders. If every list failed, the API server
-/// is unreachable and an empty "snapshot" would be a lie. With a namespace,
-/// only that namespace's objects are listed; namespace names are always
-/// listed cluster-wide (metadata only).
-async fn list_objects(client: Client, namespace: Option<&str>) -> Result<ClusterObjects, String> {
-    let c = &client;
-    let ns = namespace;
-    let (namespaces, pods, services, config_maps, secrets, pvcs, service_accounts) = tokio::join!(
-        list_metadata_of(Api::<Namespace>::all(client.clone())),
-        list_of(scoped::<Pod>(c, ns)),
-        list_of(scoped::<Service>(c, ns)),
-        list_of(scoped::<ConfigMap>(c, ns)),
-        list_metadata_of(scoped::<Secret>(c, ns)),
-        list_of(scoped::<PersistentVolumeClaim>(c, ns)),
-        list_of(scoped::<ServiceAccount>(c, ns)),
-    );
-    let (
-        deployments,
-        stateful_sets,
-        daemon_sets,
-        jobs,
-        cron_jobs,
-        replica_sets,
-        ingresses,
-        hpas,
-        network_policies,
-    ) = tokio::join!(
-        list_of(scoped::<Deployment>(c, ns)),
-        list_of(scoped::<StatefulSet>(c, ns)),
-        list_of(scoped::<DaemonSet>(c, ns)),
-        list_of(scoped::<Job>(c, ns)),
-        list_of(scoped::<CronJob>(c, ns)),
-        list_of(scoped::<ReplicaSet>(c, ns)),
-        list_of(scoped::<Ingress>(c, ns)),
-        list_of(scoped::<HorizontalPodAutoscaler>(c, ns)),
-        list_of(scoped::<NetworkPolicy>(c, ns)),
-    );
-
-    let succeeded = [
-        namespaces.is_ok(),
-        pods.is_ok(),
-        services.is_ok(),
-        config_maps.is_ok(),
-        secrets.is_ok(),
-        pvcs.is_ok(),
-        service_accounts.is_ok(),
-        deployments.is_ok(),
-        stateful_sets.is_ok(),
-        daemon_sets.is_ok(),
-        jobs.is_ok(),
-        cron_jobs.is_ok(),
-        replica_sets.is_ok(),
-        ingresses.is_ok(),
-        hpas.is_ok(),
-        network_policies.is_ok(),
-    ]
-    .into_iter()
-    .filter(|ok| *ok)
-    .count();
-
-    let mut warnings = Vec::new();
-    let namespaces = take!(namespaces, "Namespaces", warnings)
-        .iter()
-        .map(|namespace| meta_name(&namespace.metadata))
-        .collect();
-    let objects = ClusterObjects {
-        namespaces,
-        pods: take!(pods, "Pods", warnings),
-        services: take!(services, "Services", warnings),
-        config_maps: take!(config_maps, "ConfigMaps", warnings),
-        secrets: take!(secrets, "Secrets", warnings),
-        pvcs: take!(pvcs, "PersistentVolumeClaims", warnings),
-        service_accounts: take!(service_accounts, "ServiceAccounts", warnings),
-        deployments: take!(deployments, "Deployments", warnings),
-        stateful_sets: take!(stateful_sets, "StatefulSets", warnings),
-        daemon_sets: take!(daemon_sets, "DaemonSets", warnings),
-        jobs: take!(jobs, "Jobs", warnings),
-        cron_jobs: take!(cron_jobs, "CronJobs", warnings),
-        replica_sets: take!(replica_sets, "ReplicaSets", warnings),
-        ingresses: take!(ingresses, "Ingresses", warnings),
-        hpas: take!(hpas, "HorizontalPodAutoscalers", warnings),
-        network_policies: take!(network_policies, "NetworkPolicies", warnings),
-        warnings: Vec::new(),
-    };
-
-    // An empty result where *every* list failed is an unreachable server, not
-    // an empty cluster — let the page show a retry instead of a blank graph.
-    if succeeded == 0 {
-        return Err(format!(
-            "The cluster API server is not reachable. {}",
-            warnings.first().cloned().unwrap_or_default()
-        ));
-    }
-    Ok(ClusterObjects {
-        warnings,
-        ..objects
-    })
 }
 
 /// Resolves ownership and references over one object set, so the tree and
@@ -546,56 +515,6 @@ pub(super) fn build_snapshot(objects: ClusterObjects) -> KubeSnapshotDto {
         nodes,
         edges,
         warnings,
-    }
-}
-
-/// Page size for list calls: big clusters arrive in bounded chunks instead of
-/// one response that has to beat the read timeout.
-const LIST_PAGE: u32 = 500;
-
-async fn list_of<K>(api: Api<K>) -> Result<Vec<K>, String>
-where
-    K: Clone + serde::de::DeserializeOwned + std::fmt::Debug + kube::Resource + Send + 'static,
-    K::DynamicType: Default,
-{
-    paged(|params| {
-        let api = api.clone();
-        async move { api.list(&params).await }
-    })
-    .await
-}
-
-async fn list_metadata_of<K>(api: Api<K>) -> Result<Vec<PartialObjectMeta<K>>, String>
-where
-    K: Clone + serde::de::DeserializeOwned + std::fmt::Debug + kube::Resource + Send + 'static,
-    K::DynamicType: Default,
-{
-    paged(|params| {
-        let api = api.clone();
-        async move { api.list_metadata(&params).await }
-    })
-    .await
-}
-
-async fn paged<T, F, Fut>(mut fetch: F) -> Result<Vec<T>, String>
-where
-    T: Clone,
-    F: FnMut(ListParams) -> Fut,
-    Fut: std::future::Future<Output = kube::Result<ObjectList<T>>>,
-{
-    let mut items = Vec::new();
-    let mut token: Option<String> = None;
-    loop {
-        let mut params = ListParams::default().limit(LIST_PAGE);
-        if let Some(token) = token.as_deref() {
-            params = params.continue_token(token);
-        }
-        let page = fetch(params).await.map_err(|err| err.to_string())?;
-        items.extend(page.items);
-        match page.metadata.continue_ {
-            Some(next) if !next.is_empty() => token = Some(next),
-            _ => return Ok(items),
-        }
     }
 }
 
@@ -1241,16 +1160,34 @@ const FAILING_WAIT_REASONS: &[&str] = &[
     "RunContainerError",
 ];
 
-fn pod_waiting_reason(pod: &Pod) -> Option<String> {
+/// Why a Pod's containers cannot run: a failing waiting reason, or a
+/// container that just exited non-zero (a crash loop sits in that state
+/// between back-offs, with the phase still Running).
+fn pod_failure_reason(pod: &Pod) -> Option<String> {
     let status = pod.status.as_ref()?;
     status
         .init_container_statuses
         .iter()
         .flatten()
         .chain(status.container_statuses.iter().flatten())
-        .filter_map(|status| status.state.as_ref()?.waiting.as_ref()?.reason.as_deref())
-        .find(|reason| FAILING_WAIT_REASONS.contains(reason))
-        .map(str::to_string)
+        .find_map(|status| {
+            let state = status.state.as_ref()?;
+            if let Some(reason) = state
+                .waiting
+                .as_ref()
+                .and_then(|waiting| waiting.reason.as_deref())
+                && FAILING_WAIT_REASONS.contains(&reason)
+            {
+                return Some(reason.to_string());
+            }
+            let terminated = state.terminated.as_ref()?;
+            (terminated.exit_code != 0).then(|| {
+                terminated
+                    .reason
+                    .clone()
+                    .unwrap_or_else(|| "Error".to_string())
+            })
+        })
 }
 
 fn replica_set_node(replica_set: &ReplicaSet) -> KubeNodeDto {
@@ -1349,9 +1286,14 @@ fn pod_node(pod: &Pod) -> KubeNodeDto {
         .as_ref()
         .and_then(|status| status.phase.clone())
         .unwrap_or_else(|| "Unknown".to_string());
-    // The phase stays Running through a crash loop; a waiting reason such as
-    // CrashLoopBackOff or ImagePullBackOff is the real health of the Pod.
-    let phase = pod_waiting_reason(pod).unwrap_or(phase);
+    // The phase stays Running through a crash loop; the container state
+    // (CrashLoopBackOff, ImagePullBackOff, a non-zero exit) is the real health.
+    // A Failed Pod already says so.
+    let phase = if phase == "Failed" {
+        phase
+    } else {
+        pod_failure_reason(pod).unwrap_or(phase)
+    };
     KubeNodeDto {
         id: pod_node_id(pod),
         namespace: meta_namespace(meta),
@@ -1706,6 +1648,19 @@ mod tests {
         }))
         .unwrap();
         assert_eq!(pod_node(&starting).state.as_deref(), Some("Pending"));
+
+        // Between back-offs the crashed container is terminated, not waiting.
+        let between: Pod = serde_json::from_value(serde_json::json!({
+            "metadata": { "name": "crash", "namespace": "shop" },
+            "spec": { "containers": [{ "name": "app" }] },
+            "status": { "phase": "Running", "containerStatuses": [{
+                "name": "app", "image": "busybox", "imageID": "",
+                "ready": false, "restartCount": 5,
+                "state": { "terminated": { "exitCode": 1, "reason": "Error" } }
+            }] }
+        }))
+        .unwrap();
+        assert_eq!(pod_node(&between).state.as_deref(), Some("Error"));
     }
 
     #[test]

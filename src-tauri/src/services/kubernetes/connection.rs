@@ -15,11 +15,16 @@ use crate::repositories::{IKubeconfigRepository, IWslDistroRepository};
 /// share-backed cluster.
 const API_CONNECT_TIMEOUT: Duration = Duration::from_secs(5);
 const API_IO_TIMEOUT: Duration = Duration::from_secs(10);
+/// Watches sit idle between events: reads must outlive the server's watch
+/// window (290s), or quiet resource types drop and reconnect constantly.
+const WATCH_READ_TIMEOUT: Duration = Duration::from_secs(295);
 
 pub(super) struct ConnectTarget<'a> {
     pub endpoint: &'a str,
     pub context: Option<&'a str>,
     pub distro: Option<&'a str>,
+    /// The client carries long-lived watches rather than one-off calls.
+    pub watch: bool,
 }
 
 pub(super) async fn connect(
@@ -73,7 +78,11 @@ pub(super) async fn connect(
         .await
         .map_err(|err| err.to_string())?;
     config.connect_timeout = Some(API_CONNECT_TIMEOUT);
-    config.read_timeout = Some(API_IO_TIMEOUT);
+    config.read_timeout = Some(if target.watch {
+        WATCH_READ_TIMEOUT
+    } else {
+        API_IO_TIMEOUT
+    });
     config.write_timeout = Some(API_IO_TIMEOUT);
     Client::try_from(config).map_err(|err| err.to_string())
 }

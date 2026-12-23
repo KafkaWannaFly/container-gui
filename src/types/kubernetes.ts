@@ -102,6 +102,9 @@ export const KubeSnapshotSchema = z.object({
 });
 export type KubeSnapshot = z.infer<typeof KubeSnapshotSchema>;
 
+/** `kubernetes://changed` carries no payload. */
+export const KubeChangedSchema = z.unknown();
+
 export type KubeSnapshotRequest = {
   endpoint: string;
   /** kubeconfig context for discovered clusters; null for a bare endpoint. */

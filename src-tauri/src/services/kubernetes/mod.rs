@@ -7,6 +7,7 @@
 mod connection;
 mod kube_api;
 mod kubernetes_service;
+mod watch;
 
 use std::sync::Arc;
 

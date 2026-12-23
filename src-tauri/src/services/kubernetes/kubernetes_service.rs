@@ -99,6 +99,7 @@ impl IKubernetesService for KubernetesService {
                 endpoint: &request.endpoint,
                 context: request.context.as_deref(),
                 distro: request.distro.as_deref(),
+                watch: false,
             },
         )
         .await

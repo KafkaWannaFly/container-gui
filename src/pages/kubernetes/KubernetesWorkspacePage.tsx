@@ -159,9 +159,11 @@ export default function KubernetesWorkspacePage() {
       previousQuery?.queryKey[1] === (selection?.id ?? "") ? previous : undefined,
     staleTime: 10_000,
     retry: false,
-    // The cluster changes outside the app too (kubectl apply). Poll while the
-    // window is visible; the status bar probe handles reachability.
-    refetchInterval: visible ? 30_000 : false,
+    // Changes arrive as `kubernetes://changed` (see useDockerEvents), and
+    // snapshots are served from the backend's watch cache, so this poll is
+    // cheap. It also keeps the backend watch alive while the page is visible;
+    // a hidden page lets it stop after a few idle minutes.
+    refetchInterval: visible ? 60_000 : false,
   });
   const snapshot = snapshotQuery.data;
   const byId = useMemo(

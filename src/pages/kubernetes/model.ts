@@ -110,6 +110,8 @@ export const STATE_COLORS: Record<string, string> = {
   Lost: "var(--coral)",
   Suspended: "var(--fog)",
   CrashLoopBackOff: "var(--coral)",
+  Error: "var(--coral)",
+  OOMKilled: "var(--coral)",
   ImagePullBackOff: "var(--coral)",
   ErrImagePull: "var(--coral)",
   InvalidImageName: "var(--coral)",
