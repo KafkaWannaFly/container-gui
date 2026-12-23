@@ -6,7 +6,7 @@ import { SearchInput, useSearch } from "../../components/ui";
 import { useClusterSwitcher } from "../../hooks/useClusterSwitcher";
 import { queryKeys } from "../../lib/queryClient";
 import { getKubeSnapshot } from "../../services/tauriApi";
-import type { KubeEdgeFamily, KubeNode, KubeSnapshot } from "../../types/kubernetes";
+import type { KubeEdgeFamily, KubeSnapshot } from "../../types/kubernetes";
 import KubeGraph from "./KubeGraph";
 import { KubeKindIcon } from "./KubeKindIcon";
 import KubeTree from "./KubeTree";
@@ -75,12 +75,6 @@ function filterActions<T extends string>(all: T[], defaults: T[], value: T[], on
   );
 }
 
-function defaultNamespace(namespaces: string[], nodes: KubeNode[]): string {
-  const withWorkloads = new Set(nodes.filter((node) => isWorkload(node.kind)).map((node) => node.namespace));
-  if (withWorkloads.has("default")) return "default";
-  return namespaces.find((name) => withWorkloads.has(name)) ?? namespaces[0] ?? ALL_NAMESPACES;
-}
-
 /**
  * Tree rows that can open: namespace shells, workloads and pods. Every
  * namespace is listed when the tree is unscoped, so empty ones count too.
@@ -120,7 +114,9 @@ export default function KubernetesWorkspacePage() {
   const setSearchQuery = search.setQuery;
   const [visible, setVisible] = useState(() => document.visibilityState === "visible");
   const [lastCluster, setLastCluster] = useState(selection?.id ?? "");
-  const [initKey, setInitKey] = useState<string | null>(null);
+  // Tree keys already opened once by default; new ones open on arrival.
+  const [seen, setSeen] = useState<Set<string>>(new Set());
+  const [seenAt, setSeenAt] = useState(0);
 
   useEffect(() => {
     const sync = () => setVisible(document.visibilityState === "visible");
@@ -134,7 +130,8 @@ export default function KubernetesWorkspacePage() {
   const clusterKey = selection?.id ?? "";
   if (clusterKey !== lastCluster) {
     setLastCluster(clusterKey);
-    setInitKey(null);
+    setSeen(new Set());
+    setSeenAt(0);
     setNamespaceChoice(null);
     setSelected(null);
     setExpanded(new Set());
@@ -142,15 +139,24 @@ export default function KubernetesWorkspacePage() {
   }
 
   const custom = selection?.id.startsWith("custom:") ?? false;
+  // Only the picked namespace is read from the cluster; "All namespaces"
+  // reads everything. `default` exists in every cluster, so it is the start.
+  const namespace = namespaceChoice ?? "default";
+  const scope = namespace === ALL_NAMESPACES ? null : namespace;
   const snapshotQuery = useQuery({
-    queryKey: queryKeys.kubeSnapshot(selection?.id ?? ""),
+    queryKey: queryKeys.kubeSnapshot(selection?.id ?? "", scope),
     queryFn: () =>
       getKubeSnapshot({
         endpoint: selection?.endpoint ?? "",
         context: custom ? null : (selection?.name ?? null),
         distro: custom ? null : (selection?.distro ?? null),
+        namespace: scope,
       }),
     enabled: Boolean(selection?.endpoint),
+    // Keep the last graph (and the namespace list) on screen while another
+    // namespace loads, but never across clusters.
+    placeholderData: (previous, previousQuery) =>
+      previousQuery?.queryKey[1] === (selection?.id ?? "") ? previous : undefined,
     staleTime: 10_000,
     retry: false,
     // The cluster changes outside the app too (kubectl apply). Poll while the
@@ -162,27 +168,19 @@ export default function KubernetesWorkspacePage() {
     () => new Map(snapshot?.nodes.map((node) => [node.id, node]) ?? []),
     [snapshot?.nodes],
   );
-  const namespace = namespaceChoice ?? defaultNamespace(snapshot?.namespaces ?? [], snapshot?.nodes ?? []);
-
-  // Expand a namespace and its workloads the first time it is shown for a
-  // cluster. Rows the user collapsed elsewhere stay collapsed, and refetches
-  // (same key) never fight a collapse. A cluster switch already cleared the set.
-  const arrivalsKey = snapshot ? `${clusterKey}:${namespace}` : null;
-  if (snapshot && arrivalsKey !== initKey) {
-    const firstForCluster = initKey == null;
-    setInitKey(arrivalsKey);
-    setExpanded((previous) => {
-      const next = new Set(previous);
-      if (firstForCluster) {
-        for (const name of snapshot.namespaces) next.add(`ns:${name}`);
-        for (const node of snapshot.nodes) {
-          if (isWorkload(node.kind)) next.add(`w:${node.id}`);
-        }
-      } else if (namespace !== ALL_NAMESPACES) {
-        next.add(`ns:${namespace}`);
-      }
-      return next;
-    });
+  // Namespaces and workloads open the first time they appear (first load,
+  // another namespace, or a new Deployment). Anything the user collapsed
+  // stays collapsed across refetches and namespace switches.
+  if (snapshot && !snapshotQuery.isPlaceholderData && snapshotQuery.dataUpdatedAt !== seenAt) {
+    setSeenAt(snapshotQuery.dataUpdatedAt);
+    const fresh = [
+      ...snapshot.namespaces.map((name) => `ns:${name}`),
+      ...snapshot.nodes.filter((node) => isWorkload(node.kind)).map((node) => `w:${node.id}`),
+    ].filter((key) => !seen.has(key));
+    if (fresh.length) {
+      setSeen(new Set([...seen, ...fresh]));
+      setExpanded((previous) => new Set([...previous, ...fresh]));
+    }
   }
 
   // A refetch can remove the selected object (kubectl delete). Keep the

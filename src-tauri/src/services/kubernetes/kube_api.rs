@@ -49,7 +49,10 @@ impl IKubeApi for KubeApi {
         )
         .await
         .map_err(AppError::Message)?;
-        read_snapshot(client).await.map_err(AppError::Message)
+        let objects = list_objects(client, request.namespace.as_deref())
+            .await
+            .map_err(AppError::Message)?;
+        Ok(build_snapshot(objects))
     }
 }
 
@@ -68,37 +71,61 @@ macro_rules! take {
     };
 }
 
+/// Every object the workspace renders, from one source (paged lists or a
+/// watch cache). The graph builder only sees this, never the source.
+#[derive(Default)]
+pub(super) struct ClusterObjects {
+    /// Every namespace name in the cluster, even when the objects are scoped
+    /// to one namespace, so the picker can still offer the rest.
+    pub namespaces: Vec<String>,
+    pub pods: Vec<Pod>,
+    pub services: Vec<Service>,
+    pub config_maps: Vec<ConfigMap>,
+    /// Metadata only: Secret values never leave the cluster.
+    pub secrets: Vec<PartialObjectMeta<Secret>>,
+    pub pvcs: Vec<PersistentVolumeClaim>,
+    pub service_accounts: Vec<ServiceAccount>,
+    pub deployments: Vec<Deployment>,
+    pub stateful_sets: Vec<StatefulSet>,
+    pub daemon_sets: Vec<DaemonSet>,
+    pub jobs: Vec<Job>,
+    pub cron_jobs: Vec<CronJob>,
+    pub replica_sets: Vec<ReplicaSet>,
+    pub ingresses: Vec<Ingress>,
+    pub hpas: Vec<HorizontalPodAutoscaler>,
+    pub network_policies: Vec<NetworkPolicy>,
+    /// Resource types that could not be read, as user-facing text.
+    pub warnings: Vec<String>,
+}
+
+/// Namespaced APIs for one namespace, or across all of them.
+fn scoped<K>(client: &Client, namespace: Option<&str>) -> Api<K>
+where
+    K: kube::Resource<Scope = k8s_openapi::NamespaceResourceScope>,
+    K::DynamicType: Default,
+{
+    match namespace {
+        Some(namespace) => Api::namespaced(client.clone(), namespace),
+        None => Api::all(client.clone()),
+    }
+}
+
 /// Every list is independent: a denied kind (RBAC) becomes a warning and the
 /// rest of the snapshot still renders. If every list failed, the API server
-/// is unreachable and an empty "snapshot" would be a lie.
-async fn read_snapshot(client: Client) -> Result<KubeSnapshotDto, String> {
-    let namespace_api: Api<Namespace> = Api::all(client.clone());
-    let pod_api: Api<Pod> = Api::all(client.clone());
-    let service_api: Api<Service> = Api::all(client.clone());
-    let config_map_api: Api<ConfigMap> = Api::all(client.clone());
-    let secret_api: Api<Secret> = Api::all(client.clone());
-    let pvc_api: Api<PersistentVolumeClaim> = Api::all(client.clone());
-    let sa_api: Api<ServiceAccount> = Api::all(client.clone());
-    let deployment_api: Api<Deployment> = Api::all(client.clone());
-    let stateful_set_api: Api<StatefulSet> = Api::all(client.clone());
-    let daemon_set_api: Api<DaemonSet> = Api::all(client.clone());
-    let job_api: Api<Job> = Api::all(client.clone());
-    let cron_job_api: Api<CronJob> = Api::all(client.clone());
-    let replica_set_api: Api<ReplicaSet> = Api::all(client.clone());
-    let ingress_api: Api<Ingress> = Api::all(client.clone());
-    let hpa_api: Api<HorizontalPodAutoscaler> = Api::all(client.clone());
-    let network_policy_api: Api<NetworkPolicy> = Api::all(client.clone());
-
-    // Secrets are read as metadata only: their values never leave the
-    // cluster just to draw a node.
+/// is unreachable and an empty "snapshot" would be a lie. With a namespace,
+/// only that namespace's objects are listed; namespace names are always
+/// listed cluster-wide (metadata only).
+async fn list_objects(client: Client, namespace: Option<&str>) -> Result<ClusterObjects, String> {
+    let c = &client;
+    let ns = namespace;
     let (namespaces, pods, services, config_maps, secrets, pvcs, service_accounts) = tokio::join!(
-        list_of(namespace_api),
-        list_of(pod_api),
-        list_of(service_api),
-        list_of(config_map_api),
-        list_metadata_of(secret_api),
-        list_of(pvc_api),
-        list_of(sa_api),
+        list_metadata_of(Api::<Namespace>::all(client.clone())),
+        list_of(scoped::<Pod>(c, ns)),
+        list_of(scoped::<Service>(c, ns)),
+        list_of(scoped::<ConfigMap>(c, ns)),
+        list_metadata_of(scoped::<Secret>(c, ns)),
+        list_of(scoped::<PersistentVolumeClaim>(c, ns)),
+        list_of(scoped::<ServiceAccount>(c, ns)),
     );
     let (
         deployments,
@@ -111,15 +138,15 @@ async fn read_snapshot(client: Client) -> Result<KubeSnapshotDto, String> {
         hpas,
         network_policies,
     ) = tokio::join!(
-        list_of(deployment_api),
-        list_of(stateful_set_api),
-        list_of(daemon_set_api),
-        list_of(job_api),
-        list_of(cron_job_api),
-        list_of(replica_set_api),
-        list_of(ingress_api),
-        list_of(hpa_api),
-        list_of(network_policy_api),
+        list_of(scoped::<Deployment>(c, ns)),
+        list_of(scoped::<StatefulSet>(c, ns)),
+        list_of(scoped::<DaemonSet>(c, ns)),
+        list_of(scoped::<Job>(c, ns)),
+        list_of(scoped::<CronJob>(c, ns)),
+        list_of(scoped::<ReplicaSet>(c, ns)),
+        list_of(scoped::<Ingress>(c, ns)),
+        list_of(scoped::<HorizontalPodAutoscaler>(c, ns)),
+        list_of(scoped::<NetworkPolicy>(c, ns)),
     );
 
     let succeeded = [
@@ -145,22 +172,29 @@ async fn read_snapshot(client: Client) -> Result<KubeSnapshotDto, String> {
     .count();
 
     let mut warnings = Vec::new();
-    let namespaces = take!(namespaces, "Namespaces", warnings);
-    let pods = take!(pods, "Pods", warnings);
-    let services = take!(services, "Services", warnings);
-    let config_maps = take!(config_maps, "ConfigMaps", warnings);
-    let secrets = take!(secrets, "Secrets", warnings);
-    let pvcs = take!(pvcs, "PersistentVolumeClaims", warnings);
-    let service_accounts = take!(service_accounts, "ServiceAccounts", warnings);
-    let deployments = take!(deployments, "Deployments", warnings);
-    let stateful_sets = take!(stateful_sets, "StatefulSets", warnings);
-    let daemon_sets = take!(daemon_sets, "DaemonSets", warnings);
-    let jobs = take!(jobs, "Jobs", warnings);
-    let cron_jobs = take!(cron_jobs, "CronJobs", warnings);
-    let replica_sets = take!(replica_sets, "ReplicaSets", warnings);
-    let ingresses = take!(ingresses, "Ingresses", warnings);
-    let hpas = take!(hpas, "HorizontalPodAutoscalers", warnings);
-    let network_policies = take!(network_policies, "NetworkPolicies", warnings);
+    let namespaces = take!(namespaces, "Namespaces", warnings)
+        .iter()
+        .map(|namespace| meta_name(&namespace.metadata))
+        .collect();
+    let objects = ClusterObjects {
+        namespaces,
+        pods: take!(pods, "Pods", warnings),
+        services: take!(services, "Services", warnings),
+        config_maps: take!(config_maps, "ConfigMaps", warnings),
+        secrets: take!(secrets, "Secrets", warnings),
+        pvcs: take!(pvcs, "PersistentVolumeClaims", warnings),
+        service_accounts: take!(service_accounts, "ServiceAccounts", warnings),
+        deployments: take!(deployments, "Deployments", warnings),
+        stateful_sets: take!(stateful_sets, "StatefulSets", warnings),
+        daemon_sets: take!(daemon_sets, "DaemonSets", warnings),
+        jobs: take!(jobs, "Jobs", warnings),
+        cron_jobs: take!(cron_jobs, "CronJobs", warnings),
+        replica_sets: take!(replica_sets, "ReplicaSets", warnings),
+        ingresses: take!(ingresses, "Ingresses", warnings),
+        hpas: take!(hpas, "HorizontalPodAutoscalers", warnings),
+        network_policies: take!(network_policies, "NetworkPolicies", warnings),
+        warnings: Vec::new(),
+    };
 
     // An empty result where *every* list failed is an unreachable server, not
     // an empty cluster — let the page show a retry instead of a blank graph.
@@ -170,6 +204,34 @@ async fn read_snapshot(client: Client) -> Result<KubeSnapshotDto, String> {
             warnings.first().cloned().unwrap_or_default()
         ));
     }
+    Ok(ClusterObjects {
+        warnings,
+        ..objects
+    })
+}
+
+/// Resolves ownership and references over one object set, so the tree and
+/// the graph are two projections of the same nodes.
+pub(super) fn build_snapshot(objects: ClusterObjects) -> KubeSnapshotDto {
+    let ClusterObjects {
+        namespaces,
+        pods,
+        services,
+        config_maps,
+        secrets,
+        pvcs,
+        service_accounts,
+        deployments,
+        stateful_sets,
+        daemon_sets,
+        jobs,
+        cron_jobs,
+        replica_sets,
+        ingresses,
+        hpas,
+        network_policies,
+        warnings,
+    } = objects;
 
     let mut nodes = Vec::new();
     for ingress in &ingresses {
@@ -472,20 +534,19 @@ async fn read_snapshot(client: Client) -> Result<KubeSnapshotDto, String> {
     }
 
     let mut namespaces = namespaces
-        .iter()
-        .map(|namespace| meta_name(&namespace.metadata))
+        .into_iter()
         .filter(|name| !name.is_empty())
         .chain(nodes.iter().map(|node| node.namespace.clone()))
         .collect::<Vec<_>>();
     namespaces.sort();
     namespaces.dedup();
 
-    Ok(KubeSnapshotDto {
+    KubeSnapshotDto {
         namespaces,
         nodes,
         edges,
         warnings,
-    })
+    }
 }
 
 /// Page size for list calls: big clusters arrive in bounded chunks instead of

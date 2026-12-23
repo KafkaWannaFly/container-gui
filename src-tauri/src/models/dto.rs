@@ -771,6 +771,9 @@ pub struct KubeSnapshotRequest {
     pub context: Option<String>,
     #[serde(default)]
     pub distro: Option<String>,
+    /// Read only this namespace's objects. `None` reads every namespace.
+    #[serde(default)]
+    pub namespace: Option<String>,
 }
 
 #[cfg(test)]
