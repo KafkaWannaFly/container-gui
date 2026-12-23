@@ -2371,7 +2371,7 @@ pre.logs .dim {
 
 .k8s-tip-rel .fam {
   flex: 0 0 auto;
-  width: 44px;
+  width: 74px;
   font-size: 9px;
   font-weight: 600;
   letter-spacing: 0.08em;
@@ -2403,12 +2403,6 @@ pre.logs .dim {
   flex: 0 0 auto;
   color: var(--ash);
   font-size: 9.5px;
-}
-
-.k8s-tip-hint {
-  margin-top: 7px;
-  font-size: 10px;
-  color: var(--ash);
 }
 
 /* tree */

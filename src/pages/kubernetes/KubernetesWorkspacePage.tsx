@@ -272,14 +272,6 @@ export default function KubernetesWorkspacePage() {
     });
   };
 
-  useEffect(() => {
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape") setSelected(null);
-    };
-    document.addEventListener("keydown", onKey);
-    return () => document.removeEventListener("keydown", onKey);
-  }, []);
-
   const workloads = scoped.filter((node) => isWorkload(node.kind));
   const pods = scoped.filter((node) => node.kind === "Pod");
   // Completed Job pods are done, not unready.
@@ -423,6 +415,7 @@ export default function KubernetesWorkspacePage() {
               hiddenFamilies={hiddenFamilies}
               selectedId={activeSelection?.id ?? null}
               onSelect={(id) => selectNode({ id, container: null })}
+              onClear={() => setSelected(null)}
             />
           </div>
         </section>

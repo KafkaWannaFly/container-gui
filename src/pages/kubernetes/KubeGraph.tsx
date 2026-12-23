@@ -22,10 +22,10 @@ const LANE_HEADINGS = [
 ];
 /** Relative lane widths; normalized to the panel so the graph fits without a scrollbar. */
 const LANE_RATIOS = [0.14, 0.15, 0.21, 0.23, 0.18];
-const LANE_MIN_WIDTHS = [84, 92, 132, 146, 120];
+const LANE_MIN_WIDTHS = [80, 80, 112, 128, 100];
 
 function computeLanes(width: number): Lane[] {
-  const gap = Math.max(12, Math.min(28, width * 0.026));
+  const gap = Math.max(32, Math.min(56, width * 0.047));
   // Leave a small right gutter so subpixel rounding never creates a
   // horizontal scrollbar just for one or two pixels.
   const target = width * 0.97;
@@ -85,10 +85,19 @@ const FAMILY_LABEL: Record<KubeEdgeFamily, string> = {
   use: "uses",
 };
 
+/** The same relations read from the object the arrow points at. */
+const FAMILY_LABEL_INCOMING: Record<KubeEdgeFamily, string> = {
+  own: "owned by",
+  target: "targeted by",
+  use: "used by",
+};
+
 const MIN_ZOOM = 0.4;
 const MAX_ZOOM = 2.5;
 /** How many pixels the pointer must travel before a press becomes a pan. */
 const PAN_THRESHOLD = 4;
+/** Vertical space between neighbouring objects in a lane. */
+const NODE_GAP = 16;
 
 function clampZoom(value: number): number {
   return Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, value));
@@ -140,7 +149,7 @@ function layout(
   const setWant = (node: KubeNode, value: number | null) => {
     want.set(node.id, value == null ? null : value - rowHeight(node.kind) / 2);
   };
-  const placeLane = (lane: number, laneNodes: KubeNode[], gap = 8) => {
+  const placeLane = (lane: number, laneNodes: KubeNode[]) => {
     const items = [...laneNodes].sort((a, b) => {
       const da = want.get(a.id);
       const db = want.get(b.id);
@@ -153,7 +162,7 @@ function layout(
     for (const node of items) {
       const height = rowHeight(node.kind);
       const desired = want.get(node.id);
-      const y = Math.max(desired ?? top + 30, cursor + gap, top + 24);
+      const y = Math.max(desired ?? top + 30, cursor + NODE_GAP, top + 24);
       position.set(node.id, {
         x: lanes[lane].x,
         y,
@@ -187,7 +196,7 @@ function layout(
       w: lanes[3].width,
       h: rowHeight("Pod"),
     });
-    y += rowHeight("Pod") + 8;
+    y += rowHeight("Pod") + NODE_GAP;
     previousOwner = owner;
   }
 
@@ -211,7 +220,7 @@ function layout(
     const center = meanCenter(node.id);
     setWant(node, center == null ? null : center + 46);
   }
-  placeLane(2, control, 10);
+  placeLane(2, control);
 
   // Routing, entry and dependencies centre on whatever they point at.
   const services = nodes.filter((node) => laneOf(node.kind) === 1);
@@ -233,6 +242,28 @@ function layout(
     height = Math.max(height, box.y + box.h + 16);
   }
 
+  // Lines that skip the control lane cross it between cards, so they never look
+  // like they connect to a workload.
+  const crossing = lanes[2];
+  const blocks = [...position.values()].filter((box) => box.x === crossing.x).sort((a, b) => a.y - b.y);
+  const gapNear = (y: number) => {
+    let best = y;
+    let distance = Infinity;
+    let from = top + 24;
+    for (const box of [...blocks, { y: Infinity, h: 0 }]) {
+      const inset = Math.min(5, (box.y - from) / 2);
+      if (inset >= 0) {
+        const candidate = Math.min(Math.max(y, from + inset), box.y - inset);
+        if (Math.abs(candidate - y) < distance) {
+          best = candidate;
+          distance = Math.abs(candidate - y);
+        }
+      }
+      from = Math.max(from, box.y + box.h);
+    }
+    return best;
+  };
+
   const routed = allEdges.flatMap((edge) => {
     const source = position.get(edge.from);
     const target = position.get(edge.to);
@@ -245,6 +276,17 @@ function layout(
       const y2 = down ? target.y : target.y + target.h;
       const direction = down ? 1 : -1;
       path = `M${x},${y1} C${x},${y1 + direction * 22} ${x},${y2 - direction * 22} ${x},${y2}`;
+    } else if (blocks.length && source.x < crossing.x && target.x > crossing.x) {
+      const x1 = source.x + source.w;
+      const y1 = source.y + source.h / 2;
+      const x2 = target.x;
+      const y2 = target.y + target.h / 2;
+      const left = crossing.x;
+      const right = crossing.x + crossing.width;
+      const y = gapNear((y1 + y2) / 2);
+      const into = (left - x1) * 0.55;
+      const out = (x2 - right) * 0.55;
+      path = `M${x1},${y1} C${x1 + into},${y1} ${left - into},${y} ${left},${y} H${right} C${right + out},${y} ${x2 - out},${y2} ${x2},${y2}`;
     } else {
       const x1 = source.x + source.w;
       const y1 = source.y + source.h / 2;
@@ -368,7 +410,9 @@ function NodeTip({
             if (!other) return null;
             return (
               <span key={`${edge.from}:${edge.to}:${edge.family}`} className="rel">
-                <span className={`fam ${edge.family}`}>{FAMILY_LABEL[edge.family]}</span>
+                <span className={`fam ${edge.family}`}>
+                  {(outgoing ? FAMILY_LABEL : FAMILY_LABEL_INCOMING)[edge.family]}
+                </span>
                 <span className="who mono">
                   {other.kind}/{other.name}
                 </span>
@@ -378,7 +422,6 @@ function NodeTip({
           })}
         </div>
       ) : null}
-      <div className="k8s-tip-hint">click to select · Esc to clear</div>
     </div>
   );
 }
@@ -390,6 +433,7 @@ export default function KubeGraph({
   hiddenFamilies,
   selectedId,
   onSelect,
+  onClear,
 }: {
   snapshot: KubeSnapshot;
   namespace: string;
@@ -397,6 +441,7 @@ export default function KubeGraph({
   hiddenFamilies: Set<KubeEdgeFamily>;
   selectedId: string | null;
   onSelect: (id: string) => void;
+  onClear: () => void;
 }) {
   const [hovered, setHovered] = useState<string | null>(null);
   const [zoom, setZoom] = useState(1);
@@ -436,6 +481,8 @@ export default function KubeGraph({
   );
 
   const hasGraph = visibleNodes.length > 0;
+  // Hover previews another node's arrows; otherwise the selected node keeps its own lit.
+  const active = hovered ?? (selectedId != null && model.position.has(selectedId) ? selectedId : null);
 
   useEffect(() => {
     if (!selectedId) return;
@@ -567,11 +614,22 @@ export default function KubeGraph({
     };
   };
 
-  const swallowDragClick = (event: React.MouseEvent<HTMLDivElement>) => {
-    if (!suppressClickRef.current) return;
-    suppressClickRef.current = false;
-    event.preventDefault();
-    event.stopPropagation();
+  const handleClick = (event: React.MouseEvent<HTMLDivElement>) => {
+    // The click that ends a pan selects and clears nothing.
+    if (suppressClickRef.current) {
+      suppressClickRef.current = false;
+      event.preventDefault();
+      event.stopPropagation();
+      return;
+    }
+    const el = event.currentTarget;
+    const target = event.target as Element;
+    // Tooltips are portals, so their clicks arrive here without being inside the graph.
+    if (!el.contains(target) || target.closest(".k8s-gnode")) return;
+    const rect = el.getBoundingClientRect();
+    const onScrollbar =
+      event.clientX - rect.left >= el.clientWidth || event.clientY - rect.top >= el.clientHeight;
+    if (!onScrollbar) onClear();
   };
 
   if (visibleNodes.length === 0) {
@@ -587,7 +645,7 @@ export default function KubeGraph({
       className={panning ? "k8s-graph-scroll panning" : "k8s-graph-scroll"}
       ref={scrollRef}
       onPointerDown={startPan}
-      onClickCapture={swallowDragClick}
+      onClickCapture={handleClick}
     >
       <div
         ref={stageRef}
@@ -617,9 +675,9 @@ export default function KubeGraph({
             </defs>
             {model.edges.map(({ edge, path }) => {
               if (hiddenFamilies.has(edge.family)) return null;
-              const isHovered = hovered != null && (edge.from === hovered || edge.to === hovered);
-              const faded = hovered != null && !isHovered;
-              const className = ["k8s-edge", edge.family, isHovered ? "hov" : "", faded ? "fade" : ""]
+              const isHighlighted = active != null && (edge.from === active || edge.to === active);
+              const faded = active != null && !isHighlighted;
+              const className = ["k8s-edge", edge.family, isHighlighted ? "hov" : "", faded ? "fade" : ""]
                 .filter(Boolean)
                 .join(" ");
               return (
@@ -664,7 +722,7 @@ export default function KubeGraph({
                     hiddenFamilies={hiddenFamilies}
                   />
                 }
-                placement="rightTop"
+                placement="top"
                 mouseEnterDelay={0.25}
                 arrow={false}
                 onOpenChange={(open) => setHovered(open ? node.id : null)}
