@@ -1,7 +1,7 @@
 import type { KubeContainer, KubeEdge, KubeNode } from "../../types/kubernetes";
 
 /** Objects that own Pods and form the roots of the ownership tree. */
-export const WORKLOAD_KINDS = ["Deployment", "StatefulSet", "DaemonSet", "Job"];
+export const WORKLOAD_KINDS = ["Deployment", "StatefulSet", "DaemonSet", "ReplicaSet", "CronJob", "Job"];
 
 export const KIND_ORDER = [
   "Ingress",
@@ -9,6 +9,8 @@ export const KIND_ORDER = [
   "Deployment",
   "StatefulSet",
   "DaemonSet",
+  "ReplicaSet",
+  "CronJob",
   "Job",
   "HPA",
   "Pod",
@@ -43,6 +45,8 @@ export const DEFAULT_KINDS = [
   "Deployment",
   "StatefulSet",
   "DaemonSet",
+  "ReplicaSet",
+  "CronJob",
   "Job",
   "HPA",
   "Pod",
@@ -59,6 +63,8 @@ export const KIND_LABELS: Record<string, string> = {
   Deployment: "Deployment",
   StatefulSet: "StatefulSet",
   DaemonSet: "DaemonSet",
+  ReplicaSet: "ReplicaSet",
+  CronJob: "CronJob",
   Job: "Job",
   Pod: "Pod",
   Service: "Service",
@@ -79,6 +85,8 @@ export const KIND_COLORS: Record<string, string> = {
   Deployment: "var(--lime)",
   StatefulSet: "var(--lime)",
   DaemonSet: "var(--lime)",
+  ReplicaSet: "var(--lime)",
+  CronJob: "var(--amber)",
   Job: "var(--amber)",
   HPA: "var(--amber)",
   Pod: "var(--mist)",
@@ -100,6 +108,14 @@ export const STATE_COLORS: Record<string, string> = {
   Waiting: "var(--amber)",
   Bound: "var(--green)",
   Lost: "var(--coral)",
+  Suspended: "var(--fog)",
+  CrashLoopBackOff: "var(--coral)",
+  ImagePullBackOff: "var(--coral)",
+  ErrImagePull: "var(--coral)",
+  InvalidImageName: "var(--coral)",
+  CreateContainerConfigError: "var(--coral)",
+  CreateContainerError: "var(--coral)",
+  RunContainerError: "var(--coral)",
 };
 
 export function kindColor(kind: string): string {

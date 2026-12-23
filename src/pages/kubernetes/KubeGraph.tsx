@@ -12,7 +12,7 @@ const LANE_HEADINGS = [
   { label: "ROUTING", tip: "A stable address that sends traffic to Pods: Service" },
   {
     label: "WORKLOAD",
-    tip: "What runs, framed by what manages it: Deployment, StatefulSet, DaemonSet and Job around their Pods, plus HorizontalPodAutoscaler",
+    tip: "What runs, framed by what manages it: Deployment, StatefulSet, DaemonSet, ReplicaSet and Job around their Pods, plus CronJob and HorizontalPodAutoscaler",
   },
   {
     label: "DEPENDENCY",
@@ -46,6 +46,8 @@ const LANE_OF: Record<string, number> = {
   Deployment: 2,
   StatefulSet: 2,
   DaemonSet: 2,
+  ReplicaSet: 2,
+  CronJob: 2,
   Job: 2,
   HPA: 2,
   Pod: 2,
@@ -62,6 +64,8 @@ const ROW_HEIGHT: Record<string, number> = {
   Deployment: 52,
   StatefulSet: 52,
   DaemonSet: 52,
+  ReplicaSet: 52,
+  CronJob: 46,
   Job: 52,
   HPA: 46,
   Pod: 46,
@@ -147,8 +151,36 @@ function bundleEdges(edges: KubeEdge[], frames: Map<string, string[]>, frameOf: 
   return [...drawn.values()];
 }
 
+/** Edges whose both ends are among `nodes`, bucketed by the namespace that holds them. */
+function edgesByNamespace(nodes: KubeNode[], edges: KubeEdge[]): Map<string, KubeEdge[]> {
+  const namespaceOf = new Map(nodes.map((node) => [node.id, node.namespace]));
+  const buckets = new Map<string, KubeEdge[]>();
+  for (const edge of edges) {
+    const namespace = namespaceOf.get(edge.from);
+    if (namespace == null || namespaceOf.get(edge.to) !== namespace) continue;
+    const list = buckets.get(namespace) ?? [];
+    list.push(edge);
+    buckets.set(namespace, list);
+  }
+  return buckets;
+}
+
+/** Lays out one namespace. `allEdges` must only hold edges between `nodes`. */
 function layout(nodes: KubeNode[], allEdges: KubeEdge[], lanes: Lane[], top = 0): Block {
   const byId = new Map(nodes.map((node) => [node.id, node]));
+  const neighbors = new Map<string, string[]>();
+  const scalers = new Map<string, KubeNode[]>();
+  const append = <T,>(map: Map<string, T[]>, key: string, value: T) => {
+    const list = map.get(key);
+    if (list) list.push(value);
+    else map.set(key, [value]);
+  };
+  for (const edge of allEdges) {
+    append(neighbors, edge.from, edge.to);
+    append(neighbors, edge.to, edge.from);
+    const source = byId.get(edge.from);
+    if (source?.kind === "HPA") append(scalers, edge.to, source);
+  }
   const position = new Map<string, Box>();
   const want = new Map<string, number | null>();
 
@@ -157,10 +189,7 @@ function layout(nodes: KubeNode[], allEdges: KubeEdge[], lanes: Lane[], top = 0)
     return box ? box.y + box.h / 2 : null;
   };
   const meanCenter = (id: string): number | null => {
-    const centers = allEdges
-      .filter((edge) => edge.from === id || edge.to === id)
-      .map((edge) => center(edge.from === id ? edge.to : edge.from))
-      .filter((value): value is number => value != null);
+    const centers = (neighbors.get(id) ?? []).map(center).filter((value): value is number => value != null);
     return centers.length ? mean(centers) : null;
   };
   const setWant = (node: KubeNode, value: number | null) => {
@@ -202,10 +231,7 @@ function layout(nodes: KubeNode[], allEdges: KubeEdge[], lanes: Lane[], top = 0)
   // by its HPA, then come the Pods nothing manages.
   const byName = (a: KubeNode, b: KubeNode) => a.name.localeCompare(b.name);
   const column = nodes.filter((node) => laneOf(node.kind) === 2);
-  const scaledBy = (id: string) =>
-    column.filter(
-      (node) => node.kind === "HPA" && allEdges.some((edge) => edge.from === node.id && edge.to === id),
-    );
+  const scaledBy = (id: string) => [...new Set(scalers.get(id) ?? [])].sort(byName);
   const workloads = column.filter((node) => node.kind !== "Pod" && node.kind !== "HPA").sort(byName);
   const units = [
     ...workloads.flatMap((node) => [node, ...scaledBy(node.id)]),
@@ -319,8 +345,19 @@ function layoutGroups(
   lanes: Lane[],
   banded: boolean,
 ): GraphLayout {
+  // Bucket once so each band only walks its own edges.
+  const buckets = edgesByNamespace(
+    groups.flatMap((group) => group.nodes),
+    allEdges,
+  );
   if (!banded) {
-    const single = layout(groups[0]?.nodes ?? [], allEdges, lanes, LANE_HEAD_GAP);
+    const group = groups[0];
+    const single = layout(
+      group?.nodes ?? [],
+      buckets.get(group?.namespace ?? "") ?? [],
+      lanes,
+      LANE_HEAD_GAP,
+    );
     return { ...single, bands: [] };
   }
   const position = new Map<string, Box>();
@@ -332,7 +369,7 @@ function layoutGroups(
   let cursor = BAND_TOP;
   for (const group of groups) {
     bands.push({ namespace: group.namespace, y: cursor });
-    const block = layout(group.nodes, allEdges, lanes, cursor);
+    const block = layout(group.nodes, buckets.get(group.namespace) ?? [], lanes, cursor);
     for (const [id, box] of block.position) position.set(id, box);
     edges.push(...block.edges);
     for (const [pod, frame] of block.frameOf) frameOf.set(pod, frame);
@@ -745,7 +782,7 @@ export default function KubeGraph({
                   onClick={() => onSelect(node.id)}
                 >
                   <KubeKindIcon kind={node.kind} color={kindColor(node.kind)} />
-                  <span className="nm mono">{truncate(node.name, node.kind === "Pod" ? 20 : 20)}</span>
+                  <span className="nm mono">{truncate(node.name, 20)}</span>
                   <span className="sub">{truncate(node.subtitle ?? kindLabel(node.kind), 26)}</span>
                   {node.kind === "Pod" ? (
                     <span

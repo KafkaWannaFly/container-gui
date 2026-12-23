@@ -99,10 +99,6 @@ function expandableKeys(snapshot: KubeSnapshot, namespace: string): string[] {
   return keys;
 }
 
-function isAbortError(error: unknown): boolean {
-  return error instanceof Error && error.name === "AbortError";
-}
-
 export default function KubernetesWorkspacePage() {
   // The status bar and this page resolve the picked cluster the same way:
   // a persisted pick, or the first discovered cluster until the user picks.
@@ -168,17 +164,25 @@ export default function KubernetesWorkspacePage() {
   );
   const namespace = namespaceChoice ?? defaultNamespace(snapshot?.namespaces ?? [], snapshot?.nodes ?? []);
 
-  // Expand the current namespace and every workload once per cluster/namespace
-  // arrival. Refetches (same key) must not fight a user's collapse.
+  // Expand a namespace and its workloads the first time it is shown for a
+  // cluster. Rows the user collapsed elsewhere stay collapsed, and refetches
+  // (same key) never fight a collapse. A cluster switch already cleared the set.
   const arrivalsKey = snapshot ? `${clusterKey}:${namespace}` : null;
   if (snapshot && arrivalsKey !== initKey) {
+    const firstForCluster = initKey == null;
     setInitKey(arrivalsKey);
-    const next = new Set<string>();
-    for (const name of snapshot.namespaces) next.add(`ns:${name}`);
-    for (const node of snapshot.nodes) {
-      if (isWorkload(node.kind)) next.add(`w:${node.id}`);
-    }
-    setExpanded(next);
+    setExpanded((previous) => {
+      const next = new Set(previous);
+      if (firstForCluster) {
+        for (const name of snapshot.namespaces) next.add(`ns:${name}`);
+        for (const node of snapshot.nodes) {
+          if (isWorkload(node.kind)) next.add(`w:${node.id}`);
+        }
+      } else if (namespace !== ALL_NAMESPACES) {
+        next.add(`ns:${namespace}`);
+      }
+      return next;
+    });
   }
 
   // A refetch can remove the selected object (kubectl delete). Keep the
@@ -307,11 +311,7 @@ export default function KubernetesWorkspacePage() {
           <Result
             status="warning"
             title="Snapshot unavailable"
-            subTitle={
-              isAbortError(snapshotQuery.error)
-                ? "The cluster did not answer in time."
-                : snapshotQuery.error.message
-            }
+            subTitle={snapshotQuery.error.message}
             extra={
               <Button icon={<ReloadOutlined />} onClick={() => void snapshotQuery.refetch()}>
                 Retry

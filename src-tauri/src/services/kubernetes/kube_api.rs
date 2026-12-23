@@ -9,7 +9,7 @@ use std::sync::Arc;
 use async_trait::async_trait;
 use k8s_openapi::api::apps::v1::{DaemonSet, Deployment, ReplicaSet, StatefulSet};
 use k8s_openapi::api::autoscaling::v2::HorizontalPodAutoscaler;
-use k8s_openapi::api::batch::v1::Job;
+use k8s_openapi::api::batch::v1::{CronJob, Job};
 use k8s_openapi::api::core::v1::{
     ConfigMap, Container, ContainerStatus, Namespace, PersistentVolumeClaim, Pod, Secret, Service,
     ServiceAccount, ServicePort,
@@ -18,7 +18,7 @@ use k8s_openapi::api::networking::v1::{Ingress, NetworkPolicy};
 use k8s_openapi::apimachinery::pkg::apis::meta::v1::{LabelSelector, ObjectMeta, OwnerReference};
 use k8s_openapi::apimachinery::pkg::util::intstr::IntOrString;
 use kube::Client;
-use kube::api::{Api, ListParams};
+use kube::api::{Api, ListParams, ObjectList, PartialObjectMeta};
 
 use super::IKubeApi;
 use super::connection::{self, ConnectTarget};
@@ -83,17 +83,20 @@ async fn read_snapshot(client: Client) -> Result<KubeSnapshotDto, String> {
     let stateful_set_api: Api<StatefulSet> = Api::all(client.clone());
     let daemon_set_api: Api<DaemonSet> = Api::all(client.clone());
     let job_api: Api<Job> = Api::all(client.clone());
+    let cron_job_api: Api<CronJob> = Api::all(client.clone());
     let replica_set_api: Api<ReplicaSet> = Api::all(client.clone());
     let ingress_api: Api<Ingress> = Api::all(client.clone());
     let hpa_api: Api<HorizontalPodAutoscaler> = Api::all(client.clone());
     let network_policy_api: Api<NetworkPolicy> = Api::all(client.clone());
 
+    // Secrets are read as metadata only: their values never leave the
+    // cluster just to draw a node.
     let (namespaces, pods, services, config_maps, secrets, pvcs, service_accounts) = tokio::join!(
         list_of(namespace_api),
         list_of(pod_api),
         list_of(service_api),
         list_of(config_map_api),
-        list_of(secret_api),
+        list_metadata_of(secret_api),
         list_of(pvc_api),
         list_of(sa_api),
     );
@@ -102,6 +105,7 @@ async fn read_snapshot(client: Client) -> Result<KubeSnapshotDto, String> {
         stateful_sets,
         daemon_sets,
         jobs,
+        cron_jobs,
         replica_sets,
         ingresses,
         hpas,
@@ -111,6 +115,7 @@ async fn read_snapshot(client: Client) -> Result<KubeSnapshotDto, String> {
         list_of(stateful_set_api),
         list_of(daemon_set_api),
         list_of(job_api),
+        list_of(cron_job_api),
         list_of(replica_set_api),
         list_of(ingress_api),
         list_of(hpa_api),
@@ -129,6 +134,7 @@ async fn read_snapshot(client: Client) -> Result<KubeSnapshotDto, String> {
         stateful_sets.is_ok(),
         daemon_sets.is_ok(),
         jobs.is_ok(),
+        cron_jobs.is_ok(),
         replica_sets.is_ok(),
         ingresses.is_ok(),
         hpas.is_ok(),
@@ -150,6 +156,7 @@ async fn read_snapshot(client: Client) -> Result<KubeSnapshotDto, String> {
     let stateful_sets = take!(stateful_sets, "StatefulSets", warnings);
     let daemon_sets = take!(daemon_sets, "DaemonSets", warnings);
     let jobs = take!(jobs, "Jobs", warnings);
+    let cron_jobs = take!(cron_jobs, "CronJobs", warnings);
     let replica_sets = take!(replica_sets, "ReplicaSets", warnings);
     let ingresses = take!(ingresses, "Ingresses", warnings);
     let hpas = take!(hpas, "HorizontalPodAutoscalers", warnings);
@@ -182,6 +189,16 @@ async fn read_snapshot(client: Client) -> Result<KubeSnapshotDto, String> {
     }
     for job in &jobs {
         nodes.push(job_node(job));
+    }
+    for cron_job in &cron_jobs {
+        nodes.push(cron_job_node(cron_job));
+    }
+    // A ReplicaSet nothing controls is a real workload; one a Deployment
+    // controls is collapsed into that Deployment below.
+    for replica_set in &replica_sets {
+        if controller_owner(replica_set.metadata.owner_references.as_ref()).is_none() {
+            nodes.push(replica_set_node(replica_set));
+        }
     }
     for pod in &pods {
         nodes.push(pod_node(pod));
@@ -262,8 +279,9 @@ async fn read_snapshot(client: Client) -> Result<KubeSnapshotDto, String> {
         let (owner_kind, owner_name, mechanism) = if owner.kind == "ReplicaSet" {
             match replica_set_owner.get(&(namespace.clone(), owner.name.clone())) {
                 Some((kind, name)) => (kind.clone(), name.clone(), "via ReplicaSet"),
-                // A ReplicaSet without a controller (or a denied ReplicaSet
-                // list) is still a real owner; keep the edge on the Pod.
+                // No controller above the ReplicaSet: it is rendered as its
+                // own workload. (A denied ReplicaSet list leaves the Pod
+                // unowned in the snapshot.)
                 None => (
                     "ReplicaSet".to_string(),
                     owner.name.clone(),
@@ -283,6 +301,26 @@ async fn read_snapshot(client: Client) -> Result<KubeSnapshotDto, String> {
                 to,
                 KubeEdgeFamily::Own,
                 mechanism,
+            );
+        }
+    }
+
+    for job in &jobs {
+        let meta = &job.metadata;
+        let Some(owner) = controller_owner(meta.owner_references.as_ref()) else {
+            continue;
+        };
+        let namespace = meta_namespace(meta);
+        let from = id(&owner.kind, &namespace, &owner.name);
+        let to = id("Job", &namespace, &meta_name(meta));
+        if let (Some(from), Some(to)) = (from, to) {
+            push_edge(
+                &mut edges,
+                &mut seen,
+                from,
+                to,
+                KubeEdgeFamily::Own,
+                "ownerReference",
             );
         }
     }
@@ -450,15 +488,54 @@ async fn read_snapshot(client: Client) -> Result<KubeSnapshotDto, String> {
     })
 }
 
+/// Page size for list calls: big clusters arrive in bounded chunks instead of
+/// one response that has to beat the read timeout.
+const LIST_PAGE: u32 = 500;
+
 async fn list_of<K>(api: Api<K>) -> Result<Vec<K>, String>
 where
     K: Clone + serde::de::DeserializeOwned + std::fmt::Debug + kube::Resource + Send + 'static,
     K::DynamicType: Default,
 {
-    api.list(&ListParams::default())
-        .await
-        .map(|list| list.items)
-        .map_err(|err| err.to_string())
+    paged(|params| {
+        let api = api.clone();
+        async move { api.list(&params).await }
+    })
+    .await
+}
+
+async fn list_metadata_of<K>(api: Api<K>) -> Result<Vec<PartialObjectMeta<K>>, String>
+where
+    K: Clone + serde::de::DeserializeOwned + std::fmt::Debug + kube::Resource + Send + 'static,
+    K::DynamicType: Default,
+{
+    paged(|params| {
+        let api = api.clone();
+        async move { api.list_metadata(&params).await }
+    })
+    .await
+}
+
+async fn paged<T, F, Fut>(mut fetch: F) -> Result<Vec<T>, String>
+where
+    T: Clone,
+    F: FnMut(ListParams) -> Fut,
+    Fut: std::future::Future<Output = kube::Result<ObjectList<T>>>,
+{
+    let mut items = Vec::new();
+    let mut token: Option<String> = None;
+    loop {
+        let mut params = ListParams::default().limit(LIST_PAGE);
+        if let Some(token) = token.as_deref() {
+            params = params.continue_token(token);
+        }
+        let page = fetch(params).await.map_err(|err| err.to_string())?;
+        items.extend(page.items);
+        match page.metadata.continue_ {
+            Some(next) if !next.is_empty() => token = Some(next),
+            _ => return Ok(items),
+        }
+    }
 }
 
 fn meta_name(meta: &ObjectMeta) -> String {
@@ -536,7 +613,7 @@ fn kind_rank(kind: &str) -> u8 {
     match kind {
         "Ingress" => 0,
         "Service" => 1,
-        "Deployment" | "StatefulSet" | "DaemonSet" | "Job" => 2,
+        "Deployment" | "StatefulSet" | "DaemonSet" | "ReplicaSet" | "CronJob" | "Job" => 2,
         "HPA" => 3,
         "Pod" => 4,
         "ConfigMap" | "Secret" | "PVC" | "ServiceAccount" | "NetworkPolicy" => 5,
@@ -648,7 +725,9 @@ fn label_selector_matches(labels: &BTreeMap<String, String>, selector: &LabelSel
                 .any(|value| labels.get(&expression.key) == Some(value)),
             "Exists" => labels.contains_key(&expression.key),
             "DoesNotExist" => !labels.contains_key(&expression.key),
-            _ => true,
+            // An operator this code does not know selects nothing rather
+            // than everything.
+            _ => false,
         };
         if !matched {
             return false;
@@ -674,7 +753,7 @@ fn pod_is_ready(pod: &Pod) -> bool {
     pod.status
         .as_ref()
         .and_then(|status| status.container_statuses.as_ref())
-        .is_some_and(|statuses| statuses.iter().all(|status| status.ready))
+        .is_some_and(|statuses| !statuses.is_empty() && statuses.iter().all(|status| status.ready))
 }
 
 fn first_image(containers: &[Container]) -> String {
@@ -1089,6 +1168,107 @@ fn job_node(job: &Job) -> KubeNodeDto {
     }
 }
 
+/// Waiting reasons that mean a container cannot run, as opposed to the
+/// ordinary `ContainerCreating`/`PodInitializing` start-up.
+const FAILING_WAIT_REASONS: &[&str] = &[
+    "CrashLoopBackOff",
+    "ImagePullBackOff",
+    "ErrImagePull",
+    "InvalidImageName",
+    "CreateContainerConfigError",
+    "CreateContainerError",
+    "RunContainerError",
+];
+
+fn pod_waiting_reason(pod: &Pod) -> Option<String> {
+    let status = pod.status.as_ref()?;
+    status
+        .init_container_statuses
+        .iter()
+        .flatten()
+        .chain(status.container_statuses.iter().flatten())
+        .filter_map(|status| status.state.as_ref()?.waiting.as_ref()?.reason.as_deref())
+        .find(|reason| FAILING_WAIT_REASONS.contains(reason))
+        .map(str::to_string)
+}
+
+fn replica_set_node(replica_set: &ReplicaSet) -> KubeNodeDto {
+    let meta = &replica_set.metadata;
+    let spec = &replica_set.spec;
+    let desired = spec.replicas.unwrap_or(1);
+    let ready = replica_set
+        .status
+        .as_ref()
+        .and_then(|status| status.ready_replicas)
+        .unwrap_or(0);
+    let selector = spec.selector.match_labels.clone().unwrap_or_default();
+    let image = spec
+        .template
+        .as_ref()
+        .and_then(|template| template.spec.as_ref())
+        .map(|pod| first_image(&pod.containers))
+        .unwrap_or_default();
+    KubeNodeDto {
+        id: node_id("ReplicaSet", &meta_namespace(meta), &meta_name(meta)),
+        namespace: meta_namespace(meta),
+        kind: "ReplicaSet".to_string(),
+        name: meta_name(meta),
+        created_at: created_at(meta),
+        state: None,
+        ready: Some(ready),
+        desired: Some(desired),
+        restarts: None,
+        node: None,
+        subtitle: Some(format!("ReplicaSet · {ready}/{desired} ready")),
+        details: workload_details(
+            ready,
+            desired,
+            "—".to_string(),
+            format_selector(&selector),
+            image,
+        ),
+        containers: Vec::new(),
+    }
+}
+
+fn cron_job_node(cron_job: &CronJob) -> KubeNodeDto {
+    let meta = &cron_job.metadata;
+    let spec = &cron_job.spec;
+    let schedule = spec.schedule.clone();
+    let suspended = spec.suspend.unwrap_or(false);
+    let status = cron_job.status.as_ref();
+    let active = status
+        .and_then(|status| status.active.as_ref())
+        .map_or(0, Vec::len);
+    let last = status
+        .and_then(|status| status.last_schedule_time.as_ref())
+        .map(|time| time.0.to_string())
+        .unwrap_or_else(|| "never".to_string());
+    KubeNodeDto {
+        id: node_id("CronJob", &meta_namespace(meta), &meta_name(meta)),
+        namespace: meta_namespace(meta),
+        kind: "CronJob".to_string(),
+        name: meta_name(meta),
+        created_at: created_at(meta),
+        state: suspended.then(|| "Suspended".to_string()),
+        ready: None,
+        desired: None,
+        restarts: None,
+        node: None,
+        subtitle: Some(format!(
+            "{schedule}{}",
+            if suspended { " · suspended" } else { "" }
+        )),
+        details: vec![
+            mono_detail("Schedule", schedule),
+            detail("Suspended", if suspended { "true" } else { "false" }),
+            detail("Active jobs", active.to_string()),
+            mono_detail("Last scheduled", last),
+        ],
+        containers: Vec::new(),
+    }
+}
+
 fn pod_node(pod: &Pod) -> KubeNodeDto {
     let meta = &pod.metadata;
     let containers = pod_containers(pod);
@@ -1108,6 +1288,9 @@ fn pod_node(pod: &Pod) -> KubeNodeDto {
         .as_ref()
         .and_then(|status| status.phase.clone())
         .unwrap_or_else(|| "Unknown".to_string());
+    // The phase stays Running through a crash loop; a waiting reason such as
+    // CrashLoopBackOff or ImagePullBackOff is the real health of the Pod.
+    let phase = pod_waiting_reason(pod).unwrap_or(phase);
     KubeNodeDto {
         id: pod_node_id(pod),
         namespace: meta_namespace(meta),
@@ -1151,11 +1334,8 @@ fn config_map_node(config_map: &ConfigMap) -> KubeNodeDto {
     }
 }
 
-fn secret_node(secret: &Secret) -> KubeNodeDto {
+fn secret_node(secret: &PartialObjectMeta<Secret>) -> KubeNodeDto {
     let meta = &secret.metadata;
-    let keys = secret.data.as_ref().map_or(0, |data| data.len())
-        + secret.string_data.as_ref().map_or(0, |data| data.len());
-    let type_ = secret.type_.clone().unwrap_or_else(|| "Opaque".to_string());
     KubeNodeDto {
         id: node_id("Secret", &meta_namespace(meta), &meta_name(meta)),
         namespace: meta_namespace(meta),
@@ -1167,8 +1347,8 @@ fn secret_node(secret: &Secret) -> KubeNodeDto {
         desired: None,
         restarts: None,
         node: None,
-        subtitle: Some(format!("{keys} key{}", if keys == 1 { "" } else { "s" })),
-        details: vec![detail("Keys", keys.to_string()), mono_detail("Type", type_)],
+        subtitle: None,
+        details: Vec::new(),
         containers: Vec::new(),
     }
 }
@@ -1438,6 +1618,49 @@ mod tests {
             ]),
         };
         assert!(label_selector_matches(&pod, &exists));
+    }
+
+    #[test]
+    fn crash_looping_pod_reports_its_waiting_reason() {
+        let pod: Pod = serde_json::from_value(serde_json::json!({
+            "metadata": { "name": "crash", "namespace": "shop" },
+            "spec": { "containers": [{ "name": "app" }] },
+            "status": { "phase": "Running", "containerStatuses": [{
+                "name": "app", "image": "busybox", "imageID": "",
+                "ready": false, "restartCount": 4,
+                "state": { "waiting": { "reason": "CrashLoopBackOff" } }
+            }] }
+        }))
+        .unwrap();
+        assert_eq!(pod_node(&pod).state.as_deref(), Some("CrashLoopBackOff"));
+
+        let starting: Pod = serde_json::from_value(serde_json::json!({
+            "metadata": { "name": "new", "namespace": "shop" },
+            "spec": { "containers": [{ "name": "app" }] },
+            "status": { "phase": "Pending", "containerStatuses": [{
+                "name": "app", "image": "busybox", "imageID": "",
+                "ready": false, "restartCount": 0,
+                "state": { "waiting": { "reason": "ContainerCreating" } }
+            }] }
+        }))
+        .unwrap();
+        assert_eq!(pod_node(&starting).state.as_deref(), Some("Pending"));
+    }
+
+    #[test]
+    fn unknown_selector_operators_select_nothing() {
+        let pod = labels(&[("app", "api")]);
+        let odd = LabelSelector {
+            match_labels: None,
+            match_expressions: Some(vec![
+                k8s_openapi::apimachinery::pkg::apis::meta::v1::LabelSelectorRequirement {
+                    key: "app".to_string(),
+                    operator: "Gt".to_string(),
+                    values: Some(vec!["1".to_string()]),
+                },
+            ]),
+        };
+        assert!(!label_selector_matches(&pod, &odd));
     }
 
     #[test]

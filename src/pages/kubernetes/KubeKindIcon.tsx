@@ -15,6 +15,9 @@ const ICONS: Record<string, string> = {
     '<ellipse cx="7" cy="3.4" rx="4.6" ry="1.8"/><path d="M2.4 3.4v7c0 1 2 1.8 4.6 1.8s4.6-.8 4.6-1.8v-7M2.4 7c0 1 2 1.8 4.6 1.8S11.6 8 11.6 7"/>',
   DaemonSet:
     '<circle cx="3.2" cy="3.4" r="1.6"/><circle cx="10.8" cy="3.4" r="1.6"/><circle cx="3.2" cy="10.6" r="1.6"/><circle cx="10.8" cy="10.6" r="1.6"/><path d="M4.8 3.4h4.4M3.2 5v4M10.8 5v4M4.8 10.6h4.4"/>',
+  ReplicaSet:
+    '<rect x="2" y="2" width="10" height="4.4" rx="1"/><rect x="2" y="7.6" width="10" height="4.4" rx="1"/>',
+  CronJob: '<circle cx="7" cy="7" r="5.3"/><path d="M7 4v3.2l2.2 1.4"/>',
   Job: '<circle cx="7" cy="7" r="5.3"/><path d="M4.4 7.2 6.1 8.9l3.5-3.6"/>',
   Pod: '<path d="M7 1.2 12.4 4v6L7 12.8 1.6 10V4z"/><circle cx="7" cy="7" r="1.6"/>',
   HPA: '<path d="M2.6 11.4V7.2M7 11.4V3.4M11.4 11.4V8.6"/><path d="M1.6 11.4h10.8"/>',
