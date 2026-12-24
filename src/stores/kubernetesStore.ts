@@ -53,9 +53,12 @@ interface KubernetesState {
   hiddenFamilies: string[];
   /** Namespaces picked on the Kubernetes page, per cluster id. */
   namespaces: Record<string, string[]>;
+  /** Objects tree panel width in pixels; null means the responsive default. */
+  treeWidth: number | null;
   setHiddenKinds: (kinds: string[]) => void;
   setHiddenFamilies: (families: string[]) => void;
   setNamespaces: (clusterId: string, namespaces: string[]) => void;
+  setTreeWidth: (treeWidth: number | null) => void;
   select: (selection: ClusterSelection | null) => void;
   /** Returns false when the endpoint is not a valid http(s) URL. */
   addEndpoint: (endpoint: string) => boolean;
@@ -84,6 +87,7 @@ const KubernetesPreferencesSchema = z.object({
   namespaces: z
     .record(z.string(), z.union([z.array(z.string()), z.string().transform((value) => [value])]))
     .catch({}),
+  treeWidth: z.number().positive().nullable().catch(null),
 });
 
 export const useKubernetesStore = create<KubernetesState>()(
@@ -96,10 +100,12 @@ export const useKubernetesStore = create<KubernetesState>()(
       hiddenKinds: null,
       hiddenFamilies: [],
       namespaces: {},
+      treeWidth: null,
       setHiddenKinds: (hiddenKinds) => set({ hiddenKinds }),
       setHiddenFamilies: (hiddenFamilies) => set({ hiddenFamilies }),
       setNamespaces: (clusterId, namespaces) =>
         set((state) => ({ namespaces: { ...state.namespaces, [clusterId]: namespaces } })),
+      setTreeWidth: (treeWidth) => set({ treeWidth }),
       select: (selection) => set({ selection }),
       addEndpoint: (raw) => {
         const endpoint = raw.trim();
@@ -145,6 +151,7 @@ export const useKubernetesStore = create<KubernetesState>()(
         hiddenKinds: state.hiddenKinds,
         hiddenFamilies: state.hiddenFamilies,
         namespaces: state.namespaces,
+        treeWidth: state.treeWidth,
       }),
     },
   ),

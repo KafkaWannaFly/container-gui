@@ -1,6 +1,16 @@
 import { useQuery } from "@tanstack/react-query";
+import { useSize } from "ahooks";
 import { Button, Empty, Result, Select, Spin, Tooltip } from "antd";
-import { type ReactNode, useEffect, useMemo, useState } from "react";
+import {
+  type CSSProperties,
+  type KeyboardEvent,
+  type PointerEvent,
+  type ReactNode,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { ExpandAltOutlined, ReloadOutlined, ShrinkOutlined, WarningOutlined } from "../../components/icons";
 import { SearchInput, useSearch } from "../../components/ui";
 import { useClusterSwitcher } from "../../hooks/useClusterSwitcher";
@@ -22,6 +32,9 @@ import {
   kindColor,
   kindLabel,
 } from "./model";
+
+/* The split-pane handle is a focusable, arrow-key-resizable ARIA separator. */
+/* oxlint-disable jsx-a11y/prefer-tag-over-role */
 
 const FAMILY_LEGEND: { family: KubeEdgeFamily; label: string; title: string }[] = [
   {
@@ -45,6 +58,25 @@ const DEFAULT_NAMESPACES = ["default"];
 
 /** Namespaces Kubernetes creates for itself (kube-system, kube-public, kube-node-lease). */
 const isSystemNamespace = (name: string) => name.startsWith("kube-");
+
+/** Width of the draggable gutter between the graph and the tree. */
+const SPLITTER_WIDTH = 12;
+const MIN_TREE_WIDTH = 260;
+const MIN_GRAPH_WIDTH = 320;
+const KEYBOARD_RESIZE_STEP = 24;
+
+/** Matches the old responsive default: clamp(300px, 26vw, 420px) within the workspace. */
+function defaultTreeWidth(workspaceWidth: number): number {
+  return Math.min(420, Math.max(300, workspaceWidth * 0.26));
+}
+
+function maxTreeWidth(workspaceWidth: number): number {
+  return Math.max(MIN_TREE_WIDTH, workspaceWidth - MIN_GRAPH_WIDTH - SPLITTER_WIDTH);
+}
+
+function clampTreeWidth(width: number, workspaceWidth: number): number {
+  return Math.min(maxTreeWidth(workspaceWidth), Math.max(MIN_TREE_WIDTH, width));
+}
 
 type FilterAction<T> = { label: string; next: T[]; disabled: boolean; pressed?: boolean };
 
@@ -132,6 +164,22 @@ export default function KubernetesWorkspacePage() {
   const storedHiddenFamilies = useKubernetesStore((state) => state.hiddenFamilies);
   const setStoredHiddenKinds = useKubernetesStore((state) => state.setHiddenKinds);
   const setStoredHiddenFamilies = useKubernetesStore((state) => state.setHiddenFamilies);
+  const storedTreeWidth = useKubernetesStore((state) => state.treeWidth);
+  const setStoredTreeWidth = useKubernetesStore((state) => state.setTreeWidth);
+  const workspaceRef = useRef<HTMLDivElement>(null);
+  const workspaceSize = useSize(workspaceRef);
+  const workspaceWidth = workspaceSize?.width ?? 0;
+  const layoutWidth = workspaceWidth > 0 ? workspaceWidth : 1400;
+  const [dragTreeWidth, setDragTreeWidth] = useState<number | null>(null);
+  const [resizing, setResizing] = useState(false);
+  const resizeRef = useRef<{
+    pointerId: number;
+    startX: number;
+    startWidth: number;
+    currentWidth: number;
+  } | null>(null);
+  const treeWidth =
+    dragTreeWidth ?? clampTreeWidth(storedTreeWidth ?? defaultTreeWidth(layoutWidth), layoutWidth);
   const [selected, setSelected] = useState<KubeSelection | null>(null);
   const [expanded, setExpanded] = useState<Set<string>>(new Set());
   const hiddenKinds = useMemo(() => new Set(storedHiddenKinds ?? DEFAULT_HIDDEN_KINDS), [storedHiddenKinds]);
@@ -316,6 +364,64 @@ export default function KubernetesWorkspacePage() {
     });
   };
 
+  const startResize = (event: PointerEvent<HTMLDivElement>) => {
+    if (event.button !== 0) return;
+    event.preventDefault();
+    event.currentTarget.setPointerCapture(event.pointerId);
+    resizeRef.current = {
+      pointerId: event.pointerId,
+      startX: event.clientX,
+      startWidth: treeWidth,
+      currentWidth: treeWidth,
+    };
+    setResizing(true);
+    setDragTreeWidth(treeWidth);
+  };
+
+  const moveResize = (event: PointerEvent<HTMLDivElement>) => {
+    const drag = resizeRef.current;
+    if (!drag || drag.pointerId !== event.pointerId) return;
+    // Dragging left widens the tree on the right.
+    const next = clampTreeWidth(drag.startWidth + drag.startX - event.clientX, layoutWidth);
+    drag.currentWidth = next;
+    setDragTreeWidth(next);
+  };
+
+  const endResize = (event: PointerEvent<HTMLDivElement>) => {
+    const drag = resizeRef.current;
+    if (!drag || drag.pointerId !== event.pointerId) return;
+    resizeRef.current = null;
+    if (event.currentTarget.hasPointerCapture(event.pointerId)) {
+      event.currentTarget.releasePointerCapture(event.pointerId);
+    }
+    setResizing(false);
+    setDragTreeWidth(null);
+    setStoredTreeWidth(drag.currentWidth);
+  };
+
+  const handleResizeKey = (event: KeyboardEvent<HTMLDivElement>) => {
+    const step = event.shiftKey ? KEYBOARD_RESIZE_STEP * 2 : KEYBOARD_RESIZE_STEP;
+    let next: number;
+    switch (event.key) {
+      case "ArrowLeft":
+        next = treeWidth + step;
+        break;
+      case "ArrowRight":
+        next = treeWidth - step;
+        break;
+      case "Home":
+        next = MIN_TREE_WIDTH;
+        break;
+      case "End":
+        next = maxTreeWidth(layoutWidth);
+        break;
+      default:
+        return;
+    }
+    event.preventDefault();
+    setStoredTreeWidth(clampTreeWidth(next, layoutWidth));
+  };
+
   const workloads = scoped.filter((node) => isWorkload(node.kind));
   const pods = scoped.filter((node) => node.kind === "Pod");
   // Completed Job pods are done, not unready.
@@ -369,7 +475,11 @@ export default function KubernetesWorkspacePage() {
       );
     }
     return (
-      <div className="k8s-workspace">
+      <div
+        ref={workspaceRef}
+        className={resizing ? "k8s-workspace resizing" : "k8s-workspace"}
+        style={{ "--k8s-tree-width": `${treeWidth}px` } as CSSProperties}
+      >
         <section className="k8s-panel k8s-graph-card">
           <div className="k8s-panel-head">
             <h2>Relationships</h2>
@@ -457,6 +567,24 @@ export default function KubernetesWorkspacePage() {
             />
           </div>
         </section>
+
+        <div
+          role="separator"
+          className="k8s-splitter"
+          aria-orientation="vertical"
+          aria-label="Resize relationships graph and objects tree"
+          aria-valuemin={MIN_TREE_WIDTH}
+          aria-valuemax={Math.round(maxTreeWidth(layoutWidth))}
+          aria-valuenow={Math.round(treeWidth)}
+          tabIndex={0}
+          title="Drag to resize · double-click to reset"
+          onPointerDown={startResize}
+          onPointerMove={moveResize}
+          onPointerUp={endResize}
+          onPointerCancel={endResize}
+          onDoubleClick={() => setStoredTreeWidth(null)}
+          onKeyDown={handleResizeKey}
+        />
 
         <section className="k8s-panel k8s-tree-card">
           <div className="k8s-panel-head">
