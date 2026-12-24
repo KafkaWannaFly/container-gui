@@ -3,7 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { Button, Dropdown, Result, Spin, Tooltip } from "antd";
 import { type ReactNode, useEffect, useMemo, useState } from "react";
-import { NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
+import { NavLink, useLocation, useNavigate } from "react-router-dom";
 import whale from "../assets/whale.png";
 import ClusterLifecycleNotifier from "../components/ClusterLifecycleNotifier";
 import CommandPalette from "../components/CommandPalette";
@@ -25,6 +25,7 @@ import {
   SettingOutlined,
   StopOutlined,
 } from "../components/icons";
+import PageTransition from "../components/PageTransition";
 import { Glyph, KubernetesGlyph } from "../components/ui";
 import UpdateNotifier from "../components/UpdateNotifier";
 import { useClusterSwitcher } from "../hooks/useClusterSwitcher";
@@ -431,7 +432,7 @@ export default function MainLayout() {
             ) : (
               // Remount pages on endpoint switch so open streams restart
               // against the new engine.
-              <Outlet key={status?.endpoint ?? ""} />
+              <PageTransition scope={status?.endpoint ?? ""} />
             )}
           </div>
         </main>
