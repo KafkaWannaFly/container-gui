@@ -6,6 +6,7 @@ import { SearchInput, useSearch } from "../../components/ui";
 import { useClusterSwitcher } from "../../hooks/useClusterSwitcher";
 import { queryKeys } from "../../lib/queryClient";
 import { getKubeSnapshot } from "../../services/tauriApi";
+import { useKubernetesStore } from "../../stores/kubernetesStore";
 import type { KubeEdgeFamily, KubeSnapshot } from "../../types/kubernetes";
 import KubeGraph from "./KubeGraph";
 import { KubeKindIcon } from "./KubeKindIcon";
@@ -39,13 +40,28 @@ const FAMILY_LEGEND: { family: KubeEdgeFamily; label: string; title: string }[] 
 
 const ALL_FAMILIES = FAMILY_LEGEND.map((item) => item.family);
 const DEFAULT_HIDDEN_KINDS = KIND_ORDER.filter((kind) => !DEFAULT_KINDS.includes(kind));
+// `default` exists in every cluster, so it is the start.
+const DEFAULT_NAMESPACES = ["default"];
 
-/** Bulk actions under a filter's options. */
-function filterActions<T extends string>(all: T[], defaults: T[], value: T[], onChange: (next: T[]) => void) {
+/** Namespaces Kubernetes creates for itself (kube-system, kube-public, kube-node-lease). */
+const isSystemNamespace = (name: string) => name.startsWith("kube-");
+
+type FilterAction<T> = { label: string; next: T[]; disabled: boolean; pressed?: boolean };
+
+/** Bulk actions under a filter's options. `extra` sits between All and Reset. */
+function filterActions<T extends string>(
+  all: T[],
+  defaults: T[],
+  value: T[],
+  onChange: (next: T[]) => void,
+  extra: FilterAction<T>[] = [],
+) {
   const isDefault = value.length === defaults.length && defaults.every((item) => value.includes(item));
-  const actions = [
-    { label: "All", next: all, disabled: value.length === all.length },
-    { label: "None", next: [], disabled: value.length === 0 },
+  const allShown = all.length > 0 && all.every((item) => value.includes(item));
+  const actions: FilterAction<T>[] = [
+    // Toggles everything: clears when all are shown, selects all otherwise.
+    { label: "All", next: allShown ? [] : all, disabled: all.length === 0, pressed: allShown },
+    ...extra,
     { label: "Reset", next: defaults, disabled: isDefault },
   ];
   return (menu: ReactNode) => (
@@ -65,6 +81,7 @@ function filterActions<T extends string>(all: T[], defaults: T[], value: T[], on
             type="link"
             size="small"
             disabled={action.disabled}
+            aria-pressed={action.pressed}
             onClick={() => onChange(action.next)}
           >
             {action.label}
@@ -79,16 +96,17 @@ function filterActions<T extends string>(all: T[], defaults: T[], value: T[], on
  * Tree rows that can open: namespace shells, workloads and pods. Every
  * namespace is listed when the tree is unscoped, so empty ones count too.
  */
-function expandableKeys(snapshot: KubeSnapshot, namespace: string): string[] {
+function expandableKeys(snapshot: KubeSnapshot, shown: string[], grouped: boolean): string[] {
   const keys: string[] = [];
+  const scope = new Set(shown);
   for (const node of snapshot.nodes) {
     const workload = isWorkload(node.kind);
     if (!workload && node.kind !== "Pod") continue;
-    if (namespace !== ALL_NAMESPACES && node.namespace !== namespace) continue;
+    if (!scope.has(node.namespace)) continue;
     keys.push(`${workload ? "w" : "p"}:${node.id}`);
   }
-  if (namespace === ALL_NAMESPACES) {
-    for (const name of snapshot.namespaces) keys.push(`ns:${name}`);
+  if (grouped) {
+    for (const name of shown) keys.push(`ns:${name}`);
   }
   return keys;
 }
@@ -105,11 +123,22 @@ export default function KubernetesWorkspacePage() {
         distro: pickedCluster.cluster?.distro ?? null,
       }
     : null;
-  const [namespaceChoice, setNamespaceChoice] = useState<string | null>(null);
+  // Filters live in the store so they survive leaving and returning to the page.
+  const namespaceChoice = useKubernetesStore((state) =>
+    selection ? (state.namespaces[selection.id] ?? DEFAULT_NAMESPACES) : DEFAULT_NAMESPACES,
+  );
+  const setNamespaces = useKubernetesStore((state) => state.setNamespaces);
+  const storedHiddenKinds = useKubernetesStore((state) => state.hiddenKinds);
+  const storedHiddenFamilies = useKubernetesStore((state) => state.hiddenFamilies);
+  const setStoredHiddenKinds = useKubernetesStore((state) => state.setHiddenKinds);
+  const setStoredHiddenFamilies = useKubernetesStore((state) => state.setHiddenFamilies);
   const [selected, setSelected] = useState<KubeSelection | null>(null);
   const [expanded, setExpanded] = useState<Set<string>>(new Set());
-  const [hiddenKinds, setHiddenKinds] = useState<Set<string>>(() => new Set(DEFAULT_HIDDEN_KINDS));
-  const [hiddenFamilies, setHiddenFamilies] = useState<Set<KubeEdgeFamily>>(() => new Set());
+  const hiddenKinds = useMemo(() => new Set(storedHiddenKinds ?? DEFAULT_HIDDEN_KINDS), [storedHiddenKinds]);
+  const hiddenFamilies = useMemo(
+    () => new Set(storedHiddenFamilies as KubeEdgeFamily[]),
+    [storedHiddenFamilies],
+  );
   const search = useSearch();
   const setSearchQuery = search.setQuery;
   const [visible, setVisible] = useState(() => document.visibilityState === "visible");
@@ -124,25 +153,24 @@ export default function KubernetesWorkspacePage() {
     return () => document.removeEventListener("visibilitychange", sync);
   }, []);
 
-  // A different cluster is a different graph: drop the namespace pick and
-  // selection so nothing carries across clusters. Adjusting state during render
+  // A different cluster is a different graph: drop the selection so nothing
+  // carries across clusters (each cluster remembers its own namespace). Adjusting state during render
   // is React's pattern for this (rather than a cascading effect).
   const clusterKey = selection?.id ?? "";
   if (clusterKey !== lastCluster) {
     setLastCluster(clusterKey);
     setSeen(new Set());
     setSeenAt(0);
-    setNamespaceChoice(null);
     setSelected(null);
     setExpanded(new Set());
     setSearchQuery("");
   }
 
   const custom = selection?.id.startsWith("custom:") ?? false;
-  // Only the picked namespace is read from the cluster; "All namespaces"
-  // reads everything. `default` exists in every cluster, so it is the start.
-  const namespace = namespaceChoice ?? "default";
-  const scope = namespace === ALL_NAMESPACES ? null : namespace;
+  // Only the picked namespaces are sent back; ALL_NAMESPACES reads every
+  // namespace, including ones created later.
+  const allPicked = namespaceChoice.includes(ALL_NAMESPACES);
+  const scope = useMemo(() => (allPicked ? null : [...namespaceChoice].sort()), [allPicked, namespaceChoice]);
   const snapshotQuery = useQuery({
     queryKey: queryKeys.kubeSnapshot(selection?.id ?? "", scope),
     queryFn: () =>
@@ -150,7 +178,7 @@ export default function KubernetesWorkspacePage() {
         endpoint: selection?.endpoint ?? "",
         context: custom ? null : (selection?.name ?? null),
         distro: custom ? null : (selection?.distro ?? null),
-        namespace: scope,
+        namespaces: scope,
       }),
     enabled: Boolean(selection?.endpoint),
     // Keep the last graph (and the namespace list) on screen while another
@@ -208,8 +236,28 @@ export default function KubernetesWorkspacePage() {
     reveal(next.id);
   };
 
-  const selectNamespace = (value: string) => {
-    setNamespaceChoice(value);
+  const allNamespaces = snapshot?.namespaces ?? [];
+  const shownNamespaces = allPicked
+    ? allNamespaces
+    : namespaceChoice.filter((name) => !snapshot || allNamespaces.includes(name));
+  const grouped = allPicked || shownNamespaces.length > 1;
+
+  // Toggles the system namespaces: removes them when all are shown, adds them otherwise.
+  const systemNamespaces = allNamespaces.filter(isSystemNamespace);
+  const systemShown =
+    systemNamespaces.length > 0 && systemNamespaces.every((name) => shownNamespaces.includes(name));
+  const systemAction = {
+    label: "System",
+    next: systemShown
+      ? shownNamespaces.filter((name) => !isSystemNamespace(name))
+      : [...new Set([...shownNamespaces, ...systemNamespaces])],
+    disabled: systemNamespaces.length === 0,
+    pressed: systemShown,
+  };
+
+  const selectNamespaces = (values: string[]) => {
+    const all = allNamespaces.length > 1 && allNamespaces.every((name) => values.includes(name));
+    if (selection) setNamespaces(selection.id, all ? [ALL_NAMESPACES] : values);
     setSelected(null);
     setSearchQuery("");
   };
@@ -224,11 +272,10 @@ export default function KubernetesWorkspacePage() {
   };
 
   const shownFamilies = ALL_FAMILIES.filter((family) => !hiddenFamilies.has(family));
-  const scoped = useMemo(
-    () =>
-      (snapshot?.nodes ?? []).filter((node) => namespace === ALL_NAMESPACES || node.namespace === namespace),
-    [snapshot?.nodes, namespace],
-  );
+  const scoped = useMemo(() => {
+    const shown = new Set(shownNamespaces);
+    return (snapshot?.nodes ?? []).filter((node) => shown.has(node.namespace));
+  }, [snapshot?.nodes, shownNamespaces]);
   // Only the types the current namespace actually has are offered.
   const presentKinds = KIND_ORDER.filter((kind) => scoped.some((node) => node.kind === kind));
   const shownKinds = presentKinds.filter((kind) => !hiddenKinds.has(kind));
@@ -236,27 +283,25 @@ export default function KubernetesWorkspacePage() {
 
   const showKinds = (kinds: string[]) => {
     // Types absent from this namespace keep their setting.
-    setHiddenKinds((previous) => {
-      const next = new Set(previous);
-      for (const kind of presentKinds) {
-        if (kinds.includes(kind)) next.delete(kind);
-        else next.add(kind);
-      }
-      return next;
-    });
+    const next = new Set(hiddenKinds);
+    for (const kind of presentKinds) {
+      if (kinds.includes(kind)) next.delete(kind);
+      else next.add(kind);
+    }
+    setStoredHiddenKinds([...next]);
     const selectedKind = selected ? byId.get(selected.id)?.kind : undefined;
     if (selectedKind && !kinds.includes(selectedKind)) setSelected(null);
   };
 
   const showFamilies = (families: KubeEdgeFamily[]) => {
-    setHiddenFamilies(new Set(ALL_FAMILIES.filter((family) => !families.includes(family))));
+    setStoredHiddenFamilies(ALL_FAMILIES.filter((family) => !families.includes(family)));
   };
 
   // Every key the tree can expand in the current scope. The header toggle
   // compares against these to decide whether it expands or collapses.
   const expandable = useMemo(
-    () => (snapshot ? expandableKeys(snapshot, namespace) : []),
-    [snapshot, namespace],
+    () => (snapshot ? expandableKeys(snapshot, shownNamespaces, grouped) : []),
+    [snapshot, shownNamespaces, grouped],
   );
   const allExpanded = expandable.length > 0 && expandable.every((key) => expanded.has(key));
 
@@ -277,11 +322,6 @@ export default function KubernetesWorkspacePage() {
   const livePods = pods.filter((node) => node.state !== "Succeeded");
   const readyPods = livePods.filter(isPodReady).length;
   const clusterLabel = selection?.name ?? "No cluster";
-
-  const namespaceOptions = [
-    { value: ALL_NAMESPACES, label: "All namespaces" },
-    ...(snapshot?.namespaces ?? []).map((name) => ({ value: name, label: name })),
-  ];
 
   const body = (() => {
     if (!selection) {
@@ -334,9 +374,11 @@ export default function KubernetesWorkspacePage() {
           <div className="k8s-panel-head">
             <h2>Relationships</h2>
             <span className="k8s-hint">
-              {namespace === ALL_NAMESPACES
+              {allPicked
                 ? `scope: all namespaces · ${scoped.length} objects`
-                : `${namespace} · ${scoped.length} objects`}
+                : shownNamespaces.length === 1
+                  ? `${shownNamespaces[0]} · ${scoped.length} objects`
+                  : `${shownNamespaces.length} namespaces · ${scoped.length} objects`}
             </span>
             {snapshot.warnings.length ? (
               <Tooltip
@@ -405,7 +447,8 @@ export default function KubernetesWorkspacePage() {
           <div className="k8s-panel-body">
             <KubeGraph
               snapshot={snapshot}
-              namespace={namespace}
+              namespaces={shownNamespaces}
+              grouped={grouped}
               hiddenKinds={hiddenKinds}
               hiddenFamilies={hiddenFamilies}
               selectedId={activeSelection?.id ?? null}
@@ -437,8 +480,8 @@ export default function KubernetesWorkspacePage() {
           <div className="k8s-panel-body">
             <KubeTree
               snapshot={snapshot}
-              namespace={namespace}
-              namespaces={snapshot.namespaces}
+              namespaces={shownNamespaces}
+              grouped={grouped}
               search={search}
               selected={activeSelection}
               expanded={expanded}
@@ -469,12 +512,27 @@ export default function KubernetesWorkspacePage() {
         </div>
         <span className="spacer" />
         <Select
-          value={namespace}
-          onChange={(value) => selectNamespace(String(value))}
-          options={namespaceOptions}
+          mode="multiple"
+          className="k8s-filter"
+          value={shownNamespaces}
+          onChange={selectNamespaces}
+          popupRender={filterActions(allNamespaces, DEFAULT_NAMESPACES, shownNamespaces, selectNamespaces, [
+            systemAction,
+          ])}
+          options={allNamespaces.map((name) => ({ value: name, label: name }))}
+          maxTagCount={0}
+          maxTagPlaceholder={(omitted) =>
+            allPicked
+              ? "All namespaces"
+              : omitted.length === 1
+                ? String(omitted[0]?.value)
+                : `Namespaces ${omitted.length}/${allNamespaces.length}`
+          }
+          placeholder={`Namespaces 0/${allNamespaces.length}`}
+          popupMatchSelectWidth={240}
+          listHeight={480}
           style={{ width: 190 }}
-          aria-label="Namespace"
-          showSearch
+          aria-label="Namespaces shown"
           disabled={!snapshot}
         />
         <SearchInput {...search.inputProps} placeholder="Search objects" style={{ width: 260 }} />

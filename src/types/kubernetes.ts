@@ -110,6 +110,6 @@ export type KubeSnapshotRequest = {
   /** kubeconfig context for discovered clusters; null for a bare endpoint. */
   context?: string | null;
   distro?: string | null;
-  /** Read only this namespace; null reads every namespace. */
-  namespace?: string | null;
+  /** Read only these namespaces; null reads every namespace. */
+  namespaces?: string[] | null;
 };

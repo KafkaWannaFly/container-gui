@@ -97,7 +97,7 @@ impl KubeApi {
         watch.mark_primed();
         let objects = watch
             .stores
-            .objects(request.namespace.as_deref(), &ready, &errors);
+            .objects(request.namespaces.as_deref(), &ready, &errors);
         Ok(build_snapshot(objects))
     }
 

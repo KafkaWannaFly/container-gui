@@ -47,6 +47,15 @@ interface KubernetesState {
    * stopped distros. Not persisted — every launch starts cheap.
    */
   wslScanned: boolean;
+  /** Kubernetes page kind filter; null means the default kinds. */
+  hiddenKinds: string[] | null;
+  /** Kubernetes page edge families hidden from the graph. */
+  hiddenFamilies: string[];
+  /** Namespaces picked on the Kubernetes page, per cluster id. */
+  namespaces: Record<string, string[]>;
+  setHiddenKinds: (kinds: string[]) => void;
+  setHiddenFamilies: (families: string[]) => void;
+  setNamespaces: (clusterId: string, namespaces: string[]) => void;
   select: (selection: ClusterSelection | null) => void;
   /** Returns false when the endpoint is not a valid http(s) URL. */
   addEndpoint: (endpoint: string) => boolean;
@@ -70,6 +79,11 @@ const KubernetesPreferencesSchema = z.object({
     .catch(null),
   customEndpoints: z.array(z.string()).catch([]),
   removedIds: z.array(z.string()).catch([]),
+  hiddenKinds: z.array(z.string()).nullable().catch(null),
+  hiddenFamilies: z.array(z.string()).catch([]),
+  namespaces: z
+    .record(z.string(), z.union([z.array(z.string()), z.string().transform((value) => [value])]))
+    .catch({}),
 });
 
 export const useKubernetesStore = create<KubernetesState>()(
@@ -79,6 +93,13 @@ export const useKubernetesStore = create<KubernetesState>()(
       customEndpoints: [],
       removedIds: [],
       wslScanned: false,
+      hiddenKinds: null,
+      hiddenFamilies: [],
+      namespaces: {},
+      setHiddenKinds: (hiddenKinds) => set({ hiddenKinds }),
+      setHiddenFamilies: (hiddenFamilies) => set({ hiddenFamilies }),
+      setNamespaces: (clusterId, namespaces) =>
+        set((state) => ({ namespaces: { ...state.namespaces, [clusterId]: namespaces } })),
       select: (selection) => set({ selection }),
       addEndpoint: (raw) => {
         const endpoint = raw.trim();
@@ -121,6 +142,9 @@ export const useKubernetesStore = create<KubernetesState>()(
         selection: state.selection,
         customEndpoints: state.customEndpoints,
         removedIds: state.removedIds,
+        hiddenKinds: state.hiddenKinds,
+        hiddenFamilies: state.hiddenFamilies,
+        namespaces: state.namespaces,
       }),
     },
   ),

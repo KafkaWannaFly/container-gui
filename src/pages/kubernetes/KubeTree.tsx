@@ -5,7 +5,6 @@ import type { useSearch } from "../../components/ui";
 import type { KubeContainer, KubeNode, KubeSnapshot } from "../../types/kubernetes";
 import { KubeKindIcon } from "./KubeKindIcon";
 import {
-  ALL_NAMESPACES,
   compareNodes,
   isWorkload,
   type KubeSelection,
@@ -103,8 +102,8 @@ function activateKey(event: KeyboardEvent<HTMLDivElement>, fn: () => void) {
 
 export default function KubeTree({
   snapshot,
-  namespace,
   namespaces,
+  grouped,
   search,
   selected,
   expanded,
@@ -112,8 +111,8 @@ export default function KubeTree({
   onSelect,
 }: {
   snapshot: KubeSnapshot;
-  namespace: string;
   namespaces: string[];
+  grouped: boolean;
   search: ReturnType<typeof useSearch>;
   selected: KubeSelection | null;
   expanded: Set<string>;
@@ -141,8 +140,7 @@ export default function KubeTree({
     for (const pods of podsOfWorkload.values()) {
       for (const pod of pods) ownedPodIds.add(pod.id);
     }
-    const activeNamespaces = namespace === ALL_NAMESPACES ? namespaces : [namespace];
-    for (const ns of activeNamespaces) {
+    for (const ns of namespaces) {
       const workloads = snapshot.nodes
         .filter((node) => node.namespace === ns && isWorkload(node.kind))
         .sort(compareNodes);
@@ -162,9 +160,9 @@ export default function KubeTree({
             (!search.active || matchesNode(search, node)),
         )
         .sort(compareNodes);
-      if (namespace === ALL_NAMESPACES) {
-        // Unscoped, every namespace deserves a row so "All namespaces" really
-        // lists all of them; while searching, drop the ones without matches.
+      if (grouped) {
+        // With several namespaces, every one deserves a row so empty ones are
+        // listed too; while searching, drop the ones without matches.
         if (search.active && visible.length === 0 && orphans.length === 0) continue;
         result.push({
           type: "namespace",
@@ -175,7 +173,7 @@ export default function KubeTree({
         });
         if (!expanded.has(`ns:${ns}`)) continue;
       }
-      const depth = namespace === ALL_NAMESPACES ? 1 : 0;
+      const depth = grouped ? 1 : 0;
       for (const workload of visible) {
         const workloadOpen = expanded.has(`w:${workload.id}`) || search.active;
         result.push({ type: "workload", node: workload, depth, open: workloadOpen });
@@ -219,7 +217,7 @@ export default function KubeTree({
       }
     }
     return result;
-  }, [snapshot.nodes, namespaces, namespace, search, expanded, podsOfWorkload]);
+  }, [snapshot.nodes, namespaces, grouped, search, expanded, podsOfWorkload]);
 
   const treeRef = useRef<HTMLDivElement>(null);
   useEffect(() => {

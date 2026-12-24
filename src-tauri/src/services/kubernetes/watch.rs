@@ -226,8 +226,8 @@ where
     Box::pin(async move { store.wait_until_ready().await.ok().map(|()| label) })
 }
 
-/// Objects in `namespace` (or every namespace), cloned out of the store.
-fn scoped<K>(store: &Store<K>, namespace: Option<&str>) -> Vec<K>
+/// Objects in `namespaces` (or every namespace), cloned out of the store.
+fn scoped<K>(store: &Store<K>, namespaces: Option<&[String]>) -> Vec<K>
 where
     K: Resource + Clone + 'static,
     K::DynamicType: Eq + Hash + Clone,
@@ -236,7 +236,11 @@ where
         .state()
         .iter()
         .filter(|object| {
-            namespace.is_none_or(|namespace| object.namespace().as_deref() == Some(namespace))
+            namespaces.is_none_or(|namespaces| {
+                object
+                    .namespace()
+                    .is_some_and(|namespace| namespaces.contains(&namespace))
+            })
         })
         .map(|object| (**object).clone())
         .collect()
@@ -275,12 +279,12 @@ impl Stores {
         .collect()
     }
 
-    /// The current objects, scoped to `namespace`. Families not in `ready`
+    /// The current objects, scoped to `namespaces`. Families not in `ready`
     /// are left empty and explained in the warnings, as are families whose
     /// watch is currently failing (their data may be stale).
     pub fn objects(
         &self,
-        namespace: Option<&str>,
+        namespaces: Option<&[String]>,
         ready: &HashSet<&'static str>,
         errors: &HashMap<&'static str, String>,
     ) -> ClusterObjects {
@@ -298,7 +302,7 @@ impl Stores {
         macro_rules! family {
             ($store:expr, $label:literal) => {
                 if take($label) {
-                    scoped(&$store, namespace)
+                    scoped(&$store, namespaces)
                 } else {
                     Vec::new()
                 }
@@ -353,16 +357,20 @@ mod tests {
     }
 
     #[test]
-    fn scoped_reads_only_the_requested_namespace() {
+    fn scoped_reads_only_the_requested_namespaces() {
         let (store, mut writer) = reflector::store::<Pod>();
         writer.apply_watcher_event(&Event::Init);
         writer.apply_watcher_event(&Event::InitApply(pod("shop", "web")));
         writer.apply_watcher_event(&Event::InitApply(pod("ops", "agent")));
+        writer.apply_watcher_event(&Event::InitApply(pod("dev", "api")));
         writer.apply_watcher_event(&Event::InitDone);
 
-        let shop = scoped(&store, Some("shop"));
+        let shop = scoped(&store, Some(&["shop".to_string()]));
         assert_eq!(shop.len(), 1);
         assert_eq!(shop[0].name_any(), "web");
-        assert_eq!(scoped(&store, None).len(), 2);
+        let two = scoped(&store, Some(&["shop".to_string(), "ops".to_string()]));
+        assert_eq!(two.len(), 2);
+        assert!(scoped(&store, Some(&[])).is_empty());
+        assert_eq!(scoped(&store, None).len(), 3);
     }
 }

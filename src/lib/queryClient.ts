@@ -38,8 +38,8 @@ export const queryKeys = {
   endpointProbe: (host: string) => ["endpoint-probe", host] as const,
   kubeClusters: (wsl = false) => ["kube-clusters", wsl] as const,
   kubeProbe: (id: string) => ["kube-probe", id] as const,
-  kubeSnapshot: (clusterId = "", namespace: string | null = null) =>
-    ["kube-snapshot", clusterId, namespace] as const,
+  kubeSnapshot: (clusterId = "", namespaces: string[] | null = null) =>
+    ["kube-snapshot", clusterId, namespaces] as const,
 };
 
 // Queries whose data does not come from the connected engine.

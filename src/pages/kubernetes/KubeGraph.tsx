@@ -3,7 +3,7 @@ import { Empty, Tooltip } from "antd";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { KubeEdge, KubeEdgeFamily, KubeNode, KubeSnapshot } from "../../types/kubernetes";
 import { KubeKindIcon } from "./KubeKindIcon";
-import { ALL_NAMESPACES, edgesAround, kindColor, kindLabel, relativeAge, stateColor } from "./model";
+import { edgesAround, kindColor, kindLabel, relativeAge, stateColor } from "./model";
 
 type Lane = { label: string; tip: string; x: number; width: number };
 
@@ -321,8 +321,8 @@ const BAND_TOP = 26 + LANE_HEAD_GAP;
 const BAND_GAP = 26;
 
 /** Split visible nodes into one group per namespace, alphabetical. */
-function groupNodes(nodes: KubeNode[], namespace: string): GraphGroup[] {
-  if (namespace !== ALL_NAMESPACES) return [{ namespace, nodes }];
+function groupNodes(nodes: KubeNode[], namespaces: string[], grouped: boolean): GraphGroup[] {
+  if (!grouped) return [{ namespace: namespaces[0] ?? "", nodes }];
   const groups = new Map<string, KubeNode[]>();
   for (const node of nodes) {
     const list = groups.get(node.namespace) ?? [];
@@ -444,7 +444,8 @@ function NodeTip({
 
 export default function KubeGraph({
   snapshot,
-  namespace,
+  namespaces,
+  grouped,
   hiddenKinds,
   hiddenFamilies,
   selectedId,
@@ -452,7 +453,8 @@ export default function KubeGraph({
   onClear,
 }: {
   snapshot: KubeSnapshot;
-  namespace: string;
+  namespaces: string[];
+  grouped: boolean;
   hiddenKinds: Set<string>;
   hiddenFamilies: Set<KubeEdgeFamily>;
   selectedId: string | null;
@@ -480,20 +482,19 @@ export default function KubeGraph({
   const size = useSize(() => scrollRef.current);
   const lanes = useMemo(() => computeLanes(size?.width ?? 820), [size?.width]);
 
-  const visibleNodes = useMemo(
-    () =>
-      snapshot.nodes.filter(
-        (node) =>
-          (namespace === ALL_NAMESPACES || node.namespace === namespace) && !hiddenKinds.has(node.kind),
-      ),
-    [snapshot.nodes, namespace, hiddenKinds],
+  const visibleNodes = useMemo(() => {
+    const scope = new Set(namespaces);
+    return snapshot.nodes.filter((node) => scope.has(node.namespace) && !hiddenKinds.has(node.kind));
+  }, [snapshot.nodes, namespaces, hiddenKinds]);
+
+  const groups = useMemo(
+    () => groupNodes(visibleNodes, namespaces, grouped),
+    [visibleNodes, namespaces, grouped],
   );
 
-  const groups = useMemo(() => groupNodes(visibleNodes, namespace), [visibleNodes, namespace]);
-
   const model = useMemo(
-    () => layoutGroups(groups, snapshot.edges, lanes, namespace === ALL_NAMESPACES),
-    [groups, snapshot.edges, lanes, namespace],
+    () => layoutGroups(groups, snapshot.edges, lanes, grouped),
+    [groups, snapshot.edges, lanes, grouped],
   );
 
   const hasGraph = visibleNodes.length > 0;
