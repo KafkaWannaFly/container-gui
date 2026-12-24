@@ -35,6 +35,8 @@ use crate::services::infrastructure::IEventPublisher;
 
 /// How long the first snapshot of a watch waits for the initial lists.
 const READY_TIMEOUT: Duration = Duration::from_secs(15);
+/// Upper bound for one snapshot request, connect included.
+const SNAPSHOT_TIMEOUT: Duration = Duration::from_secs(25);
 /// A watch nobody has asked for in this long is stopped. The page polls
 /// while visible, so this only fires once it is closed or hidden.
 const IDLE_TIMEOUT: Duration = Duration::from_secs(5 * 60);
@@ -53,6 +55,20 @@ pub struct KubeApi {
 #[async_trait]
 impl IKubeApi for KubeApi {
     async fn snapshot(&self, request: &KubeSnapshotRequest) -> AppResult<KubeSnapshotDto> {
+        // A stopped cluster can stall the kubeconfig read (WSL share), an
+        // auth plugin or the TCP connect; never leave the page waiting.
+        tokio::time::timeout(SNAPSHOT_TIMEOUT, self.read_snapshot(request))
+            .await
+            .unwrap_or_else(|_| {
+                Err(AppError::Message(
+                    "The cluster API server is not reachable (timed out).".to_string(),
+                ))
+            })
+    }
+}
+
+impl KubeApi {
+    async fn read_snapshot(&self, request: &KubeSnapshotRequest) -> AppResult<KubeSnapshotDto> {
         let watch = self.watch_for(request).await?;
         watch.touch();
         // The first snapshot waits for the initial lists; later ones answer
@@ -68,9 +84,10 @@ impl IKubeApi for KubeApi {
             .lock()
             .unwrap_or_else(|err| err.into_inner())
             .clone();
-        if ready.is_empty() {
-            // Nothing ever listed: the server is unreachable. Drop the watch
-            // so the next attempt reconnects from scratch.
+        // Nothing ever listed, or every watch is now failing (the cluster was
+        // stopped after priming): the server is unreachable. Drop the watch
+        // so the next attempt reconnects from scratch.
+        if ready.is_empty() || ready.iter().all(|label| errors.contains_key(label)) {
             self.forget(&watch.key).await;
             let reason = errors.values().next().cloned().unwrap_or_default();
             return Err(AppError::Message(format!(
@@ -83,9 +100,7 @@ impl IKubeApi for KubeApi {
             .objects(request.namespace.as_deref(), &ready, &errors);
         Ok(build_snapshot(objects))
     }
-}
 
-impl KubeApi {
     /// The watch for this target, starting it (and stopping any other) when
     /// needed.
     async fn watch_for(&self, request: &KubeSnapshotRequest) -> AppResult<Arc<ClusterWatch>> {

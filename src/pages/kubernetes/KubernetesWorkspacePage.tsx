@@ -305,7 +305,7 @@ export default function KubernetesWorkspacePage() {
         </div>
       );
     }
-    if (snapshotQuery.isError && !snapshot) {
+    if (snapshotQuery.isError && !snapshotQuery.isFetching) {
       return (
         <div className="k8s-fill-empty">
           <Result
