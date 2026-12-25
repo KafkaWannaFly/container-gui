@@ -19,7 +19,7 @@ import {
   ShrinkOutlined,
   WarningOutlined,
 } from "../../components/icons";
-import { SearchInput, useSearch } from "../../components/ui";
+import { SearchInput, ShortcutBadge, useSearch } from "../../components/ui";
 import { useClusterSwitcher } from "../../hooks/useClusterSwitcher";
 import { queryKeys } from "../../lib/queryClient";
 import { getKubeSnapshot } from "../../services/tauriApi";
@@ -522,7 +522,21 @@ export default function KubernetesWorkspacePage() {
               popupMatchSelectWidth={240}
               listHeight={480}
             />
-            <Tooltip title="Ctrl + scroll to zoom · Shift + scroll to pan horizontally · Drag to pan">
+            <Tooltip
+              title={
+                <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
+                  <div>
+                    <ShortcutBadge>Ctrl + Scroll</ShortcutBadge> to zoom
+                  </div>
+                  <div>
+                    <ShortcutBadge>Shift + Scroll</ShortcutBadge> to pan horizontally
+                  </div>
+                  <div>
+                    <ShortcutBadge>Drag</ShortcutBadge> to pan
+                  </div>
+                </div>
+              }
+            >
               <Button
                 type="text"
                 size="small"

@@ -127,6 +127,11 @@ body {
   display: none;
 }
 
+.ant-tooltip .kbd {
+  border-color: var(--smoke);
+  color: var(--bone);
+}
+
 .search-suffix {
   display: inline-flex;
   align-items: center;
