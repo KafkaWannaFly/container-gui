@@ -1,7 +1,7 @@
 import { create } from "zustand";
 import { queryClient, queryKeys } from "../lib/queryClient";
 import { kubeLifecycle } from "../services/tauriApi";
-import type { KubeCluster, KubeLifecycleAction } from "../types/kubernetes";
+import type { KubeCluster, KubeLifecycleAction, KubeStatus } from "../types/kubernetes";
 
 export interface ClusterLifecyclePending {
   id: string;
@@ -24,6 +24,8 @@ interface ClusterLifecycleState {
   notice: ClusterLifecycleNotice | null;
   run: (cluster: KubeCluster, action: KubeLifecycleAction) => void;
   cancel: () => void;
+  /** A probe saw the cluster serving while its start is still in flight. */
+  markStarted: (id: string) => void;
 }
 
 // The stream outlives the component that started it — navigating away must
@@ -54,6 +56,16 @@ export const useClusterLifecycleStore = create<ClusterLifecycleState>()((set, ge
               seq: ++seq,
             },
       });
+      if (!error && action === "stop") {
+        // minikube stop wipes the kubeconfig endpoint, which disables the
+        // probe; without this its last "connected" result would linger.
+        queryClient.setQueryData<KubeStatus>(queryKeys.kubeProbe(cluster.id), (prev) => ({
+          endpoint: prev?.endpoint ?? cluster.endpoint,
+          state: "unreachable",
+          version: null,
+          message: "Stopped",
+        }));
+      }
       void queryClient.invalidateQueries({ queryKey: [queryKeys.kubeClusters()[0]] });
       void queryClient.invalidateQueries({ queryKey: [queryKeys.kubeProbe("")[0]] });
     };
@@ -84,5 +96,19 @@ export const useClusterLifecycleStore = create<ClusterLifecycleState>()((set, ge
     });
     void queryClient.invalidateQueries({ queryKey: [queryKeys.kubeClusters()[0]] });
     void queryClient.invalidateQueries({ queryKey: [queryKeys.kubeProbe("")[0]] });
+  },
+  markStarted: (id) => {
+    const pending = get().pending;
+    if (!pending || pending.action !== "start" || pending.id !== id) return;
+    // `minikube start` can keep retrying its own readiness checks long after
+    // the API server answers (and only exits on its multi-minute timeout), so
+    // a live probe is the authoritative "started" signal.
+    dispose?.();
+    dispose = null;
+    set({
+      pending: null,
+      notice: { kind: "success", text: `Cluster "${pending.name}" started`, seq: ++seq },
+    });
+    void queryClient.invalidateQueries({ queryKey: [queryKeys.kubeClusters()[0]] });
   },
 }));

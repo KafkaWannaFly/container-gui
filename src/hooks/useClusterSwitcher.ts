@@ -2,6 +2,7 @@ import { useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { queryKeys } from "../lib/queryClient";
 import { listKubeClusters, probeKubeCluster } from "../services/tauriApi";
+import { useClusterLifecycleStore } from "../stores/clusterLifecycleStore";
 import { type ClusterSelection, customClusterId, useKubernetesStore } from "../stores/kubernetesStore";
 import type { KubeCluster, KubeProbeRequest, KubeStatus } from "../types/kubernetes";
 
@@ -10,6 +11,9 @@ const PROBE_STALE_MS = 30_000;
  * and the Start/Stop buttons follow a cluster started or stopped elsewhere.
  * Paused while the window is hidden. */
 const SELECTED_POLL_MS = 15_000;
+/** Faster cadence while the selected cluster is starting, so the spinner
+ * clears as soon as the API server answers. */
+const STARTING_POLL_MS = 3_000;
 
 export interface ClusterOption {
   value: string;
@@ -73,6 +77,10 @@ export function useClusterSwitcher() {
   const removedIds = useKubernetesStore((state) => state.removedIds);
   const wslScanned = useKubernetesStore((state) => state.wslScanned);
   const markWslScanned = useKubernetesStore((state) => state.markWslScanned);
+  const startingId = useClusterLifecycleStore((state) =>
+    state.pending?.action === "start" ? state.pending.id : null,
+  );
+  const markStarted = useClusterLifecycleStore((state) => state.markStarted);
   // Dropdown probes run only while this instance's dropdown is open.
   const [probing, setProbing] = useState(false);
   // No background polling while the window is hidden (tray).
@@ -93,7 +101,8 @@ export function useClusterSwitcher() {
     refetchInterval: (query) => {
       if (!visible || !selection) return false;
       const picked = query.state.data?.find((cluster) => cluster.id === selection.id);
-      return picked && picked.endpoint === "" ? SELECTED_POLL_MS : false;
+      if (!picked || picked.endpoint !== "") return false;
+      return startingId === picked.id ? STARTING_POLL_MS : SELECTED_POLL_MS;
     },
   });
 
@@ -141,8 +150,13 @@ export function useClusterSwitcher() {
     enabled: selectedEntry !== null && selectedEntry.endpoint !== "",
     staleTime: 5_000,
     retry: false,
-    refetchInterval: visible ? SELECTED_POLL_MS : false,
+    refetchInterval: visible ? (startingId === value ? STARTING_POLL_MS : SELECTED_POLL_MS) : false,
   });
+
+  const selectedConnected = status.data?.state === "connected";
+  useEffect(() => {
+    if (selectedConnected && startingId === value) markStarted(value);
+  }, [selectedConnected, startingId, value, markStarted]);
 
   // Reachability of every listed cluster, probed while the dropdown is open
   // (one probe per cluster, only for the open dropdown — not a background
