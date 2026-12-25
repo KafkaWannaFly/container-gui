@@ -49,14 +49,11 @@ interface KubernetesState {
   wslScanned: boolean;
   /** Kubernetes page kind filter; null means the default kinds. */
   hiddenKinds: string[] | null;
-  /** Kubernetes page edge families hidden from the graph. */
-  hiddenFamilies: string[];
   /** Namespaces picked on the Kubernetes page, per cluster id. */
   namespaces: Record<string, string[]>;
   /** Objects tree panel width in pixels; null means the responsive default. */
   treeWidth: number | null;
   setHiddenKinds: (kinds: string[]) => void;
-  setHiddenFamilies: (families: string[]) => void;
   setNamespaces: (clusterId: string, namespaces: string[]) => void;
   setTreeWidth: (treeWidth: number | null) => void;
   select: (selection: ClusterSelection | null) => void;
@@ -83,7 +80,6 @@ const KubernetesPreferencesSchema = z.object({
   customEndpoints: z.array(z.string()).catch([]),
   removedIds: z.array(z.string()).catch([]),
   hiddenKinds: z.array(z.string()).nullable().catch(null),
-  hiddenFamilies: z.array(z.string()).catch([]),
   namespaces: z
     .record(z.string(), z.union([z.array(z.string()), z.string().transform((value) => [value])]))
     .catch({}),
@@ -98,11 +94,9 @@ export const useKubernetesStore = create<KubernetesState>()(
       removedIds: [],
       wslScanned: false,
       hiddenKinds: null,
-      hiddenFamilies: [],
       namespaces: {},
       treeWidth: null,
       setHiddenKinds: (hiddenKinds) => set({ hiddenKinds }),
-      setHiddenFamilies: (hiddenFamilies) => set({ hiddenFamilies }),
       setNamespaces: (clusterId, namespaces) =>
         set((state) => ({ namespaces: { ...state.namespaces, [clusterId]: namespaces } })),
       setTreeWidth: (treeWidth) => set({ treeWidth }),
@@ -149,7 +143,6 @@ export const useKubernetesStore = create<KubernetesState>()(
         customEndpoints: state.customEndpoints,
         removedIds: state.removedIds,
         hiddenKinds: state.hiddenKinds,
-        hiddenFamilies: state.hiddenFamilies,
         namespaces: state.namespaces,
         treeWidth: state.treeWidth,
       }),

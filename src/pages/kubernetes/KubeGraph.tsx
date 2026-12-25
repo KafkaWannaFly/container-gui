@@ -95,6 +95,41 @@ const FAMILY_LABEL_INCOMING: Record<KubeEdgeFamily, string> = {
   use: "used by",
 };
 
+const FAMILY_LEGEND: { family: KubeEdgeFamily; label: string; title: string }[] = [
+  {
+    family: "own",
+    label: "owns",
+    title: "Owns — creates and manages another object through ownerReferences.",
+  },
+  {
+    family: "target",
+    label: "targets",
+    title:
+      "Targets — points at another object to route to, allow, protect or scale it: label selectors or named refs.",
+  },
+  {
+    family: "use",
+    label: "uses",
+    title:
+      "Uses — reads, mounts or authenticates with another object at runtime: ConfigMap, Secret, ServiceAccount, PVC.",
+  },
+];
+
+export function KubeEdgeLegend() {
+  return (
+    <span className="k8s-legend" aria-label="Relation legend">
+      {FAMILY_LEGEND.map((item) => (
+        <Tooltip key={item.family} title={item.title}>
+          <span className="k8s-legend-item">
+            <span className={`k8s-swatch ${item.family}`} />
+            {item.label}
+          </span>
+        </Tooltip>
+      ))}
+    </span>
+  );
+}
+
 const MIN_ZOOM = 0.4;
 const MAX_ZOOM = 2.5;
 /** How many pixels the pointer must travel before a press becomes a pan. */
@@ -384,17 +419,14 @@ function NodeTip({
   node,
   snapshot,
   hiddenKinds,
-  hiddenFamilies,
 }: {
   node: KubeNode;
   snapshot: KubeSnapshot;
   hiddenKinds: Set<string>;
-  hiddenFamilies: Set<KubeEdgeFamily>;
 }) {
   const byId = useMemo(() => new Map(snapshot.nodes.map((item) => [item.id, item])), [snapshot.nodes]);
   const relations = edgesAround(node.id, snapshot.edges)
     .filter((edge) => {
-      if (hiddenFamilies.has(edge.family)) return false;
       const other = byId.get(edge.from === node.id ? edge.to : edge.from);
       return other != null && !hiddenKinds.has(other.kind);
     })
@@ -447,7 +479,6 @@ export default function KubeGraph({
   namespaces,
   grouped,
   hiddenKinds,
-  hiddenFamilies,
   selectedId,
   onSelect,
   onClear,
@@ -456,7 +487,6 @@ export default function KubeGraph({
   namespaces: string[];
   grouped: boolean;
   hiddenKinds: Set<string>;
-  hiddenFamilies: Set<KubeEdgeFamily>;
   selectedId: string | null;
   onSelect: (id: string) => void;
   onClear: () => void;
@@ -497,6 +527,7 @@ export default function KubeGraph({
     [groups, snapshot.edges, lanes, grouped],
   );
 
+  const nodeById = useMemo(() => new Map(snapshot.nodes.map((node) => [node.id, node])), [snapshot.nodes]);
   const hasGraph = visibleNodes.length > 0;
   const framed = new Set(model.frameOf.values());
   // Hover previews another node's arrows; otherwise the selected node keeps its own lit.
@@ -712,19 +743,38 @@ export default function KubeGraph({
               ))}
             </defs>
             {model.edges.map(({ edge, path }) => {
-              if (hiddenFamilies.has(edge.family)) return null;
               const isHighlighted = lit.has(edge.from) || lit.has(edge.to);
               const faded = active != null && !isHighlighted;
               const className = ["k8s-edge", edge.family, isHighlighted ? "hov" : "", faded ? "fade" : ""]
                 .filter(Boolean)
                 .join(" ");
+              const from = nodeById.get(edge.from);
+              const to = nodeById.get(edge.to);
               return (
-                <path
+                <Tooltip
                   key={`${edge.from}:${edge.to}:${edge.family}`}
-                  className={className}
-                  d={path}
-                  markerEnd={`url(#k8s-arrow-${edge.family})`}
-                />
+                  title={
+                    from && to ? (
+                      <div className="k8s-tip k8s-edge-tip">
+                        <span className="mono">
+                          {from.kind}/{from.name}
+                        </span>
+                        <span className={`fam ${edge.family}`}>{FAMILY_LABEL[edge.family]}</span>
+                        <span className="mono">
+                          {to.kind}/{to.name}
+                        </span>
+                        {edge.mechanism ? <span className="why">{edge.mechanism}</span> : null}
+                      </div>
+                    ) : null
+                  }
+                  mouseEnterDelay={0.1}
+                  arrow={false}
+                >
+                  <g className="k8s-edge-group">
+                    <path className={className} d={path} markerEnd={`url(#k8s-arrow-${edge.family})`} />
+                    <path className="k8s-edge-hit" d={path} />
+                  </g>
+                </Tooltip>
               );
             })}
           </svg>
@@ -759,7 +809,6 @@ export default function KubeGraph({
                     node={node}
                     snapshot={snapshot}
                     hiddenKinds={hiddenKinds}
-                    hiddenFamilies={hiddenFamilies}
                   />
                 }
                 placement="top"

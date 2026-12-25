@@ -2331,7 +2331,31 @@ pre.logs .dim {
 }
 
 .k8s-swatch.use {
-  border-top: 1.6px dashed var(--lav);
+  border-top: 1.6px dotted var(--lav);
+}
+
+.k8s-legend {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  font-size: 11px;
+  color: var(--ash);
+  user-select: none;
+}
+
+.k8s-legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  cursor: help;
+}
+
+.k8s-edge-hit {
+  fill: none;
+  stroke: transparent;
+  stroke-width: 10;
+  pointer-events: stroke;
+  cursor: help;
 }
 
 .k8s-warn {
@@ -2436,16 +2460,41 @@ pre.logs .dim {
   text-transform: uppercase;
 }
 
-.k8s-tip-rel .fam.own {
+.k8s-tip-rel .fam.own,
+.k8s-edge-tip .fam.own {
   color: var(--fog);
 }
 
-.k8s-tip-rel .fam.target {
+.k8s-tip-rel .fam.target,
+.k8s-edge-tip .fam.target {
   color: var(--teal);
 }
 
-.k8s-tip-rel .fam.use {
+.k8s-tip-rel .fam.use,
+.k8s-edge-tip .fam.use {
   color: var(--lav);
+}
+
+.k8s-edge-tip {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 11px;
+  color: var(--mist);
+  overflow-wrap: anywhere;
+}
+
+.k8s-edge-tip .fam {
+  font-size: 9px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.k8s-edge-tip .why {
+  margin-top: 4px;
+  color: var(--ash);
+  font-size: 10.5px;
 }
 
 .k8s-tip-rel .who {

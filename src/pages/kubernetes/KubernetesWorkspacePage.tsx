@@ -17,8 +17,8 @@ import { useClusterSwitcher } from "../../hooks/useClusterSwitcher";
 import { queryKeys } from "../../lib/queryClient";
 import { getKubeSnapshot } from "../../services/tauriApi";
 import { useKubernetesStore } from "../../stores/kubernetesStore";
-import type { KubeEdgeFamily, KubeSnapshot } from "../../types/kubernetes";
-import KubeGraph from "./KubeGraph";
+import type { KubeSnapshot } from "../../types/kubernetes";
+import KubeGraph, { KubeEdgeLegend } from "./KubeGraph";
 import { KubeKindIcon } from "./KubeKindIcon";
 import KubeTree from "./KubeTree";
 import {
@@ -33,22 +33,6 @@ import {
   kindLabel,
 } from "./model";
 
-const FAMILY_LEGEND: { family: KubeEdgeFamily; label: string; title: string }[] = [
-  {
-    family: "target",
-    label: "targets",
-    title:
-      "Targets — points at another object to route to, allow, protect or scale it: label selectors or named refs.",
-  },
-  {
-    family: "use",
-    label: "uses",
-    title:
-      "Uses — reads, mounts or authenticates with another object at runtime: ConfigMap, Secret, ServiceAccount, PVC.",
-  },
-];
-
-const ALL_FAMILIES = FAMILY_LEGEND.map((item) => item.family);
 const DEFAULT_HIDDEN_KINDS = KIND_ORDER.filter((kind) => !DEFAULT_KINDS.includes(kind));
 // `default` exists in every cluster, so it is the start.
 const DEFAULT_NAMESPACES = ["default"];
@@ -158,9 +142,7 @@ export default function KubernetesWorkspacePage() {
   );
   const setNamespaces = useKubernetesStore((state) => state.setNamespaces);
   const storedHiddenKinds = useKubernetesStore((state) => state.hiddenKinds);
-  const storedHiddenFamilies = useKubernetesStore((state) => state.hiddenFamilies);
   const setStoredHiddenKinds = useKubernetesStore((state) => state.setHiddenKinds);
-  const setStoredHiddenFamilies = useKubernetesStore((state) => state.setHiddenFamilies);
   const storedTreeWidth = useKubernetesStore((state) => state.treeWidth);
   const setStoredTreeWidth = useKubernetesStore((state) => state.setTreeWidth);
   const workspaceRef = useRef<HTMLDivElement>(null);
@@ -180,10 +162,6 @@ export default function KubernetesWorkspacePage() {
   const [selected, setSelected] = useState<KubeSelection | null>(null);
   const [expanded, setExpanded] = useState<Set<string>>(new Set());
   const hiddenKinds = useMemo(() => new Set(storedHiddenKinds ?? DEFAULT_HIDDEN_KINDS), [storedHiddenKinds]);
-  const hiddenFamilies = useMemo(
-    () => new Set(storedHiddenFamilies as KubeEdgeFamily[]),
-    [storedHiddenFamilies],
-  );
   const search = useSearch();
   const setSearchQuery = search.setQuery;
   const [visible, setVisible] = useState(() => document.visibilityState === "visible");
@@ -316,7 +294,6 @@ export default function KubernetesWorkspacePage() {
     });
   };
 
-  const shownFamilies = ALL_FAMILIES.filter((family) => !hiddenFamilies.has(family));
   const scoped = useMemo(() => {
     const shown = new Set(shownNamespaces);
     return (snapshot?.nodes ?? []).filter((node) => shown.has(node.namespace));
@@ -336,10 +313,6 @@ export default function KubernetesWorkspacePage() {
     setStoredHiddenKinds([...next]);
     const selectedKind = selected ? byId.get(selected.id)?.kind : undefined;
     if (selectedKind && !kinds.includes(selectedKind)) setSelected(null);
-  };
-
-  const showFamilies = (families: KubeEdgeFamily[]) => {
-    setStoredHiddenFamilies(ALL_FAMILIES.filter((family) => !families.includes(family)));
   };
 
   // Every key the tree can expand in the current scope. The header toggle
@@ -503,31 +476,7 @@ export default function KubernetesWorkspacePage() {
               </Tooltip>
             ) : null}
             <span className="spacer" />
-            <Select
-              mode="multiple"
-              size="small"
-              className="k8s-filter"
-              aria-label="Relations shown"
-              value={shownFamilies}
-              onChange={showFamilies}
-              popupRender={filterActions(ALL_FAMILIES, ALL_FAMILIES, shownFamilies, showFamilies)}
-              options={FAMILY_LEGEND.map((item) => ({
-                value: item.family,
-                label: item.label,
-                title: item.title,
-              }))}
-              optionRender={(option) => (
-                <span className="k8s-filter-option">
-                  <span className={`k8s-swatch ${option.value}`} />
-                  {option.label}
-                </span>
-              )}
-              showSearch={false}
-              maxTagCount={0}
-              maxTagPlaceholder={(omitted) => `Relations ${omitted.length}/${FAMILY_LEGEND.length}`}
-              placeholder={`Relations 0/${FAMILY_LEGEND.length}`}
-              popupMatchSelectWidth={180}
-            />
+            <KubeEdgeLegend />
             <Select
               mode="multiple"
               size="small"
@@ -557,7 +506,6 @@ export default function KubernetesWorkspacePage() {
               namespaces={shownNamespaces}
               grouped={grouped}
               hiddenKinds={hiddenKinds}
-              hiddenFamilies={hiddenFamilies}
               selectedId={activeSelection?.id ?? null}
               onSelect={(id) => selectNode({ id, container: null })}
               onClear={() => setSelected(null)}
