@@ -4,8 +4,10 @@ import { CodeOutlined, FileTextOutlined } from "../../../components/icons";
 import { CollapseAllButton, Section, useSections } from "../../../components/Section";
 import { CopyButton, Mono, Pill, StateDot } from "../../../components/ui";
 import { localTime, shellJoin } from "../../../lib/format";
-import { KubeKindIcon } from "../KubeKindIcon";
-import { kindColor, relativeAge, stateColor } from "../model";
+import { relativeAge, stateColor } from "../model";
+import { KubeObjectLink } from "./KubeObjectLink";
+import { stateTone } from "./model";
+import { formatProbeHandler, formatProbeTiming } from "./probe";
 import {
   asArray,
   asBool,
@@ -42,42 +44,6 @@ interface VolumeSourceMeta {
   linkKind: string | null;
   linkName: string | null;
   summary: string;
-}
-
-function stateTone(state: string | null | undefined): string {
-  switch (state) {
-    case "Running":
-    case "Healthy":
-    case "Ready":
-    case "Active":
-    case "Bound":
-      return "green";
-    case "Succeeded":
-    case "Complete":
-    case "Completed":
-      return "teal";
-    case "Pending":
-    case "Degraded":
-    case "Progressing":
-    case "Waiting":
-    case "ContainerCreating":
-    case "PodInitializing":
-      return "amber";
-    case "Failed":
-    case "Terminated":
-    case "CrashLoopBackOff":
-    case "Error":
-    case "OOMKilled":
-    case "ImagePullBackOff":
-    case "ErrImagePull":
-    case "InvalidImageName":
-    case "CreateContainerConfigError":
-    case "CreateContainerError":
-    case "RunContainerError":
-      return "coral";
-    default:
-      return "neutral";
-  }
 }
 
 function describeVolumeSource(vol: Record<string, unknown>): VolumeSourceMeta {
@@ -146,49 +112,6 @@ function describeVolumeSource(vol: Record<string, unknown>): VolumeSourceMeta {
     linkName: null,
     summary: otherKey ?? "—",
   };
-}
-
-function formatProbeHandler(probe: Record<string, unknown>): string {
-  if ("httpGet" in probe && probe.httpGet) {
-    const http = asRecord(probe.httpGet);
-    const scheme = (asString(http.scheme) || "HTTP").toUpperCase();
-    const host = asString(http.host);
-    const port = asString(http.port);
-    const path = asString(http.path) || "/";
-    return `${scheme} GET ${host}:${port}${path}`;
-  }
-  if ("tcpSocket" in probe && probe.tcpSocket) {
-    const tcp = asRecord(probe.tcpSocket);
-    const host = asString(tcp.host);
-    const port = asString(tcp.port);
-    return `TCP ${host}:${port}`;
-  }
-  if ("exec" in probe && probe.exec) {
-    const cmd = asArray(asRecord(probe.exec).command).map((v) => asString(v));
-    return `EXEC ${shellJoin(cmd) || "(empty)"}`;
-  }
-  if ("grpc" in probe && probe.grpc) {
-    const grpc = asRecord(probe.grpc);
-    const port = asString(grpc.port);
-    const service = asString(grpc.service);
-    return `gRPC :${port}${service ? `/${service}` : ""}`;
-  }
-  return "Custom probe";
-}
-
-function formatProbeTiming(probe: Record<string, unknown>): string {
-  const parts: string[] = [];
-  const delay = asNumber(probe.initialDelaySeconds);
-  const period = asNumber(probe.periodSeconds) ?? 10;
-  const timeout = asNumber(probe.timeoutSeconds) ?? 1;
-  const success = asNumber(probe.successThreshold);
-  const failure = asNumber(probe.failureThreshold) ?? 3;
-  if (delay != null && delay > 0) parts.push(`delay ${delay}s`);
-  parts.push(`every ${period}s`);
-  parts.push(`timeout ${timeout}s`);
-  if (success != null && success > 1) parts.push(`ok ${success}`);
-  parts.push(`fail ${failure}`);
-  return parts.join(" · ");
 }
 
 function extractProbes(
@@ -429,9 +352,10 @@ export function ContainersTab({ detail, onOpenTab, onNavigateObject }: KubeDetai
       };
     });
 
+    const isNativeSidecar = role === "init" && asString(cSpec.restartPolicy) === "Always";
     const rolePill =
       role === "init" ? (
-        <Pill tone="violet">init container</Pill>
+        <Pill tone="violet">{isNativeSidecar ? "sidecar init container" : "init container"}</Pill>
       ) : role === "ephemeral" ? (
         <Pill tone="lav">ephemeral</Pill>
       ) : (
@@ -609,7 +533,7 @@ export function ContainersTab({ detail, onOpenTab, onNavigateObject }: KubeDetai
           >
             Logs
           </Button>
-          {role !== "init" ? (
+          {role !== "init" || isNativeSidecar ? (
             <Tooltip title={info.state === "Running" ? "Open interactive shell" : "Container is not running"}>
               <Button
                 size="small"
@@ -719,26 +643,13 @@ export function ContainersTab({ detail, onOpenTab, onNavigateObject }: KubeDetai
                   key: "source",
                   render: (_, row) =>
                     row.sourceKind && row.sourceName ? (
-                      <button
-                        type="button"
-                        className="row-link"
-                        onClick={() => onNavigateObject(row.sourceKind!, detail.namespace, row.sourceName!)}
-                        style={{
-                          display: "inline-flex",
-                          alignItems: "center",
-                          gap: 6,
-                          background: "none",
-                          border: 0,
-                          padding: 0,
-                          font: "inherit",
-                          cursor: "pointer",
-                        }}
-                      >
-                        <KubeKindIcon kind={row.sourceKind} size={13} color={kindColor(row.sourceKind)} />
-                        <span className="mono">
-                          {row.sourceKind} / {row.sourceName}
-                        </span>
-                      </button>
+                      <KubeObjectLink
+                        kind={row.sourceKind}
+                        namespace={detail.namespace}
+                        name={row.sourceName}
+                        label={`${row.sourceKind} / ${row.sourceName}`}
+                        onNavigate={onNavigateObject}
+                      />
                     ) : (
                       <span className="muted">{row.sourceSummary}</span>
                     ),

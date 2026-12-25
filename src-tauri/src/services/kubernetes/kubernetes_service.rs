@@ -13,7 +13,7 @@ use async_trait::async_trait;
 use futures_util::future::join_all;
 use kube::config::Kubeconfig;
 
-use super::connection::{self, ConnectTarget};
+use super::connection::{self, ConnectMode, ConnectTarget};
 use super::{IKubeApi, IKubernetesService};
 use crate::error::{AppError, AppResult};
 use crate::models::dto::{
@@ -101,7 +101,7 @@ impl IKubernetesService for KubernetesService {
                 endpoint: &request.endpoint,
                 context: request.context.as_deref(),
                 distro: request.distro.as_deref(),
-                watch: false,
+                mode: ConnectMode::OneShot,
             },
         )
         .await
@@ -136,6 +136,10 @@ impl IKubernetesService for KubernetesService {
         self.kube.apply_object(request).await
     }
 
+    async fn reveal_secret(&self, request: &KubeObjectRequest) -> AppResult<serde_json::Value> {
+        self.kube.reveal_secret(request).await
+    }
+
     async fn stream_logs(
         &self,
         request: KubeLogsRequest,
@@ -154,12 +158,12 @@ impl IKubernetesService for KubernetesService {
         self.kube.exec_start(request, stream_id, sink).await
     }
 
-    fn exec_input(&self, stream_id: &str, data: &str) -> AppResult<()> {
-        self.kube.exec_input(stream_id, data)
+    async fn exec_input(&self, stream_id: &str, data: &str) -> AppResult<()> {
+        self.kube.exec_input(stream_id, data).await
     }
 
-    fn exec_resize(&self, stream_id: &str, cols: u16, rows: u16) -> AppResult<()> {
-        self.kube.exec_resize(stream_id, cols, rows)
+    async fn exec_resize(&self, stream_id: &str, cols: u16, rows: u16) -> AppResult<()> {
+        self.kube.exec_resize(stream_id, cols, rows).await
     }
 
     async fn lifecycle(
@@ -660,6 +664,15 @@ mod tests {
             ))
         }
 
+        async fn reveal_secret(
+            &self,
+            _request: &KubeObjectRequest,
+        ) -> AppResult<serde_json::Value> {
+            Err(AppError::Message(
+                "not implemented in this test".to_string(),
+            ))
+        }
+
         async fn stream_logs(
             &self,
             _request: KubeLogsRequest,
@@ -682,13 +695,13 @@ mod tests {
             ))
         }
 
-        fn exec_input(&self, _stream_id: &str, _data: &str) -> AppResult<()> {
+        async fn exec_input(&self, _stream_id: &str, _data: &str) -> AppResult<()> {
             Err(AppError::Message(
                 "not implemented in this test".to_string(),
             ))
         }
 
-        fn exec_resize(&self, _stream_id: &str, _cols: u16, _rows: u16) -> AppResult<()> {
+        async fn exec_resize(&self, _stream_id: &str, _cols: u16, _rows: u16) -> AppResult<()> {
             Err(AppError::Message(
                 "not implemented in this test".to_string(),
             ))

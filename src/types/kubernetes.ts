@@ -102,8 +102,14 @@ export const KubeSnapshotSchema = z.object({
 });
 export type KubeSnapshot = z.infer<typeof KubeSnapshotSchema>;
 
-/** `kubernetes://changed` carries no payload. */
-export const KubeChangedSchema = z.unknown();
+export const KubeChangedResourceSchema = z.object({
+  kind: z.string(),
+  namespace: z.string(),
+});
+export const KubeChangedSchema = z.object({
+  resources: z.array(KubeChangedResourceSchema),
+});
+export type KubeChanged = z.infer<typeof KubeChangedSchema>;
 
 export type KubeSnapshotRequest = {
   endpoint: string;
@@ -338,14 +344,15 @@ export type KubeLogsRequest = {
   tailLines?: number | null;
 };
 
+export const KubeLogLineSchema = z.object({
+  pod: z.string(),
+  container: z.string(),
+  timestamp: z.string().nullable(),
+  text: z.string(),
+});
 export const KubeLogEventSchema = z.discriminatedUnion("kind", [
-  z.object({
-    kind: z.literal("line"),
-    pod: z.string(),
-    container: z.string(),
-    timestamp: z.string().nullable(),
-    text: z.string(),
-  }),
+  z.object({ kind: z.literal("lines"), lines: z.array(KubeLogLineSchema) }),
+  z.object({ kind: z.literal("error"), error: z.string() }),
   z.object({ kind: z.literal("end"), error: z.string().nullable() }),
 ]);
 export type KubeLogEvent = z.infer<typeof KubeLogEventSchema>;

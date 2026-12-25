@@ -4,8 +4,7 @@ import { useMemo } from "react";
 import { Section, useSections } from "../../../components/Section";
 import { Mono, Pill } from "../../../components/ui";
 import type { KubeRelatedPvc } from "../../../types/kubernetes";
-import { KubeKindIcon } from "../KubeKindIcon";
-import { kindColor } from "../model";
+import { KubeObjectLink as ObjectLink } from "./KubeObjectLink";
 import {
   asArray,
   asBool,
@@ -19,42 +18,6 @@ import {
 /* ------------------------------------------------------------------ *
  * Shared local helpers
  * ------------------------------------------------------------------ */
-
-function ObjectLink({
-  kind,
-  namespace,
-  name,
-  label,
-  onNavigate,
-}: {
-  kind: string;
-  namespace: string | null | undefined;
-  name: string;
-  label?: string;
-  onNavigate: KubeDetailTabProps["onNavigateObject"];
-}) {
-  return (
-    <button
-      type="button"
-      className="row-link"
-      style={{
-        display: "inline-flex",
-        alignItems: "center",
-        gap: 6,
-        background: "none",
-        border: 0,
-        padding: 0,
-        font: "inherit",
-        cursor: "pointer",
-        textAlign: "left",
-      }}
-      onClick={() => onNavigate(kind, namespace, name)}
-    >
-      <KubeKindIcon kind={kind} size={13} color={kindColor(kind)} />
-      <span className="mono">{label ?? name}</span>
-    </button>
-  );
-}
 
 function phaseTone(phase: string): string {
   switch (phase) {

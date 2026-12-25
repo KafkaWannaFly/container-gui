@@ -1,4 +1,4 @@
-import { Alert, Button, Descriptions, Empty, Segmented, Table, Tooltip } from "antd";
+import { Alert, App, Button, Descriptions, Empty, Segmented, Table, Tooltip } from "antd";
 import type { ColumnsType } from "antd/es/table";
 import { type CSSProperties, useEffect, useMemo, useState } from "react";
 import {
@@ -12,11 +12,11 @@ import {
 import { Section, useSections } from "../../../components/Section";
 import { Mono, Pill, SearchInput, useSearch } from "../../../components/ui";
 import { useSaveFile } from "../../../hooks/useSaveFile";
-import { saveTextToFile } from "../../../services/tauriApi";
+import { revealKubeSecret, saveTextToFile, toError } from "../../../services/tauriApi";
 import { formatBytes } from "../../../types/docker";
 import type { KubeConsumer } from "../../../types/kubernetes";
-import { KubeKindIcon } from "../KubeKindIcon";
-import { kindColor, kindLabel } from "../model";
+import { kindLabel } from "../model";
+import { KubeObjectLink as ObjectLink } from "./KubeObjectLink";
 import { asRecord, asString, asStringRecord, type KubeDetailTabProps } from "./types";
 
 /* ------------------------------------------------------------------ *
@@ -40,42 +40,6 @@ const PREVIEW_STYLE: CSSProperties = {
   overflow: "auto",
   color: "var(--mist)",
 };
-
-function ObjectLink({
-  kind,
-  namespace,
-  name,
-  label,
-  onNavigate,
-}: {
-  kind: string;
-  namespace: string | null | undefined;
-  name: string;
-  label?: string;
-  onNavigate: KubeDetailTabProps["onNavigateObject"];
-}) {
-  return (
-    <button
-      type="button"
-      className="row-link"
-      style={{
-        display: "inline-flex",
-        alignItems: "center",
-        gap: 6,
-        background: "none",
-        border: 0,
-        padding: 0,
-        font: "inherit",
-        cursor: "pointer",
-        textAlign: "left",
-      }}
-      onClick={() => onNavigate(kind, namespace, name)}
-    >
-      <KubeKindIcon kind={kind} size={13} color={kindColor(kind)} />
-      <span className="mono">{label ?? name}</span>
-    </button>
-  );
-}
 
 function formatSize(bytes: number): string {
   return bytes <= 0 ? "0 B" : formatBytes(bytes);
@@ -599,14 +563,45 @@ interface SecretEntry {
 type SecretMode = "decoded" | "base64";
 const SECRET_SECTIONS = ["sec-docker"] as const;
 
-export function SecretDataTab({ detail, onCopy }: KubeDetailTabProps) {
+export function SecretDataTab({ detail, cluster, onCopy }: KubeDetailTabProps) {
+  const { message } = App.useApp();
   const save = useSaveFile();
   const { section } = useSections("k8s.secret.data", SECRET_SECTIONS);
   const [mode, setMode] = useState<SecretMode>("decoded");
   const [revealedKeys, setRevealedKeys] = useState<string[]>([]);
+  const [revealedData, setRevealedData] = useState<{
+    id: string;
+    data: Record<string, string>;
+  } | null>(null);
+  const [revealing, setRevealing] = useState(false);
 
   const secretType = asString(detail.object.type, "Opaque");
-  const rawData = useMemo(() => asStringRecord(detail.object.data), [detail.object.data]);
+  const redactedData = useMemo(() => asStringRecord(detail.object.data), [detail.object.data]);
+  const valuesLoaded = revealedData?.id === detail.id;
+  const rawData = revealedData && valuesLoaded ? revealedData.data : redactedData;
+
+  const ensureData = async (): Promise<boolean> => {
+    if (valuesLoaded) return true;
+    setRevealing(true);
+    try {
+      const object = await revealKubeSecret({
+        endpoint: cluster.endpoint,
+        context: cluster.context,
+        distro: cluster.distro,
+        kind: detail.kind,
+        apiVersion: detail.apiVersion,
+        namespace: detail.namespace,
+        name: detail.name,
+      });
+      setRevealedData({ id: detail.id, data: asStringRecord(object.data) });
+      return true;
+    } catch (err) {
+      message.error(toError(err).message);
+      return false;
+    } finally {
+      setRevealing(false);
+    }
+  };
 
   const entries = useMemo<SecretEntry[]>(() => {
     return Object.entries(rawData)
@@ -655,20 +650,27 @@ export function SecretDataTab({ detail, onCopy }: KubeDetailTabProps) {
 
   const keyId = (k: string) => `${detail.id}::${k}`;
   const isRevealed = (k: string) => revealedKeys.includes(keyId(k));
-  const toggleKey = (k: string) => {
+  const toggleKey = async (k: string) => {
     const id = keyId(k);
-    setRevealedKeys((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
+    const currentlyRevealed = revealedKeys.includes(id);
+    if (currentlyRevealed) {
+      setRevealedKeys((prev) => prev.filter((x) => x !== id));
+      return;
+    }
+    if (!(await ensureData())) return;
+    setRevealedKeys((prev) => (prev.includes(id) ? prev : [...prev, id]));
   };
 
   const allKeyIds = entries.map((e) => keyId(e.key));
   const allRevealed = entries.length > 0 && allKeyIds.every((id) => revealedKeys.includes(id));
 
-  const toggleAll = () => {
+  const toggleAll = async () => {
     if (allRevealed) {
       setRevealedKeys((prev) => prev.filter((id) => !allKeyIds.includes(id)));
-    } else {
-      setRevealedKeys((prev) => [...new Set([...prev, ...allKeyIds])]);
+      return;
     }
+    if (!(await ensureData())) return;
+    setRevealedKeys((prev) => [...new Set([...prev, ...allKeyIds])]);
   };
 
   const dockerColumns: ColumnsType<DockerRegistryRow> = [
@@ -725,7 +727,7 @@ export function SecretDataTab({ detail, onCopy }: KubeDetailTabProps) {
         showIcon
         icon={<LockOutlined />}
         title="Secret values are masked by default"
-        description="Secret data is fetched on demand when inspecting this object and masked in the UI until you explicitly reveal individual keys."
+        description="Secret data is redacted by the backend; values load only when you reveal them and stay masked in the UI until then."
       />
 
       {tlsInfo ? (
@@ -782,8 +784,9 @@ export function SecretDataTab({ detail, onCopy }: KubeDetailTabProps) {
           <Button
             size="small"
             icon={allRevealed ? <EyeInvisibleOutlined /> : <EyeOutlined />}
+            loading={revealing}
             disabled={entries.length === 0}
-            onClick={toggleAll}
+            onClick={() => void toggleAll()}
           >
             {allRevealed ? "Mask all" : "Reveal all"}
           </Button>
@@ -811,7 +814,8 @@ export function SecretDataTab({ detail, onCopy }: KubeDetailTabProps) {
                       type="text"
                       size="small"
                       icon={shown ? <EyeInvisibleOutlined /> : <EyeOutlined />}
-                      onClick={() => toggleKey(entry.key)}
+                      disabled={revealing}
+                      onClick={() => void toggleKey(entry.key)}
                     >
                       {shown ? "Hide" : "Reveal"}
                     </Button>
@@ -819,6 +823,7 @@ export function SecretDataTab({ detail, onCopy }: KubeDetailTabProps) {
                       type="text"
                       size="small"
                       icon={<CopyOutlined />}
+                      disabled={!shown}
                       onClick={() => onCopy(text, entry.key)}
                     >
                       Copy

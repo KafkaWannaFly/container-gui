@@ -40,6 +40,7 @@ export const queryKeys = {
   kubeProbe: (id: string) => ["kube-probe", id] as const,
   kubeSnapshot: (clusterId = "", namespaces: string[] | null = null) =>
     ["kube-snapshot", clusterId, namespaces] as const,
+  kubeObjectDetailPrefix: () => ["kube-object-detail"] as const,
   kubeObjectDetail: (
     clusterId = "",
     kind = "",

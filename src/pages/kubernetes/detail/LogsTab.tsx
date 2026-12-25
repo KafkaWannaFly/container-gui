@@ -416,18 +416,34 @@ export function LogsTab({ detail, cluster, initialContainer }: KubeDetailTabProp
     key: string;
     lines: KubeParsedLine[];
     ended: { error: string | null } | null;
-  }>({ key: streamKey, lines: [], ended: null });
+    warnings: string[];
+  }>({ key: streamKey, lines: [], ended: null, warnings: [] });
+
+  const sourceMapRef = useRef(sourceMap);
+  useEffect(() => {
+    sourceMapRef.current = sourceMap;
+  }, [sourceMap]);
 
   const lines = useMemo(
     () => (stream.key === streamKey ? stream.lines : []),
     [stream.key, stream.lines, streamKey],
   );
   const ended = stream.key === streamKey ? stream.ended : null;
+  const warnings = stream.key === streamKey ? stream.warnings : [];
   const clearedSeq = cleared.key === streamKey ? cleared.seq : -1;
 
   useEffect(() => {
-    if (!sources.length) return;
+    if (!targetsKey) return;
+    const targetList: KubePodLogTarget[] = targetsKey
+      .split("\n")
+      .filter(Boolean)
+      .map((entry) => {
+        const [pod, container] = entry.split("\0");
+        return { pod, container };
+      });
+    if (!targetList.length) return;
     const buf: KubeParsedLine[] = [];
+    const targetWarnings: string[] = [];
     let seq = 0;
     let frame = 0;
     const flush = () => {
@@ -436,6 +452,7 @@ export function LogsTab({ detail, cluster, initialContainer }: KubeDetailTabProp
         key: streamKey,
         lines: buf.slice(),
         ended: prev.key === streamKey ? prev.ended : null,
+        warnings: targetWarnings.slice(),
       }));
     };
 
@@ -445,27 +462,37 @@ export function LogsTab({ detail, cluster, initialContainer }: KubeDetailTabProp
         context: cluster.context,
         distro: cluster.distro,
         namespace,
-        targets: sources.map(({ pod, container }): KubePodLogTarget => ({ pod, container })),
+        targets: targetList,
         follow: true,
         previous: isPod ? previous : false,
         tailLines: tailValue(tail),
       },
       (event) => {
-        if (event.kind === "line") {
-          const key = sourceKeyOf(event.pod, event.container);
-          const src = sourceMap.get(key);
-          const parsed = parseLine({ ts: event.timestamp ?? "", stream: "stdout", text: event.text }, seq++);
-          const ms = parsed.ts ? Date.parse(parsed.ts) : Number.NaN;
-          buf.push({
-            ...parsed,
-            pod: event.pod,
-            container: event.container,
-            sourceKey: key,
-            sourceLabel: src?.label ?? (isPod ? event.container : event.pod),
-            tsMs: Number.isFinite(ms) ? ms : null,
-          });
-          if (buf.length > MAX_LINES) buf.splice(0, buf.length - MAX_LINES + DROP_CHUNK);
+        if (event.kind === "lines") {
+          for (const line of event.lines) {
+            const key = sourceKeyOf(line.pod, line.container);
+            const src = sourceMapRef.current.get(key);
+            const parsed = parseLine({ ts: line.timestamp ?? "", stream: "stdout", text: line.text }, seq++);
+            const ms = parsed.ts ? Date.parse(parsed.ts) : Number.NaN;
+            buf.push({
+              ...parsed,
+              pod: line.pod,
+              container: line.container,
+              sourceKey: key,
+              sourceLabel: src?.label ?? (isPod ? line.container : line.pod),
+              tsMs: Number.isFinite(ms) ? ms : null,
+            });
+            if (buf.length > MAX_LINES) buf.splice(0, buf.length - MAX_LINES + DROP_CHUNK);
+          }
           if (!frame) frame = requestAnimationFrame(flush);
+        } else if (event.kind === "error") {
+          targetWarnings.push(event.error);
+          setStream({
+            key: streamKey,
+            lines: buf.slice(),
+            ended: null,
+            warnings: targetWarnings.slice(),
+          });
         } else {
           if (frame) {
             cancelAnimationFrame(frame);
@@ -475,6 +502,7 @@ export function LogsTab({ detail, cluster, initialContainer }: KubeDetailTabProp
             key: streamKey,
             lines: buf.slice(),
             ended: { error: event.error },
+            warnings: targetWarnings.slice(),
           });
         }
       },
@@ -487,6 +515,7 @@ export function LogsTab({ detail, cluster, initialContainer }: KubeDetailTabProp
           key: streamKey,
           lines: buf.slice(),
           ended: { error: err.message },
+          warnings: targetWarnings.slice(),
         });
       },
     );
@@ -502,10 +531,9 @@ export function LogsTab({ detail, cluster, initialContainer }: KubeDetailTabProp
     isPod,
     namespace,
     previous,
-    sourceMap,
-    sources,
     streamKey,
     tail,
+    targetsKey,
   ]);
 
   const hiddenSet = useMemo(() => new Set(hiddenSources), [hiddenSources]);
@@ -761,6 +789,22 @@ export function LogsTab({ detail, cluster, initialContainer }: KubeDetailTabProp
             />
           ) : null}
         </div>
+      ) : null}
+
+      {warnings.length > 0 ? (
+        <Alert
+          type="warning"
+          showIcon
+          style={{ marginBottom: 12 }}
+          title="Some log targets failed"
+          description={
+            <div style={{ display: "flex", flexDirection: "column", gap: 2 }}>
+              {warnings.map((warning, index) => (
+                <span key={`${warning}-${index}`}>{warning}</span>
+              ))}
+            </div>
+          }
+        />
       ) : null}
 
       {ended?.error ? (

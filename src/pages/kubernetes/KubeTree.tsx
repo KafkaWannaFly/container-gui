@@ -1,5 +1,5 @@
 import { Tooltip } from "antd";
-import { type KeyboardEvent, type ReactNode, useEffect, useMemo, useRef } from "react";
+import { type KeyboardEvent, type MouseEvent, type ReactNode, useEffect, useMemo, useRef } from "react";
 import { CaretRightOutlined, ExportOutlined } from "../../components/icons";
 import type { useSearch } from "../../components/ui";
 import type { KubeContainer, KubeNode, KubeSnapshot } from "../../types/kubernetes";
@@ -96,8 +96,14 @@ function rowKey(selection: KubeSelection | null, id: string, container?: string)
 
 function activateKey(event: KeyboardEvent<HTMLDivElement>, fn: () => void) {
   if (event.key !== "Enter" && event.key !== " ") return;
+  if (event.target !== event.currentTarget) return;
   event.preventDefault();
   fn();
+}
+
+function rowDoubleClick(event: MouseEvent<HTMLDivElement>, open: () => void) {
+  if ((event.target as Element).closest("button")) return;
+  open();
 }
 
 export default function KubeTree({
@@ -290,7 +296,7 @@ export default function KubeTree({
               tabIndex={0}
               onKeyDown={(event) => activateKey(event, pick)}
               onClick={pick}
-              onDoubleClick={openHere}
+              onDoubleClick={(event) => rowDoubleClick(event, openHere)}
             >
               <Indents depth={row.depth} />
               <Chevron open={row.open} onClick={() => onToggle(`w:${node.id}`)} />
@@ -342,7 +348,7 @@ export default function KubeTree({
               tabIndex={0}
               onKeyDown={(event) => activateKey(event, pick)}
               onClick={pick}
-              onDoubleClick={openHere}
+              onDoubleClick={(event) => rowDoubleClick(event, openHere)}
             >
               <Indents depth={row.depth} />
               <Chevron
@@ -410,7 +416,7 @@ export default function KubeTree({
             tabIndex={0}
             onKeyDown={(event) => activateKey(event, pick)}
             onClick={pick}
-            onDoubleClick={openHere}
+            onDoubleClick={(event) => rowDoubleClick(event, openHere)}
           >
             <Indents depth={row.depth} />
             <Chevron leaf />

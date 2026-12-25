@@ -43,14 +43,16 @@ kubectl delete namespace cgui-empty cgui-orphans cgui-minimal cgui-standard cgui
 
 ## Images
 
-- `registry.k8s.io/pause:3.9` for all long-running containers (tiny, usually
+- `registry.k8s.io/pause:3.9` for long-running app containers (tiny, usually
   already cached by minikube/kind).
-- `busybox:1.36` for init containers, Jobs and the CrashLoopBackOff workload
-  (a few MB).
+- `busybox:1.36` for init containers, probe demos, Jobs and the CrashLoopBackOff
+  workload (a few MB).
 - `registry.invalid/cgui/missing:1.0` is intentionally unresolvable, for the
   ImagePullBackOff case.
-- `api-tls` in `cgui-standard` is a throwaway self-signed certificate; it is
-  only there to exercise a `kubernetes.io/tls` Secret.
+- `api-tls` in `cgui-standard` is a throwaway self-signed certificate valid for
+  10 years and covering both `cgui.test` and `shop.cgui.test`; it exists only
+  to exercise a `kubernetes.io/tls` Secret with the `shop.cgui.test` Ingress
+  host.
 
 ## Intentional non-happy states
 

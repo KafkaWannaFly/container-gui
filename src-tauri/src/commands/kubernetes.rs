@@ -84,6 +84,15 @@ pub async fn kubernetes_apply_object(
     state.kubernetes.apply_object(&request).await
 }
 
+/// Reveal the full manifest/data of a Secret on explicit user request.
+#[tauri::command]
+pub async fn kubernetes_reveal_secret(
+    state: State<'_, AppState>,
+    request: KubeObjectRequest,
+) -> AppResult<serde_json::Value> {
+    state.kubernetes.reveal_secret(&request).await
+}
+
 /// Stream live logs from one or more Pod containers, cancellable via `stop_stream`.
 #[tauri::command]
 pub async fn kubernetes_stream_logs(
@@ -114,21 +123,21 @@ pub async fn kubernetes_exec_start(
 
 /// Send stdin bytes to a running Kubernetes Pod exec session.
 #[tauri::command]
-pub fn kubernetes_exec_input(
+pub async fn kubernetes_exec_input(
     state: State<'_, AppState>,
     stream_id: String,
     data: String,
 ) -> AppResult<()> {
-    state.kubernetes.exec_input(&stream_id, &data)
+    state.kubernetes.exec_input(&stream_id, &data).await
 }
 
 /// Resize the TTY of a running Kubernetes Pod exec session.
 #[tauri::command]
-pub fn kubernetes_exec_resize(
+pub async fn kubernetes_exec_resize(
     state: State<'_, AppState>,
     stream_id: String,
     cols: u16,
     rows: u16,
 ) -> AppResult<()> {
-    state.kubernetes.exec_resize(&stream_id, cols, rows)
+    state.kubernetes.exec_resize(&stream_id, cols, rows).await
 }

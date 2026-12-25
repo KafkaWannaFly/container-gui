@@ -2,19 +2,29 @@
 //! Each target reads its own HTTP log stream via `kube::Api::<Pod>::log_stream`
 //! and forwards parsed RFC 3339 timestamped lines into the shared event sink.
 
+use std::cmp::Ordering;
 use std::fmt::Display;
 use std::sync::Arc;
+use std::time::Duration;
 
-use futures_util::{AsyncBufReadExt, StreamExt};
+use futures_util::AsyncBufReadExt;
 use k8s_openapi::api::core::v1::Pod;
 use kube::Client;
 use kube::api::{Api, LogParams};
+use tokio::sync::mpsc;
 use tokio::task::JoinSet;
 
 use crate::error::{AppError, AppResult};
-use crate::models::dto::{KubeLogEventDto, KubeLogsRequest, KubePodLogTarget};
+use crate::models::dto::{KubeLogEventDto, KubeLogLineDto, KubeLogsRequest, KubePodLogTarget};
 use crate::repositories::{IStreamRegistry, StreamTicket};
 use crate::services::infrastructure::IEventSink;
+
+/// Up to this many lines are packed into one `Lines` IPC message.
+const LOG_BATCH_LINES: usize = 200;
+/// Time between flushes while fewer than `LOG_BATCH_LINES` have arrived.
+const LOG_BATCH_INTERVAL: Duration = Duration::from_millis(50);
+/// Bounded channel between readers and the batching/ordering coordinator.
+const LOG_CHANNEL_CAPACITY: usize = 512;
 
 enum TargetOutcome {
     Finished,
@@ -26,13 +36,20 @@ pub(super) async fn stream_logs(
     client: Client,
     request: KubeLogsRequest,
     stream_id: String,
+    ticket: StreamTicket,
     streams: Arc<dyn IStreamRegistry>,
     sink: Arc<dyn IEventSink<KubeLogEventDto>>,
 ) -> AppResult<()> {
+    let StreamTicket {
+        token,
+        mut cancelled,
+    } = ticket;
     if request.namespace.trim().is_empty() {
+        streams.finish(&stream_id, token);
         return Err(AppError::Message("Namespace cannot be empty".into()));
     }
     if request.targets.is_empty() {
+        streams.finish(&stream_id, token);
         return Err(AppError::Message(
             "At least one pod log target is required".into(),
         ));
@@ -42,18 +59,15 @@ pub(super) async fn stream_logs(
         .iter()
         .any(|target| target.pod.trim().is_empty())
     {
+        streams.finish(&stream_id, token);
         return Err(AppError::Message(
             "Pod name in log target cannot be empty".into(),
         ));
     }
 
-    let StreamTicket {
-        token,
-        mut cancelled,
-    } = streams.register(stream_id.clone());
-
     tokio::spawn(async move {
         let api: Api<Pod> = Api::namespaced(client, &request.namespace);
+        let (line_tx, mut line_rx) = mpsc::channel::<KubeLogLineDto>(LOG_CHANNEL_CAPACITY);
         let mut readers: JoinSet<TargetOutcome> = JoinSet::new();
 
         for target in request.targets {
@@ -65,11 +79,21 @@ pub(super) async fn stream_logs(
                 tail_lines: request.tail_lines,
                 ..Default::default()
             };
-            readers.spawn(read_target_logs(api.clone(), target, params, sink.clone()));
+            readers.spawn(read_target_logs(
+                api.clone(),
+                target,
+                params,
+                line_tx.clone(),
+            ));
         }
+        drop(line_tx);
 
+        let mut batch: Vec<KubeLogLineDto> = Vec::with_capacity(LOG_BATCH_LINES);
         let mut errors: Vec<String> = Vec::new();
         let mut stopped = false;
+        let mut lines_closed = false;
+        let mut flush = tokio::time::interval(LOG_BATCH_INTERVAL);
+        flush.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
 
         loop {
             tokio::select! {
@@ -77,24 +101,51 @@ pub(super) async fn stream_logs(
                     stopped = true;
                     break;
                 }
-                next = readers.join_next() => match next {
+                maybe_line = line_rx.recv(), if !lines_closed => match maybe_line {
+                    Some(line) => {
+                        batch.push(line);
+                        if batch.len() >= LOG_BATCH_LINES
+                            && !send_batch(&sink, &mut batch)
+                        {
+                            stopped = true;
+                            break;
+                        }
+                    }
+                    None => lines_closed = true,
+                },
+                _ = flush.tick(), if !batch.is_empty() => {
+                    if !send_batch(&sink, &mut batch) {
+                        stopped = true;
+                        break;
+                    }
+                }
+                next = readers.join_next(), if !readers.is_empty() => match next {
                     Some(Ok(TargetOutcome::Finished)) => {}
                     Some(Ok(TargetOutcome::SinkClosed)) => {
                         stopped = true;
                         break;
                     }
                     Some(Ok(TargetOutcome::Error(message))) => {
+                        let _ = sink.send(KubeLogEventDto::Error {
+                            error: message.clone(),
+                        });
                         errors.push(message);
                     }
                     Some(Err(join_err)) if !join_err.is_cancelled() => {
                         errors.push(format!("Log reader task failed: {join_err}"));
                     }
                     Some(Err(_)) => {}
-                    None => break,
-                }
+                    None => {}
+                },
+            }
+            if lines_closed && readers.is_empty() {
+                break;
             }
         }
 
+        if !batch.is_empty() && !stopped {
+            send_batch(&sink, &mut batch);
+        }
         if stopped {
             readers.shutdown().await;
         }
@@ -111,37 +162,79 @@ pub(super) async fn stream_logs(
     Ok(())
 }
 
+fn split_log_timestamp(ts: &str) -> (&str, &str) {
+    let trimmed = ts.trim_end_matches(['Z', 'z']);
+    match trimmed.split_once('.') {
+        Some((secs, frac)) => (secs, frac),
+        None => (trimmed, ""),
+    }
+}
+
+fn compare_log_timestamps(a: Option<&str>, b: Option<&str>) -> Ordering {
+    match (a, b) {
+        (Some(a), Some(b)) => {
+            let (a_secs, a_frac) = split_log_timestamp(a);
+            let (b_secs, b_frac) = split_log_timestamp(b);
+            a_secs.cmp(b_secs).then_with(|| {
+                let max = a_frac.len().max(b_frac.len());
+                for index in 0..max {
+                    let a_digit = a_frac.as_bytes().get(index).copied().unwrap_or(b'0');
+                    let b_digit = b_frac.as_bytes().get(index).copied().unwrap_or(b'0');
+                    match a_digit.cmp(&b_digit) {
+                        Ordering::Equal => continue,
+                        other => return other,
+                    }
+                }
+                Ordering::Equal
+            })
+        }
+        (Some(_), None) => Ordering::Less,
+        (None, Some(_)) => Ordering::Greater,
+        (None, None) => Ordering::Equal,
+    }
+}
+
+fn send_batch(
+    sink: &Arc<dyn IEventSink<KubeLogEventDto>>,
+    batch: &mut Vec<KubeLogLineDto>,
+) -> bool {
+    batch.sort_by(|a, b| compare_log_timestamps(a.timestamp.as_deref(), b.timestamp.as_deref()));
+    let lines = std::mem::take(batch);
+    sink.send(KubeLogEventDto::Lines { lines })
+}
+
 async fn read_target_logs(
     api: Api<Pod>,
     target: KubePodLogTarget,
     params: LogParams,
-    sink: Arc<dyn IEventSink<KubeLogEventDto>>,
+    tx: mpsc::Sender<KubeLogLineDto>,
 ) -> TargetOutcome {
     let reader = match api.log_stream(&target.pod, &params).await {
         Ok(reader) => reader,
         Err(err) => return TargetOutcome::Error(format_target_error(&target, &err)),
     };
-
-    let mut lines = std::pin::pin!(reader.lines());
-    while let Some(item) = lines.next().await {
-        match item {
-            Ok(raw_line) => {
+    let mut reader = reader;
+    let mut line_buf: Vec<u8> = Vec::with_capacity(1024);
+    loop {
+        line_buf.clear();
+        match reader.read_until(b'\n', &mut line_buf).await {
+            Ok(0) => return TargetOutcome::Finished,
+            Ok(_) => {
+                let raw_line = String::from_utf8_lossy(&line_buf);
                 let (timestamp, text) = split_k8s_timestamp(&raw_line);
-                let sent = sink.send(KubeLogEventDto::Line {
+                let line = KubeLogLineDto {
                     pod: target.pod.clone(),
                     container: target.container.clone(),
                     timestamp,
                     text,
-                });
-                if !sent {
+                };
+                if tx.send(line).await.is_err() {
                     return TargetOutcome::SinkClosed;
                 }
             }
             Err(err) => return TargetOutcome::Error(format_target_error(&target, &err)),
         }
     }
-
-    TargetOutcome::Finished
 }
 
 fn format_target_error(target: &KubePodLogTarget, err: &dyn Display) -> String {
@@ -324,11 +417,13 @@ mod tests {
             namespace: " ".to_string(),
             ..base_request("http://127.0.0.1:1")
         };
+        let ticket = streams.register("s1".into());
         assert!(
             stream_logs(
                 client.clone(),
                 empty_ns,
                 "s1".into(),
+                ticket,
                 streams.clone(),
                 sink.clone(),
             )
@@ -340,11 +435,13 @@ mod tests {
             targets: Vec::new(),
             ..base_request("http://127.0.0.1:1")
         };
+        let ticket = streams.register("s2".into());
         assert!(
             stream_logs(
                 client.clone(),
                 empty_targets,
                 "s2".into(),
+                ticket,
                 streams.clone(),
                 sink.clone(),
             )
@@ -359,8 +456,9 @@ mod tests {
             }],
             ..base_request("http://127.0.0.1:1")
         };
+        let ticket = streams.register("s3".into());
         assert!(
-            stream_logs(client, empty_pod, "s3".into(), streams, sink)
+            stream_logs(client, empty_pod, "s3".into(), ticket, streams, sink)
                 .await
                 .is_err()
         );
@@ -399,10 +497,12 @@ mod tests {
         let (tx, mut rx) = mpsc::unbounded_channel();
         let sink: Arc<dyn IEventSink<KubeLogEventDto>> = Arc::new(ChannelSink(tx));
 
+        let ticket = streams.register("logs-1".into());
         stream_logs(
             client,
             base_request(&endpoint),
             "logs-1".into(),
+            ticket,
             streams,
             sink,
         )
@@ -423,31 +523,94 @@ mod tests {
         .await
         .expect("log stream events");
 
-        assert_eq!(events.len(), 3);
-        match &events[0] {
-            KubeLogEventDto::Line {
-                pod,
-                container,
-                timestamp,
-                text,
-            } => {
-                assert_eq!(pod, "web");
-                assert_eq!(container, "app");
-                assert_eq!(timestamp.as_deref(), Some("2026-12-25T12:00:00.123456789Z"));
-                assert_eq!(text, "hello ✓");
+        let mut lines = Vec::new();
+        for event in &events {
+            if let KubeLogEventDto::Lines { lines: batch } = event {
+                lines.extend(batch.iter().cloned());
             }
-            other => panic!("expected first Line, got {other:?}"),
         }
-        match &events[1] {
-            KubeLogEventDto::Line {
-                timestamp, text, ..
-            } => {
-                assert_eq!(timestamp, &None);
-                assert_eq!(text, "plain line");
+        assert_eq!(lines.len(), 2);
+        assert_eq!(lines[0].pod, "web");
+        assert_eq!(lines[0].container, "app");
+        assert_eq!(
+            lines[0].timestamp.as_deref(),
+            Some("2026-12-25T12:00:00.123456789Z")
+        );
+        assert_eq!(lines[0].text, "hello ✓");
+        assert_eq!(lines[1].timestamp, None);
+        assert_eq!(lines[1].text, "plain line");
+        assert!(matches!(
+            events.last(),
+            Some(KubeLogEventDto::End { error: None })
+        ));
+    }
+
+    #[tokio::test]
+    async fn stream_logs_survives_invalid_utf8_bytes() {
+        let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let addr = listener.local_addr().unwrap();
+        tokio::spawn(async move {
+            if let Ok((mut socket, _)) = listener.accept().await {
+                let mut req_buf = Vec::new();
+                let mut tmp = [0u8; 1024];
+                while let Ok(n) = socket.read(&mut tmp).await {
+                    if n == 0 {
+                        break;
+                    }
+                    req_buf.extend_from_slice(&tmp[..n]);
+                    if req_buf.windows(4).any(|w| w == b"\r\n\r\n") {
+                        break;
+                    }
+                }
+                let body: Vec<u8> = b"2026-12-25T12:00:00Z bad \xff byte\n".to_vec();
+                let header = format!(
+                    "HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
+                    body.len()
+                );
+                let _ = socket.write_all(header.as_bytes()).await;
+                let _ = socket.write_all(&body).await;
+                let _ = socket.shutdown().await;
             }
-            other => panic!("expected second Line, got {other:?}"),
-        }
-        assert!(matches!(events[2], KubeLogEventDto::End { error: None }));
+        });
+
+        let endpoint = format!("http://{addr}");
+        let client = test_client(&endpoint).await;
+        let streams: Arc<dyn IStreamRegistry> = Arc::new(InMemoryStreamRegistry::default());
+        let (tx, mut rx) = mpsc::unbounded_channel();
+        let sink: Arc<dyn IEventSink<KubeLogEventDto>> = Arc::new(ChannelSink(tx));
+        let ticket = streams.register("logs-utf8".into());
+        stream_logs(
+            client,
+            base_request(&endpoint),
+            "logs-utf8".into(),
+            ticket,
+            streams,
+            sink,
+        )
+        .await
+        .unwrap();
+
+        let mut saw_line = false;
+        let wait = tokio::time::timeout(Duration::from_secs(5), async {
+            while let Some(event) = rx.recv().await {
+                match event {
+                    KubeLogEventDto::Lines { lines } => {
+                        for line in lines {
+                            assert_eq!(line.text, "bad \u{FFFD} byte");
+                            saw_line = true;
+                        }
+                    }
+                    KubeLogEventDto::End { error } => {
+                        assert_eq!(error, None);
+                        break;
+                    }
+                    _ => {}
+                }
+            }
+        })
+        .await;
+        assert!(wait.is_ok());
+        assert!(saw_line);
     }
 
     #[tokio::test]
@@ -489,15 +652,26 @@ mod tests {
             follow: true,
             ..base_request(&endpoint)
         };
-        stream_logs(client, request, "logs-cancel".into(), streams.clone(), sink)
-            .await
-            .unwrap();
+        let ticket = streams.register("logs-cancel".into());
+        stream_logs(
+            client,
+            request,
+            "logs-cancel".into(),
+            ticket,
+            streams.clone(),
+            sink,
+        )
+        .await
+        .unwrap();
 
         let first = tokio::time::timeout(Duration::from_secs(5), rx.recv())
             .await
             .expect("first line")
             .unwrap();
-        assert!(matches!(first, KubeLogEventDto::Line { text, .. } if text == "first"));
+        assert!(matches!(
+            first,
+            KubeLogEventDto::Lines { lines } if lines.iter().any(|line| line.text == "first")
+        ));
 
         streams.cancel("logs-cancel");
 

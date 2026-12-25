@@ -15,31 +15,13 @@ import {
 } from "../../../components/icons";
 import { Mono, SearchInput, StateDot, useSearch } from "../../../components/ui";
 import { queryKeys } from "../../../lib/queryClient";
+import { buildTermTheme } from "../../../lib/termTheme";
 import { type ExecSession, execProbe, startExec } from "../../../services/tauriApi";
 import { useAppearanceStore } from "../../../stores/appearanceStore";
 import { useExecPreferences } from "../../../stores/preferencesStore";
-import { getTheme, type ThemePalette } from "../../../theme/antdTheme";
+import { getTheme } from "../../../theme/antdTheme";
 import { cheatSheet } from "./cheatsheet";
 import { containerName, type TabProps } from "./model";
-
-function buildTermTheme(p: ThemePalette) {
-  return {
-    background: p.void,
-    foreground: p.mist,
-    cursor: p.lime,
-    selectionBackground: p.smoke,
-    black: p.graphite,
-    brightBlack: p.ash,
-    red: p.coral,
-    green: p.green,
-    yellow: p.amber,
-    blue: p.violet,
-    magenta: p.lav,
-    cyan: p.teal,
-    white: p.mist,
-    brightWhite: p.paper,
-  };
-}
 
 export default function ExecTab({ ctr, onCopy }: TabProps) {
   const theme = useAppearanceStore((state) => getTheme(state.themeId));

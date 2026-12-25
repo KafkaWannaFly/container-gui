@@ -457,6 +457,11 @@ export function applyKubeObject(request: KubeApplyRequest): Promise<Record<strin
   return call("kubernetes_apply_object", { request }, z.record(z.string(), z.unknown()));
 }
 
+/** Reveal a Secret's full manifest/data after an explicit user action. */
+export function revealKubeSecret(request: KubeObjectRequest): Promise<Record<string, unknown>> {
+  return call("kubernetes_reveal_secret", { request }, z.record(z.string(), z.unknown()));
+}
+
 /** Stream live logs from one or more Kubernetes Pod containers. Returns a cancel disposer. */
 export function streamKubeLogs(
   request: KubeLogsRequest,

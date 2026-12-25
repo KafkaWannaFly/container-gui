@@ -16,6 +16,7 @@ use crate::error::{AppError, AppResult};
 use crate::models::dto::{ExecEventDto, KubeExecStartRequest};
 use crate::repositories::{IKubeExecSessionRepository, IStreamRegistry, StreamTicket};
 use crate::services::infrastructure::IEventSink;
+use crate::services::text::Utf8Stream;
 
 const STDOUT_BUF_SIZE: usize = 4096;
 const STATUS_TIMEOUT: Duration = Duration::from_secs(2);
@@ -24,81 +25,54 @@ fn session_ended() -> AppError {
     AppError::Message("exec session has ended".into())
 }
 
-/// Decodes UTF-8 across chunk boundaries: a multi-byte character split
-/// between two chunks is held back until its remaining bytes arrive.
-#[derive(Default)]
-struct Utf8Stream {
-    pending: Vec<u8>,
-}
-
-impl Utf8Stream {
-    fn decode(&mut self, chunk: &[u8]) -> String {
-        self.pending.extend_from_slice(chunk);
-        let mut out = String::new();
-        loop {
-            match std::str::from_utf8(&self.pending) {
-                Ok(text) => {
-                    out.push_str(text);
-                    self.pending.clear();
-                    return out;
-                }
-                Err(err) => {
-                    let valid = err.valid_up_to();
-                    out.push_str(std::str::from_utf8(&self.pending[..valid]).unwrap_or_default());
-                    match err.error_len() {
-                        // Incomplete trailing sequence: keep it for the next chunk.
-                        None => {
-                            self.pending.drain(..valid);
-                            return out;
-                        }
-                        Some(bad) => {
-                            out.push('\u{FFFD}');
-                            self.pending.drain(..valid + bad);
-                        }
-                    }
-                }
-            }
-        }
-    }
-
-    /// Flush any incomplete trailing UTF-8 sequence at EOF as a replacement
-    /// character.
-    fn flush(&mut self) -> String {
-        if self.pending.is_empty() {
-            String::new()
-        } else {
-            self.pending.clear();
-            "\u{FFFD}".to_string()
-        }
-    }
-}
-
 pub(super) async fn start_exec(
     client: Client,
     request: KubeExecStartRequest,
     stream_id: String,
+    ticket: StreamTicket,
     streams: Arc<dyn IStreamRegistry>,
     sessions: Arc<dyn IKubeExecSessionRepository>,
     sink: Arc<dyn IEventSink<ExecEventDto>>,
 ) -> AppResult<()> {
-    if request.namespace.trim().is_empty() {
-        return Err(AppError::Message("Namespace cannot be empty".into()));
-    }
-    if request.pod.trim().is_empty() {
-        return Err(AppError::Message("Pod name cannot be empty".into()));
-    }
-    if request.container.trim().is_empty() {
-        return Err(AppError::Message("Container name cannot be empty".into()));
-    }
-    if request.command.is_empty() || request.command[0].is_empty() {
-        return Err(AppError::Message("Exec command cannot be empty".into()));
+    let StreamTicket {
+        token,
+        mut cancelled,
+    } = ticket;
+    let invalid = if request.namespace.trim().is_empty() {
+        Some("Namespace cannot be empty")
+    } else if request.pod.trim().is_empty() {
+        Some("Pod name cannot be empty")
+    } else if request.container.trim().is_empty() {
+        Some("Container name cannot be empty")
+    } else if request.command.is_empty() || request.command[0].is_empty() {
+        Some("Exec command cannot be empty")
+    } else {
+        None
+    };
+    if let Some(message) = invalid {
+        streams.finish(&stream_id, token);
+        return Err(AppError::Message(message.to_string()));
     }
 
     let ap = AttachParams::interactive_tty().container(request.container.clone());
-    let mut attached = Api::<Pod>::namespaced(client, &request.namespace)
-        .exec(&request.pod, request.command, &ap)
-        .await
-        .map_err(|err| AppError::Message(format!("Failed to start exec session: {err}")))?;
+    let pod_api = Api::<Pod>::namespaced(client, &request.namespace);
+    let mut attached = tokio::select! {
+        biased;
+        _ = &mut cancelled => {
+            streams.finish(&stream_id, token);
+            let _ = sink.send(ExecEventDto::Exit { code: None, error: None });
+            return Ok(());
+        }
+        result = pod_api.exec(&request.pod, request.command, &ap) => match result {
+            Ok(attached) => attached,
+            Err(err) => {
+                streams.finish(&stream_id, token);
+                return Err(AppError::Message(format!(
+                    "Failed to start exec session: {err}"
+                )));
+            }
+        },
+    };
 
     let stdin = attached.stdin();
     let stdout = attached.stdout();
@@ -117,10 +91,6 @@ pub(super) async fn start_exec(
             .await;
     }
 
-    let StreamTicket {
-        token,
-        mut cancelled,
-    } = streams.register(stream_id.clone());
     let (input_tx, mut input_rx) = mpsc::unbounded_channel::<Vec<u8>>();
     let (resize_tx, mut resize_rx) = mpsc::unbounded_channel::<(u16, u16)>();
     sessions.insert(stream_id.clone(), token, input_tx, resize_tx);
@@ -559,10 +529,12 @@ mod tests {
         ];
 
         for request in invalid_cases {
+            let ticket = streams.register("s".into());
             let err = start_exec(
                 client.clone(),
                 request,
                 "s".into(),
+                ticket,
                 streams.clone(),
                 sessions.clone(),
                 sink.clone(),
@@ -571,5 +543,45 @@ mod tests {
             .unwrap_err();
             assert!(matches!(err, AppError::Message(_)));
         }
+    }
+
+    #[tokio::test]
+    async fn start_exec_cancelled_before_handshake_emits_exit_and_finishes() {
+        struct CollectSink(mpsc::UnboundedSender<ExecEventDto>);
+        impl IEventSink<ExecEventDto> for CollectSink {
+            fn send(&self, event: ExecEventDto) -> bool {
+                self.0.send(event).is_ok()
+            }
+        }
+
+        let client = test_client().await;
+        let streams: Arc<dyn IStreamRegistry> = Arc::new(InMemoryStreamRegistry::default());
+        let sessions: Arc<dyn IKubeExecSessionRepository> = Arc::new(FakeSessions::default());
+        let ticket = streams.register("cancelled".into());
+        streams.cancel("cancelled");
+        let (tx, mut rx) = mpsc::unbounded_channel();
+        let sink: Arc<dyn IEventSink<ExecEventDto>> = Arc::new(CollectSink(tx));
+
+        let result = start_exec(
+            client,
+            base_request(),
+            "cancelled".into(),
+            ticket,
+            streams.clone(),
+            sessions,
+            sink,
+        )
+        .await;
+        assert!(result.is_ok());
+        let event = rx.try_recv().expect("exit event");
+        assert!(matches!(
+            event,
+            ExecEventDto::Exit {
+                code: None,
+                error: None
+            }
+        ));
+        // A stale stop_stream after the task finished is harmless.
+        streams.cancel("cancelled");
     }
 }

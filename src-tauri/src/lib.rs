@@ -149,6 +149,7 @@ pub fn run() {
             commands::kubernetes::kubernetes_object_detail,
             commands::kubernetes::kubernetes_object_action,
             commands::kubernetes::kubernetes_apply_object,
+            commands::kubernetes::kubernetes_reveal_secret,
             commands::kubernetes::kubernetes_stream_logs,
             commands::kubernetes::kubernetes_exec_start,
             commands::kubernetes::kubernetes_exec_input,

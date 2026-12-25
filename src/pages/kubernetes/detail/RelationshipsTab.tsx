@@ -9,6 +9,8 @@ import { CLUSTER_SCOPE, isClusterScopedKind, kindColor, kindLabel, normalizeKube
 import type { KubeDetailTabProps } from "./types";
 
 const REL_SECTIONS = ["incoming", "outgoing"] as const;
+/** Maximum neighbors drawn per column in the mini-graph; tables stay complete. */
+const MAX_GRAPH_ROW_PER_COLUMN = 40;
 
 const FAMILY_COLOR: Record<KubeEdgeFamily, string> = {
   own: "var(--ash)",
@@ -132,8 +134,11 @@ export default function RelationshipsTab({ detail, onNavigateObject }: KubeDetai
     return { centerPeer: center, incoming: inRows, outgoing: outRows };
   }, [detail]);
 
+  const graphIncoming = useMemo(() => incoming.slice(0, MAX_GRAPH_ROW_PER_COLUMN), [incoming]);
+  const graphOutgoing = useMemo(() => outgoing.slice(0, MAX_GRAPH_ROW_PER_COLUMN), [outgoing]);
+
   const layout = useMemo(() => {
-    const rows = Math.max(incoming.length, outgoing.length, 1);
+    const rows = Math.max(graphIncoming.length, graphOutgoing.length, 1);
     const stageH = Math.max(150, rows * (NODE_H + GAP_Y) + 28);
     const xLeft = PAD_X;
     const xMid = xLeft + NODE_W + COL_GAP;
@@ -152,8 +157,8 @@ export default function RelationshipsTab({ detail, onNavigateObject }: KubeDetai
       }));
     };
 
-    const leftNodes = placeCol(incoming, xLeft);
-    const rightNodes = placeCol(outgoing, xRight);
+    const leftNodes = placeCol(graphIncoming, xLeft);
+    const rightNodes = placeCol(graphOutgoing, xRight);
     const dx = COL_GAP * 0.55;
 
     const paths = [
@@ -186,9 +191,11 @@ export default function RelationshipsTab({ detail, onNavigateObject }: KubeDetai
     ];
 
     return { stageW, stageH, xMid, midY, leftNodes, rightNodes, paths };
-  }, [centerPeer, incoming, outgoing]);
+  }, [centerPeer, graphIncoming, graphOutgoing]);
 
   const hasEdges = incoming.length > 0 || outgoing.length > 0;
+  const graphTruncated =
+    incoming.length > MAX_GRAPH_ROW_PER_COLUMN || outgoing.length > MAX_GRAPH_ROW_PER_COLUMN;
 
   const renderTable = (rows: RelationRow[], dir: "incoming" | "outgoing") => {
     if (rows.length === 0) {
@@ -255,6 +262,7 @@ export default function RelationshipsTab({ detail, onNavigateObject }: KubeDetai
           <span className="dim note">
             {incoming.length} incoming · {outgoing.length} outgoing
             {hasEdges ? " · click any node to navigate" : ""}
+            {graphTruncated ? ` · graph shows first ${MAX_GRAPH_ROW_PER_COLUMN} per side` : ""}
           </span>
           <span style={{ flex: 1 }} />
           <KubeEdgeLegend />
@@ -366,7 +374,7 @@ export default function RelationshipsTab({ detail, onNavigateObject }: KubeDetai
               ))}
 
               <div
-                className="k8s-gnode sel"
+                className="k8s-gnode sel static"
                 style={{
                   left: layout.xMid,
                   top: layout.midY,

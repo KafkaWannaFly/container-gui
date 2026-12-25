@@ -4,6 +4,7 @@
 //! and start/stop minikube clusters as cancellable streams. The workspace
 //! snapshot reads the object graph with the same client construction.
 
+mod common;
 mod connection;
 mod exec;
 mod kube_api;
@@ -36,6 +37,7 @@ pub trait IKubeApi: Send + Sync {
     async fn object_detail(&self, request: &KubeObjectRequest) -> AppResult<KubeObjectDetailDto>;
     async fn object_action(&self, request: &KubeObjectActionRequest) -> AppResult<String>;
     async fn apply_object(&self, request: &KubeApplyRequest) -> AppResult<serde_json::Value>;
+    async fn reveal_secret(&self, request: &KubeObjectRequest) -> AppResult<serde_json::Value>;
     async fn stream_logs(
         &self,
         request: KubeLogsRequest,
@@ -48,8 +50,8 @@ pub trait IKubeApi: Send + Sync {
         stream_id: String,
         sink: Arc<dyn IEventSink<ExecEventDto>>,
     ) -> AppResult<()>;
-    fn exec_input(&self, stream_id: &str, data: &str) -> AppResult<()>;
-    fn exec_resize(&self, stream_id: &str, cols: u16, rows: u16) -> AppResult<()>;
+    async fn exec_input(&self, stream_id: &str, data: &str) -> AppResult<()>;
+    async fn exec_resize(&self, stream_id: &str, cols: u16, rows: u16) -> AppResult<()>;
 }
 
 #[async_trait]
@@ -74,6 +76,8 @@ pub trait IKubernetesService: Send + Sync {
     async fn object_action(&self, request: &KubeObjectActionRequest) -> AppResult<String>;
     /// Replace/apply an edited Kubernetes manifest JSON back to the cluster.
     async fn apply_object(&self, request: &KubeApplyRequest) -> AppResult<serde_json::Value>;
+    /// Reveal a Secret's data after an explicit user action.
+    async fn reveal_secret(&self, request: &KubeObjectRequest) -> AppResult<serde_json::Value>;
     /// Stream live logs from one or more Pod containers, cancellable via `stop_stream`.
     async fn stream_logs(
         &self,
@@ -89,9 +93,9 @@ pub trait IKubernetesService: Send + Sync {
         sink: Arc<dyn IEventSink<ExecEventDto>>,
     ) -> AppResult<()>;
     /// Send stdin data to a live Kubernetes Pod exec session.
-    fn exec_input(&self, stream_id: &str, data: &str) -> AppResult<()>;
+    async fn exec_input(&self, stream_id: &str, data: &str) -> AppResult<()>;
     /// Resize the TTY of a live Kubernetes Pod exec session.
-    fn exec_resize(&self, stream_id: &str, cols: u16, rows: u16) -> AppResult<()>;
+    async fn exec_resize(&self, stream_id: &str, cols: u16, rows: u16) -> AppResult<()>;
     /// Spawn a minikube start/stop that reports into `sink` until
     /// completion, failure, or cancellation via `stop_stream(stream_id)`.
     /// Returns immediately.

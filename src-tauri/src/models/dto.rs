@@ -1082,19 +1082,43 @@ pub struct KubeLogsRequest {
     pub tail_lines: Option<i64>,
 }
 
+/// One parsed line from a Pod log stream.
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct KubeLogLineDto {
+    pub pod: String,
+    pub container: String,
+    pub timestamp: Option<String>,
+    pub text: String,
+}
+
 /// Messages on the Kubernetes log stream channel.
 #[derive(Debug, Clone, Serialize)]
 #[serde(tag = "kind", rename_all = "camelCase")]
 pub enum KubeLogEventDto {
+    /// Batched log lines (size or ~50ms), already ordered by timestamp.
     #[serde(rename_all = "camelCase")]
-    Line {
-        pod: String,
-        container: String,
-        timestamp: Option<String>,
-        text: String,
-    },
+    Lines { lines: Vec<KubeLogLineDto> },
+    /// A single target failed while other targets keep streaming.
+    #[serde(rename_all = "camelCase")]
+    Error { error: String },
     #[serde(rename_all = "camelCase")]
     End { error: Option<String> },
+}
+
+/// One object family + namespace touched by a watch event.
+#[derive(Debug, Clone, Serialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct KubeChangedResourceDto {
+    pub kind: String,
+    pub namespace: String,
+}
+
+/// Payload of `kubernetes://changed`, used to invalidate only matching detail queries.
+#[derive(Debug, Clone, Default, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct KubeChangedDto {
+    pub resources: Vec<KubeChangedResourceDto>,
 }
 
 /// Start an interactive TTY exec session inside a Kubernetes Pod container.
@@ -1154,23 +1178,39 @@ mod tests {
 
     #[test]
     fn kube_log_event_is_camel_case() {
-        let json = serde_json::to_value(KubeLogEventDto::Line {
-            pod: "checkout-1".into(),
-            container: "app".into(),
-            timestamp: Some("2026-12-25T12:00:00Z".into()),
-            text: "hello".into(),
+        let json = serde_json::to_value(KubeLogEventDto::Lines {
+            lines: vec![KubeLogLineDto {
+                pod: "checkout-1".into(),
+                container: "app".into(),
+                timestamp: Some("2026-12-25T12:00:00Z".into()),
+                text: "hello".into(),
+            }],
         })
         .unwrap();
         assert_eq!(
             json,
             serde_json::json!({
-                "kind": "line",
-                "pod": "checkout-1",
-                "container": "app",
-                "timestamp": "2026-12-25T12:00:00Z",
-                "text": "hello"
+                "kind": "lines",
+                "lines": [{
+                    "pod": "checkout-1",
+                    "container": "app",
+                    "timestamp": "2026-12-25T12:00:00Z",
+                    "text": "hello"
+                }]
             })
         );
+        let error = serde_json::to_value(KubeLogEventDto::Error {
+            error: "boom".into(),
+        })
+        .unwrap();
+        assert_eq!(json_error_kind(&error), "error");
+    }
+
+    fn json_error_kind(value: &serde_json::Value) -> &str {
+        value
+            .get("kind")
+            .and_then(|kind| kind.as_str())
+            .unwrap_or("")
     }
 
     #[test]

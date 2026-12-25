@@ -1,5 +1,16 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { App, Button, Dropdown, InputNumber, type MenuProps, Modal, Result, Spin, Tooltip } from "antd";
+import {
+  Alert,
+  App,
+  Button,
+  Dropdown,
+  InputNumber,
+  type MenuProps,
+  Modal,
+  Result,
+  Spin,
+  Tooltip,
+} from "antd";
 import { lazy, type ReactNode, Suspense, useCallback, useMemo, useState } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import {
@@ -25,7 +36,7 @@ import TabTransition from "../../../components/TabTransition";
 import { Mono, Pill, StateDot } from "../../../components/ui";
 import { useClusterSwitcher } from "../../../hooks/useClusterSwitcher";
 import { queryKeys } from "../../../lib/queryClient";
-import { getKubeObjectDetail, kubeObjectAction } from "../../../services/tauriApi";
+import { getKubeObjectDetail, kubeObjectAction, revealKubeSecret, toError } from "../../../services/tauriApi";
 import type { KubeObjectAction, KubeObjectDetail } from "../../../types/kubernetes";
 import { KubeKindIcon } from "../KubeKindIcon";
 import {
@@ -47,6 +58,7 @@ import {
   formatManifest,
   type HeaderStat,
   type KubeTabDef,
+  kubectlCommand,
   objectState,
   pluralKind,
   tabsForKind,
@@ -227,7 +239,7 @@ export default function KubeObjectDetailPage() {
   const { modal, message } = App.useApp();
   const [params, setParams] = useSearchParams();
   const [scaleOpen, setScaleOpen] = useState(false);
-  const [scaleValue, setScaleValue] = useState<number>(1);
+  const [scaleValue, setScaleValue] = useState<number | null>(1);
 
   const kind = normalizeKubeKind(decodeURIComponent(rawKind));
   const decodedNs = decodeURIComponent(rawNs);
@@ -338,10 +350,32 @@ export default function KubeObjectDetailPage() {
   });
 
   const runAction = useCallback(
-    async (action: KubeObjectAction) => {
-      await actionMutation.mutateAsync(action);
+    async (action: KubeObjectAction): Promise<boolean> => {
+      try {
+        await actionMutation.mutateAsync(action);
+        return true;
+      } catch {
+        // onError already surfaces the message; callers treat rejection as failure.
+        return false;
+      }
     },
     [actionMutation],
+  );
+
+  const actionPendingKind = actionMutation.isPending ? actionMutation.variables?.kind : undefined;
+  const confirmAction = useCallback(
+    (title: string, content: ReactNode, okText: string, action: KubeObjectAction) => {
+      modal.confirm({
+        title,
+        centered: true,
+        okText,
+        content,
+        onOk: async () => {
+          await runAction(action);
+        },
+      });
+    },
+    [modal, runAction],
   );
 
   if (!cluster || !cluster.endpoint) {
@@ -359,7 +393,7 @@ export default function KubeObjectDetailPage() {
     );
   }
 
-  if (detailQuery.isLoading) {
+  if (detailQuery.isLoading && !detail) {
     return (
       <div style={{ display: "flex", justifyContent: "center", paddingTop: 120 }}>
         <Spin />
@@ -367,7 +401,7 @@ export default function KubeObjectDetailPage() {
     );
   }
 
-  if (!detail || detailQuery.isError) {
+  if (!detail) {
     return (
       <Result
         status="404"
@@ -413,10 +447,52 @@ export default function KubeObjectDetailPage() {
           from cluster <Mono>{cluster.name}</Mono>.
         </span>
       ),
-      onOk: () => runAction({ kind: "delete" }),
+      onOk: async () => {
+        await runAction({ kind: "delete" });
+      },
     });
 
-  const kubectlCmd = `kubectl ${detail.namespace ? `-n ${detail.namespace} ` : ""}get ${detail.kind.toLowerCase()} ${detail.name} -o yaml`;
+  const kubectlCmd = kubectlCommand(cluster, [
+    ...(detail.namespace ? ["-n", detail.namespace] : []),
+    "get",
+    detail.kind.toLowerCase(),
+    detail.name,
+    "-o",
+    "yaml",
+  ]);
+
+  const copyManifest = () => {
+    if (detail.kind !== "Secret") {
+      onCopy(
+        formatManifest(detail.object, "yaml", { hideStatus: false, hideManaged: true }),
+        "YAML manifest",
+      );
+      return;
+    }
+    modal.confirm({
+      title: "Reveal and copy Secret manifest?",
+      centered: true,
+      okText: "Reveal & copy",
+      content: "The copied YAML will contain unmasked Secret values from the cluster.",
+      onOk: async () => {
+        if (!cluster) return;
+        try {
+          const full = await revealKubeSecret({
+            endpoint: cluster.endpoint,
+            context: cluster.context,
+            distro: cluster.distro,
+            kind: detail.kind,
+            apiVersion: detail.apiVersion,
+            namespace: detail.namespace,
+            name: detail.name,
+          });
+          onCopy(formatManifest(full, "yaml", { hideStatus: false, hideManaged: true }), "YAML manifest");
+        } catch (err) {
+          message.error(toError(err).message);
+        }
+      },
+    });
+  };
 
   const moreItems: MenuProps["items"] = [
     {
@@ -429,11 +505,7 @@ export default function KubeObjectDetailPage() {
       key: "copy-yaml",
       icon: <CodeOutlined />,
       label: "Copy YAML manifest",
-      onClick: () =>
-        onCopy(
-          formatManifest(detail.object, "yaml", { hideStatus: false, hideManaged: true }),
-          "YAML manifest",
-        ),
+      onClick: copyManifest,
     },
     {
       key: "refresh",
@@ -457,7 +529,7 @@ export default function KubeObjectDetailPage() {
     onCopy,
     onOpenTab: setTab,
     onNavigateObject,
-    onAction: runAction,
+    onAction: (action) => runAction(action).then(() => undefined),
     actionPending: actionMutation.isPending,
     onRefresh: refresh,
     initialContainer: containerParam,
@@ -546,15 +618,35 @@ export default function KubeObjectDetailPage() {
     }
   };
 
+  const allTabs = tabLayout.all;
+  const onTabKeyDown = (event: React.KeyboardEvent<HTMLButtonElement>, currentKey: string) => {
+    if (!["ArrowRight", "ArrowLeft", "Home", "End"].includes(event.key)) return;
+    event.preventDefault();
+    const index = allTabs.findIndex((item) => item.key === currentKey);
+    if (index < 0 || allTabs.length === 0) return;
+    let next = index;
+    if (event.key === "ArrowRight") next = (index + 1) % allTabs.length;
+    else if (event.key === "ArrowLeft") next = (index - 1 + allTabs.length) % allTabs.length;
+    else if (event.key === "Home") next = 0;
+    else if (event.key === "End") next = allTabs.length - 1;
+    const nextKey = allTabs[next].key;
+    setTab(nextKey);
+    requestAnimationFrame(() => document.getElementById(`k8s-tab-${nextKey}`)?.focus());
+  };
+
   const renderTabButton = (t: KubeTabDef) => (
     <button
       key={t.key}
+      id={`k8s-tab-${t.key}`}
       type="button"
       role="tab"
       aria-selected={tab === t.key}
+      aria-controls={`k8s-tabpanel-${t.key}`}
+      tabIndex={tab === t.key ? 0 : -1}
       className={tab === t.key ? "k8s-tab active" : "k8s-tab"}
       title={t.scope === "shared" ? "Shared tab (all Kubernetes kinds)" : `${fullKindLabel}-specific tab`}
       onClick={() => setTab(t.key)}
+      onKeyDown={(event) => onTabKeyDown(event, t.key)}
     >
       {tabIcon(t.icon)}
       <span>{t.label}</span>
@@ -664,7 +756,7 @@ export default function KubeObjectDetailPage() {
                 <>
                   <Button
                     type="primary"
-                    loading={actionMutation.isPending}
+                    loading={actionPendingKind === "scale"}
                     onClick={() => {
                       setScaleValue(desiredReplicas);
                       setScaleOpen(true);
@@ -675,8 +767,17 @@ export default function KubeObjectDetailPage() {
                   {normalizedKind !== "ReplicaSet" ? (
                     <Button
                       icon={<ReloadOutlined />}
-                      loading={actionMutation.isPending}
-                      onClick={() => void runAction({ kind: "restart" })}
+                      loading={actionPendingKind === "restart"}
+                      onClick={() =>
+                        confirmAction(
+                          `Restart ${fullKindLabel}?`,
+                          <span>
+                            This triggers a rolling restart of all Pods managed by <Mono>{detail.name}</Mono>.
+                          </span>,
+                          "Restart",
+                          { kind: "restart" },
+                        )
+                      }
                     >
                       Restart
                     </Button>
@@ -686,8 +787,17 @@ export default function KubeObjectDetailPage() {
               {normalizedKind === "DaemonSet" ? (
                 <Button
                   icon={<ReloadOutlined />}
-                  loading={actionMutation.isPending}
-                  onClick={() => void runAction({ kind: "restart" })}
+                  loading={actionPendingKind === "restart"}
+                  onClick={() =>
+                    confirmAction(
+                      "Restart DaemonSet?",
+                      <span>
+                        This triggers a rolling restart of every Pod managed by <Mono>{detail.name}</Mono>.
+                      </span>,
+                      "Restart",
+                      { kind: "restart" },
+                    )
+                  }
                 >
                   Restart
                 </Button>
@@ -697,15 +807,35 @@ export default function KubeObjectDetailPage() {
                   <Button
                     type="primary"
                     icon={<PlayCircleOutlined />}
-                    loading={actionMutation.isPending}
-                    onClick={() => void runAction({ kind: "trigger" })}
+                    loading={actionPendingKind === "trigger"}
+                    onClick={() =>
+                      confirmAction(
+                        "Trigger CronJob now?",
+                        <span>
+                          This creates a one-off Job from <Mono>{detail.name}</Mono> immediately.
+                        </span>,
+                        "Trigger",
+                        { kind: "trigger" },
+                      )
+                    }
                   >
                     Trigger now
                   </Button>
                   <Button
                     icon={cronSuspended ? <PlayCircleOutlined /> : <PauseCircleOutlined />}
-                    loading={actionMutation.isPending}
-                    onClick={() => void runAction({ kind: "suspend", suspend: !cronSuspended })}
+                    loading={actionPendingKind === "suspend"}
+                    onClick={() =>
+                      confirmAction(
+                        cronSuspended ? "Resume CronJob?" : "Suspend CronJob?",
+                        <span>
+                          {cronSuspended
+                            ? "Future scheduled runs will be re-enabled."
+                            : "Future scheduled runs will be paused until resumed."}
+                        </span>,
+                        cronSuspended ? "Resume" : "Suspend",
+                        { kind: "suspend", suspend: !cronSuspended },
+                      )
+                    }
                   >
                     {cronSuspended ? "Resume" : "Suspend"}
                   </Button>
@@ -715,8 +845,17 @@ export default function KubeObjectDetailPage() {
                 <Button
                   type="primary"
                   icon={<PlayCircleOutlined />}
-                  loading={actionMutation.isPending}
-                  onClick={() => void runAction({ kind: "rerun" })}
+                  loading={actionPendingKind === "rerun"}
+                  onClick={() =>
+                    confirmAction(
+                      "Rerun Job?",
+                      <span>
+                        This creates a new Job by copying the spec of <Mono>{detail.name}</Mono>.
+                      </span>,
+                      "Rerun",
+                      { kind: "rerun" },
+                    )
+                  }
                 >
                   Rerun
                 </Button>
@@ -737,8 +876,19 @@ export default function KubeObjectDetailPage() {
               ) : null}
               {normalizedKind === "Node" ? (
                 <Button
-                  loading={actionMutation.isPending}
-                  onClick={() => void runAction({ kind: "cordon", unschedulable: !nodeUnschedulable })}
+                  loading={actionPendingKind === "cordon"}
+                  onClick={() =>
+                    confirmAction(
+                      nodeUnschedulable ? "Uncordon Node?" : "Cordon Node?",
+                      <span>
+                        {nodeUnschedulable
+                          ? "The node will become schedulable for new Pods."
+                          : "New Pods will no longer be scheduled on this node."}
+                      </span>,
+                      nodeUnschedulable ? "Uncordon" : "Cordon",
+                      { kind: "cordon", unschedulable: !nodeUnschedulable },
+                    )
+                  }
                 >
                   {nodeUnschedulable ? "Uncordon" : "Cordon"}
                 </Button>
@@ -765,7 +915,30 @@ export default function KubeObjectDetailPage() {
         </div>
       </div>
 
-      <div className="page detail-body">
+      <div
+        id={`k8s-tabpanel-${tab}`}
+        role="tabpanel"
+        aria-labelledby={`k8s-tab-${tab}`}
+        tabIndex={0}
+        className="page detail-body"
+      >
+        {detailQuery.isError ? (
+          <Alert
+            type="warning"
+            showIcon
+            style={{ marginBottom: 12 }}
+            title="Could not refresh this object"
+            description={
+              detailQuery.error?.message ??
+              "Showing the last loaded data. Retry when the cluster is reachable."
+            }
+            action={
+              <Button size="small" icon={<ReloadOutlined />} onClick={() => void detailQuery.refetch()}>
+                Retry
+              </Button>
+            }
+          />
+        ) : null}
         {detail.related.warnings.length > 0 ? (
           <div className="k8s-detail-warn dim note">
             <WarningOutlined style={{ color: "var(--amber)" }} />
@@ -782,10 +955,13 @@ export default function KubeObjectDetailPage() {
         centered
         title={`Scale ${fullKindLabel} / ${detail.name}`}
         okText="Apply scale"
-        confirmLoading={actionMutation.isPending}
+        okButtonProps={{ disabled: scaleValue == null }}
+        confirmLoading={actionPendingKind === "scale"}
         onCancel={() => setScaleOpen(false)}
-        onOk={() => {
-          void runAction({ kind: "scale", replicas: scaleValue }).then(() => setScaleOpen(false));
+        onOk={async () => {
+          if (scaleValue == null) return;
+          const ok = await runAction({ kind: "scale", replicas: scaleValue });
+          if (ok) setScaleOpen(false);
         }}
       >
         <p className="muted" style={{ marginTop: 0 }}>
@@ -798,10 +974,18 @@ export default function KubeObjectDetailPage() {
             min={0}
             max={200}
             value={scaleValue}
-            onChange={(val) => setScaleValue(typeof val === "number" ? val : 0)}
+            onChange={(val) => setScaleValue(typeof val === "number" ? val : null)}
           />
           <span className="dim">Current spec: {desiredReplicas}</span>
         </div>
+        {scaleValue === 0 ? (
+          <Alert
+            type="warning"
+            showIcon
+            style={{ marginTop: 12 }}
+            title="Scaling to 0 will stop all Pods managed by this workload."
+          />
+        ) : null}
       </Modal>
     </div>
   );

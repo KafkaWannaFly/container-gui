@@ -92,9 +92,21 @@ export function useDockerEvents(quiet = false) {
 
   // The backend mirrors the picked cluster with watches and signals changes
   // (already debounced); the snapshot itself is served from that mirror.
-  useTauriEvent("kubernetes://changed", KubeChangedSchema, () => {
+  useTauriEvent("kubernetes://changed", KubeChangedSchema, (changed) => {
     void queryClient.invalidateQueries({ queryKey: queryKeys.kubeSnapshot().slice(0, 1) });
-    void queryClient.invalidateQueries({ queryKey: queryKeys.kubeObjectDetail().slice(0, 1) });
+    const resources = changed.resources;
+    void queryClient.invalidateQueries({
+      queryKey: queryKeys.kubeObjectDetailPrefix(),
+      predicate: (query) => {
+        if (resources.length === 0) return true;
+        const [, , kind, namespace] = query.queryKey;
+        return resources.some(
+          (resource) =>
+            resource.kind.toLowerCase() === String(kind ?? "").toLowerCase() &&
+            (resource.namespace || null) === (namespace ?? null),
+        );
+      },
+    });
   });
 
   useTauriEvent("docker://status", DockerStatusSchema, (status) => {

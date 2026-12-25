@@ -1,10 +1,9 @@
 import { Button, Empty, Table, Tooltip } from "antd";
-import { type ReactNode, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { CopyOutlined, EyeInvisibleOutlined, EyeOutlined, SearchOutlined } from "../../../components/icons";
 import { CollapseAllButton, Section, useSections } from "../../../components/Section";
 import { Pill, SearchInput, useSearch } from "../../../components/ui";
-import { KubeKindIcon } from "../KubeKindIcon";
-import { kindColor } from "../model";
+import { KubeObjectLink as ObjectRefLink } from "./KubeObjectLink";
 import { asArray, asBool, asRecord, asString, type KubeDetailTabProps } from "./types";
 
 const MASK = "••••••••••••";
@@ -28,7 +27,7 @@ interface VolumeRow {
   mountedBy: string[];
 }
 
-interface EnvVarRow {
+export interface EnvVarRow {
   key: string;
   container: string;
   name: string;
@@ -225,7 +224,7 @@ function parseVolume(
   };
 }
 
-function collectEnvRows(containers: Record<string, unknown>[]): EnvVarRow[] {
+export function collectEnvRows(containers: Record<string, unknown>[]): EnvVarRow[] {
   const rows: EnvVarRow[] = [];
   for (const container of containers) {
     const cName = asString(container.name) || "(unnamed)";
@@ -361,40 +360,6 @@ function collectEnvRows(containers: Record<string, unknown>[]): EnvVarRow[] {
     }
   }
   return rows;
-}
-
-function ObjectRefLink({
-  kind,
-  name,
-  label,
-  onClick,
-}: {
-  kind: string;
-  name: string;
-  label?: ReactNode;
-  onClick: () => void;
-}) {
-  return (
-    <button
-      type="button"
-      className="row-link"
-      onClick={onClick}
-      style={{
-        display: "inline-flex",
-        alignItems: "center",
-        gap: 5,
-        background: "none",
-        border: 0,
-        padding: 0,
-        font: "inherit",
-        cursor: "pointer",
-        textAlign: "left",
-      }}
-    >
-      <KubeKindIcon kind={kind} size={13} color={kindColor(kind)} />
-      <span className="mono">{label ?? name}</span>
-    </button>
-  );
 }
 
 export function EnvVolumesTab({ detail, onCopy, onNavigateObject }: KubeDetailTabProps) {

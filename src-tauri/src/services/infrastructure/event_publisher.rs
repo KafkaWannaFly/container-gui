@@ -2,7 +2,7 @@
 
 use tauri::{AppHandle, Emitter};
 
-use crate::models::dto::{DockerEventDto, DockerStatusDto};
+use crate::models::dto::{DockerEventDto, DockerStatusDto, KubeChangedDto};
 
 pub trait IEventPublisher: Send + Sync {
     /// `docker://status`: the connection state changed.
@@ -10,7 +10,7 @@ pub trait IEventPublisher: Send + Sync {
     /// `docker://event`: an engine resource changed.
     fn engine_event(&self, event: &DockerEventDto);
     /// `kubernetes://changed`: objects in the watched cluster changed.
-    fn kube_changed(&self);
+    fn kube_changed(&self, changed: &KubeChangedDto);
 }
 
 #[derive(bon::Builder)]
@@ -27,7 +27,7 @@ impl IEventPublisher for TauriEventPublisher {
         let _ = self.app.emit("docker://event", event);
     }
 
-    fn kube_changed(&self) {
-        let _ = self.app.emit("kubernetes://changed", ());
+    fn kube_changed(&self, changed: &KubeChangedDto) {
+        let _ = self.app.emit("kubernetes://changed", changed);
     }
 }

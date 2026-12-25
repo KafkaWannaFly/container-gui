@@ -14,10 +14,12 @@ import {
   SearchOutlined,
 } from "../../../components/icons";
 import { CopyButton, Mono, SearchInput, StateDot, useSearch } from "../../../components/ui";
+import { buildTermTheme } from "../../../lib/termTheme";
 import { type ExecSession, startKubeExec } from "../../../services/tauriApi";
 import { useAppearanceStore } from "../../../stores/appearanceStore";
 import { useExecPreferences } from "../../../stores/preferencesStore";
-import { getTheme, type ThemePalette } from "../../../theme/antdTheme";
+import { getTheme } from "../../../theme/antdTheme";
+import { kubectlCommand } from "./model";
 import { asArray, asRecord, asString, type KubeDetailTabProps } from "./types";
 
 const SHELL_OPTIONS = ["/bin/sh", "/bin/bash", "/bin/ash", "/bin/zsh"] as const;
@@ -71,25 +73,6 @@ const KUBE_CHEAT_SHEET: CheatGroup[] = [
     ],
   },
 ];
-
-function buildTermTheme(p: ThemePalette) {
-  return {
-    background: p.void,
-    foreground: p.mist,
-    cursor: p.lime,
-    selectionBackground: p.smoke,
-    black: p.graphite,
-    brightBlack: p.ash,
-    red: p.coral,
-    green: p.green,
-    yellow: p.amber,
-    blue: p.violet,
-    magenta: p.lav,
-    cyan: p.teal,
-    white: p.mist,
-    brightWhite: p.paper,
-  };
-}
 
 export function ExecTab({ detail, cluster, onCopy, onOpenTab, initialContainer }: KubeDetailTabProps) {
   const theme = useAppearanceStore((state) => getTheme(state.themeId));
@@ -318,7 +301,17 @@ export function ExecTab({ detail, cluster, onCopy, onOpenTab, initialContainer }
     );
   }
 
-  const kubectlCmd = `kubectl -n ${namespace} exec -it ${podName} -c ${activeContainer} -- ${shell}`;
+  const kubectlCmd = kubectlCommand(cluster, [
+    "-n",
+    namespace,
+    "exec",
+    "-it",
+    podName,
+    "-c",
+    activeContainer,
+    "--",
+    shell,
+  ]);
 
   return (
     <div className="card">
