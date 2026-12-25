@@ -22,6 +22,7 @@ import {
   SettingOutlined,
   StopOutlined,
 } from "../../../components/icons";
+import TabTransition from "../../../components/TabTransition";
 import { Mono, Pill, StateDot } from "../../../components/ui";
 import { compactDuration, isZeroTime } from "../../../lib/format";
 import { queryKeys } from "../../../lib/queryClient";
@@ -446,9 +447,11 @@ export default function ContainerDetailPage() {
       </div>
 
       <div className="page detail-body">
-        <Suspense fallback={<Spin style={{ marginTop: 40 }} />}>
-          {tabs.find((t) => t.key === tab)?.render()}
-        </Suspense>
+        <TabTransition tabKey={tab}>
+          <Suspense fallback={<Spin style={{ marginTop: 40 }} />}>
+            {tabs.find((t) => t.key === tab)?.render()}
+          </Suspense>
+        </TabTransition>
       </div>
     </div>
   );

@@ -23,6 +23,7 @@ import {
   InfoCircleOutlined,
 } from "../../../components/icons";
 import { Section, useSections } from "../../../components/Section";
+import TabTransition from "../../../components/TabTransition";
 import { Mono, Pill, StateDot, StateTag } from "../../../components/ui";
 import { localTime } from "../../../lib/format";
 import { queryKeys } from "../../../lib/queryClient";
@@ -692,7 +693,7 @@ export default function ImageDetailPage() {
         </div>
       </div>
 
-      <div className="page detail-body">
+      <TabTransition tabKey={tab} className="page detail-body">
         {tab === "overview" ? (
           <OverviewTab
             image={image}
@@ -714,7 +715,7 @@ export default function ImageDetailPage() {
         ) : (
           <ContainersTab containers={containers} />
         )}
-      </div>
+      </TabTransition>
     </div>
   );
 }

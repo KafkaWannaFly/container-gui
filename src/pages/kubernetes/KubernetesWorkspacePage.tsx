@@ -576,6 +576,8 @@ export default function KubernetesWorkspacePage() {
           aria-valuemin={MIN_TREE_WIDTH}
           aria-valuemax={Math.round(maxTreeWidth(layoutWidth))}
           aria-valuenow={Math.round(treeWidth)}
+          // A focusable separator is an interactive ARIA widget; keyboard resizing needs tabIndex.
+          // oxlint-disable-next-line jsx-a11y/no-noninteractive-tabindex
           tabIndex={0}
           title="Drag to resize · double-click to reset"
           onPointerDown={startResize}

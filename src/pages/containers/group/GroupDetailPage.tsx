@@ -22,6 +22,7 @@ import {
   SyncOutlined,
   WarningOutlined,
 } from "../../../components/icons";
+import TabTransition from "../../../components/TabTransition";
 import { Mono, Pill } from "../../../components/ui";
 import { queryKeys } from "../../../lib/queryClient";
 import {
@@ -600,7 +601,7 @@ export default function GroupDetailPage() {
       </div>
 
       <div className="detail-body page" style={{ maxWidth: 1200, margin: "0 auto" }}>
-        {body}
+        <TabTransition tabKey={tab}>{body}</TabTransition>
       </div>
     </div>
   );

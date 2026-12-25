@@ -12,6 +12,7 @@ import {
   ReloadOutlined,
 } from "../../components/icons";
 import { Section, useSections } from "../../components/Section";
+import TabTransition from "../../components/TabTransition";
 import { Mono, Pill, StateDot, StateTag } from "../../components/ui";
 import { localTime } from "../../lib/format";
 import { queryKeys } from "../../lib/queryClient";
@@ -360,7 +361,7 @@ export default function VolumeDetailPage() {
         </div>
       </div>
       <div className="page detail-body">
-        <div className="tab-stack">
+        <TabTransition tabKey={tab} className="tab-stack">
           {usage.isError ? (
             <Alert
               type="warning"
@@ -488,7 +489,7 @@ export default function VolumeDetailPage() {
               />
             </div>
           )}
-        </div>
+        </TabTransition>
       </div>
     </div>
   );
