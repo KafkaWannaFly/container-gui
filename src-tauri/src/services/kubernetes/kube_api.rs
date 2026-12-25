@@ -13,30 +13,37 @@ use k8s_openapi::api::apps::v1::{DaemonSet, Deployment, ReplicaSet, StatefulSet}
 use k8s_openapi::api::autoscaling::v2::HorizontalPodAutoscaler;
 use k8s_openapi::api::batch::v1::{CronJob, Job};
 use k8s_openapi::api::core::v1::{
-    ConfigMap, Container, ContainerStatus, PersistentVolumeClaim, Pod, Secret, Service,
-    ServiceAccount, ServicePort,
+    ConfigMap, Container, PersistentVolumeClaim, Pod, Secret, Service, ServiceAccount, ServicePort,
 };
 use k8s_openapi::api::networking::v1::{Ingress, NetworkPolicy};
-use k8s_openapi::apimachinery::pkg::apis::meta::v1::{LabelSelector, ObjectMeta, OwnerReference};
+use k8s_openapi::apimachinery::pkg::apis::meta::v1::{LabelSelector, ObjectMeta};
 use k8s_openapi::apimachinery::pkg::util::intstr::IntOrString;
 use kube::api::PartialObjectMeta;
 use tokio::sync::Mutex;
 
-use super::IKubeApi;
-use super::connection::{self, ConnectTarget};
+use super::common::{controller_owner, label_selector_matches, node_id, pod_containers};
+use super::connection::{self, ConnectMode, ConnectTarget};
 use super::watch::ClusterWatch;
+use super::{IKubeApi, exec, logs, object_detail};
 use crate::error::{AppError, AppResult};
 use crate::models::dto::{
-    KubeContainerDto, KubeDetailDto, KubeEdgeDto, KubeEdgeFamily, KubeNodeDto, KubeSnapshotDto,
-    KubeSnapshotRequest,
+    ExecEventDto, KubeApplyRequest, KubeDetailDto, KubeEdgeDto, KubeEdgeFamily,
+    KubeExecStartRequest, KubeLogEventDto, KubeLogsRequest, KubeNodeDto, KubeObjectActionRequest,
+    KubeObjectDetailDto, KubeObjectRequest, KubeSnapshotDto, KubeSnapshotRequest,
 };
-use crate::repositories::{IKubeconfigRepository, IWslDistroRepository};
-use crate::services::infrastructure::IEventPublisher;
+use crate::repositories::{
+    IKubeExecSessionRepository, IKubeconfigRepository, IStreamRegistry, IWslDistroRepository,
+};
+use crate::services::infrastructure::{IEventPublisher, IEventSink};
 
 /// How long the first snapshot of a watch waits for the initial lists.
 const READY_TIMEOUT: Duration = Duration::from_secs(15);
 /// Upper bound for one snapshot request, connect included.
 const SNAPSHOT_TIMEOUT: Duration = Duration::from_secs(25);
+/// Mutations get their own timeout and wording: a timed-out request may still
+/// have reached the API server, so we must not report a clean failure.
+const MUTATION_TIMEOUT: Duration = Duration::from_secs(30);
+const MUTATION_TIMEOUT_MESSAGE: &str = "Timed out waiting for Kubernetes to confirm the change; it may have been applied — refresh to check.";
 /// A watch nobody has asked for in this long is stopped. The page polls
 /// while visible, so this only fires once it is closed or hidden.
 const IDLE_TIMEOUT: Duration = Duration::from_secs(5 * 60);
@@ -47,9 +54,14 @@ pub struct KubeApi {
     kubeconfigs: Arc<dyn IKubeconfigRepository>,
     distros: Arc<dyn IWslDistroRepository>,
     publisher: Arc<dyn IEventPublisher>,
+    streams: Arc<dyn IStreamRegistry>,
+    exec_sessions: Arc<dyn IKubeExecSessionRepository>,
     /// The one cluster being mirrored. Switching clusters replaces it.
     #[builder(skip)]
     active: Arc<Mutex<Option<Arc<ClusterWatch>>>>,
+    /// Resolved CRD/unknown kinds for the active cluster.
+    #[builder(skip)]
+    discovery: Arc<object_detail::DiscoveryCache>,
 }
 
 #[async_trait]
@@ -65,9 +77,201 @@ impl IKubeApi for KubeApi {
                 ))
             })
     }
+
+    async fn object_detail(&self, request: &KubeObjectRequest) -> AppResult<KubeObjectDetailDto> {
+        tokio::time::timeout(SNAPSHOT_TIMEOUT, async {
+            let client = self
+                .connect_client(
+                    &request.endpoint,
+                    request.context.as_deref(),
+                    request.distro.as_deref(),
+                    ConnectMode::OneShot,
+                )
+                .await?;
+            object_detail::fetch_object_detail(client, request, &self.discovery).await
+        })
+        .await
+        .unwrap_or_else(|_| {
+            Err(AppError::Message(
+                "Timed out reading Kubernetes object detail.".to_string(),
+            ))
+        })
+    }
+
+    async fn object_action(&self, request: &KubeObjectActionRequest) -> AppResult<String> {
+        tokio::time::timeout(MUTATION_TIMEOUT, async {
+            let client = self
+                .connect_client(
+                    &request.endpoint,
+                    request.context.as_deref(),
+                    request.distro.as_deref(),
+                    ConnectMode::OneShot,
+                )
+                .await?;
+            object_detail::run_object_action(client, request, &self.discovery).await
+        })
+        .await
+        .unwrap_or_else(|_| Err(AppError::Message(MUTATION_TIMEOUT_MESSAGE.to_string())))
+    }
+
+    async fn apply_object(&self, request: &KubeApplyRequest) -> AppResult<serde_json::Value> {
+        tokio::time::timeout(MUTATION_TIMEOUT, async {
+            let client = self
+                .connect_client(
+                    &request.endpoint,
+                    request.context.as_deref(),
+                    request.distro.as_deref(),
+                    ConnectMode::OneShot,
+                )
+                .await?;
+            object_detail::apply_object(client, request, &self.discovery).await
+        })
+        .await
+        .unwrap_or_else(|_| Err(AppError::Message(MUTATION_TIMEOUT_MESSAGE.to_string())))
+    }
+
+    async fn reveal_secret(&self, request: &KubeObjectRequest) -> AppResult<serde_json::Value> {
+        tokio::time::timeout(SNAPSHOT_TIMEOUT, async {
+            let client = self
+                .connect_client(
+                    &request.endpoint,
+                    request.context.as_deref(),
+                    request.distro.as_deref(),
+                    ConnectMode::OneShot,
+                )
+                .await?;
+            object_detail::reveal_secret(client, request, &self.discovery).await
+        })
+        .await
+        .unwrap_or_else(|_| {
+            Err(AppError::Message(
+                "Timed out reading Secret values.".to_string(),
+            ))
+        })
+    }
+
+    async fn stream_logs(
+        &self,
+        request: KubeLogsRequest,
+        stream_id: String,
+        sink: Arc<dyn IEventSink<KubeLogEventDto>>,
+    ) -> AppResult<()> {
+        let mut ticket = self.streams.register(stream_id.clone());
+        let token = ticket.token;
+        let client = tokio::select! {
+            _ = &mut ticket.cancelled => {
+                self.streams.finish(&stream_id, token);
+                let _ = sink.send(KubeLogEventDto::End { error: None });
+                return Ok(());
+            }
+            connected = self.connect_client(
+                &request.endpoint,
+                request.context.as_deref(),
+                request.distro.as_deref(),
+                ConnectMode::LogStream,
+            ) => match connected {
+                Ok(client) => client,
+                Err(err) => {
+                    self.streams.finish(&stream_id, token);
+                    return Err(err);
+                }
+            },
+        };
+        logs::stream_logs(
+            client,
+            request,
+            stream_id,
+            ticket,
+            self.streams.clone(),
+            sink,
+        )
+        .await
+    }
+
+    async fn exec_start(
+        &self,
+        request: KubeExecStartRequest,
+        stream_id: String,
+        sink: Arc<dyn IEventSink<ExecEventDto>>,
+    ) -> AppResult<()> {
+        let mut ticket = self.streams.register(stream_id.clone());
+        let token = ticket.token;
+        let client = tokio::select! {
+            _ = &mut ticket.cancelled => {
+                self.streams.finish(&stream_id, token);
+                let _ = sink.send(ExecEventDto::Exit { code: None, error: None });
+                return Ok(());
+            }
+            connected = self.connect_client(
+                &request.endpoint,
+                request.context.as_deref(),
+                request.distro.as_deref(),
+                ConnectMode::Watch,
+            ) => match connected {
+                Ok(client) => client,
+                Err(err) => {
+                    self.streams.finish(&stream_id, token);
+                    return Err(err);
+                }
+            },
+        };
+        exec::start_exec(
+            client,
+            request,
+            stream_id,
+            ticket,
+            self.streams.clone(),
+            self.exec_sessions.clone(),
+            sink,
+        )
+        .await
+    }
+
+    async fn exec_input(&self, stream_id: &str, data: &str) -> AppResult<()> {
+        exec::write_input(&self.exec_sessions, stream_id, data)
+    }
+
+    async fn exec_resize(&self, stream_id: &str, cols: u16, rows: u16) -> AppResult<()> {
+        exec::resize_tty(&self.exec_sessions, stream_id, cols, rows)
+    }
+}
+
+fn client_key(endpoint: &str, context: Option<&str>, distro: Option<&str>) -> String {
+    format!(
+        "{endpoint}\n{}\n{}",
+        context.unwrap_or_default(),
+        distro.unwrap_or_default()
+    )
 }
 
 impl KubeApi {
+    async fn connect_client(
+        &self,
+        endpoint: &str,
+        context: Option<&str>,
+        distro: Option<&str>,
+        mode: ConnectMode,
+    ) -> AppResult<kube::Client> {
+        if mode != ConnectMode::LogStream {
+            let key = client_key(endpoint, context, distro);
+            let active = self.active.lock().await;
+            if let Some(watch) = active.as_ref().filter(|watch| watch.key == key) {
+                return Ok(watch.client.clone());
+            }
+        }
+        connection::connect(
+            &self.kubeconfigs,
+            &self.distros,
+            ConnectTarget {
+                endpoint,
+                context,
+                distro,
+                mode,
+            },
+        )
+        .await
+        .map_err(AppError::Message)
+    }
     async fn read_snapshot(&self, request: &KubeSnapshotRequest) -> AppResult<KubeSnapshotDto> {
         let watch = self.watch_for(request).await?;
         watch.touch();
@@ -104,11 +308,10 @@ impl KubeApi {
     /// The watch for this target, starting it (and stopping any other) when
     /// needed.
     async fn watch_for(&self, request: &KubeSnapshotRequest) -> AppResult<Arc<ClusterWatch>> {
-        let key = format!(
-            "{}\n{}\n{}",
-            request.endpoint,
-            request.context.as_deref().unwrap_or_default(),
-            request.distro.as_deref().unwrap_or_default()
+        let key = client_key(
+            &request.endpoint,
+            request.context.as_deref(),
+            request.distro.as_deref(),
         );
         let mut active = self.active.lock().await;
         if let Some(watch) = active.as_ref().filter(|watch| watch.key == key) {
@@ -116,6 +319,7 @@ impl KubeApi {
         }
         // Stop the previous cluster's watches before opening new ones.
         *active = None;
+        self.discovery.clear();
         let client = connection::connect(
             &self.kubeconfigs,
             &self.distros,
@@ -123,7 +327,7 @@ impl KubeApi {
                 endpoint: &request.endpoint,
                 context: request.context.as_deref(),
                 distro: request.distro.as_deref(),
-                watch: true,
+                mode: ConnectMode::Watch,
             },
         )
         .await
@@ -142,6 +346,7 @@ impl KubeApi {
         let mut active = self.active.lock().await;
         if active.as_ref().is_some_and(|watch| watch.key == key) {
             *active = None;
+            self.discovery.clear();
         }
     }
 
@@ -551,17 +756,6 @@ fn created_at(meta: &ObjectMeta) -> Option<String> {
         .map(|time| time.0.to_string())
 }
 
-fn controller_owner(references: Option<&Vec<OwnerReference>>) -> Option<&OwnerReference> {
-    references.and_then(|list| {
-        list.iter()
-            .find(|reference| reference.controller.unwrap_or(false))
-    })
-}
-
-fn node_id(kind: &str, namespace: &str, name: &str) -> String {
-    format!("{kind}/{namespace}/{name}")
-}
-
 fn ingress_node_id(ingress: &Ingress) -> String {
     node_id(
         "Ingress",
@@ -701,36 +895,6 @@ fn selector_matches(
             .all(|(key, value)| labels.get(key) == Some(value))
 }
 
-fn label_selector_matches(labels: &BTreeMap<String, String>, selector: &LabelSelector) -> bool {
-    let match_labels = selector.match_labels.clone().unwrap_or_default();
-    if !match_labels
-        .iter()
-        .all(|(key, value)| labels.get(key) == Some(value))
-    {
-        return false;
-    }
-    for expression in selector.match_expressions.clone().unwrap_or_default() {
-        let values = expression.values.unwrap_or_default();
-        let matched = match expression.operator.as_str() {
-            "In" => values
-                .iter()
-                .any(|value| labels.get(&expression.key) == Some(value)),
-            "NotIn" => !values
-                .iter()
-                .any(|value| labels.get(&expression.key) == Some(value)),
-            "Exists" => labels.contains_key(&expression.key),
-            "DoesNotExist" => !labels.contains_key(&expression.key),
-            // An operator this code does not know selects nothing rather
-            // than everything.
-            _ => false,
-        };
-        if !matched {
-            return false;
-        }
-    }
-    true
-}
-
 fn target_pods<'a>(
     pods: &'a [Pod],
     namespace: &str,
@@ -755,62 +919,6 @@ fn first_image(containers: &[Container]) -> String {
     containers
         .first()
         .and_then(|container| container.image.clone())
-        .unwrap_or_default()
-}
-
-fn container_state(status: Option<&ContainerStatus>) -> String {
-    let Some(state) = status.and_then(|status| status.state.as_ref()) else {
-        return "Waiting".to_string();
-    };
-    if state.running.is_some() {
-        "Running".to_string()
-    } else if let Some(terminated) = state.terminated.as_ref() {
-        if terminated.exit_code == 0 {
-            "Succeeded".to_string()
-        } else {
-            "Terminated".to_string()
-        }
-    } else {
-        "Waiting".to_string()
-    }
-}
-
-fn pod_containers(pod: &Pod) -> Vec<KubeContainerDto> {
-    let statuses: HashMap<&str, &ContainerStatus> = pod
-        .status
-        .as_ref()
-        .and_then(|status| status.container_statuses.as_ref())
-        .map(|list| {
-            list.iter()
-                .map(|status| (status.name.as_str(), status))
-                .collect()
-        })
-        .unwrap_or_default();
-    pod.spec
-        .as_ref()
-        .map(|spec| {
-            spec.containers
-                .iter()
-                .map(|container| {
-                    let status = statuses.get(container.name.as_str()).copied();
-                    KubeContainerDto {
-                        name: container.name.clone(),
-                        image: status
-                            .map(|status| status.image.clone())
-                            .or_else(|| container.image.clone())
-                            .unwrap_or_default(),
-                        ready: status.is_some_and(|status| status.ready),
-                        restarts: status.map(|status| status.restart_count).unwrap_or(0),
-                        last_restart_at: status
-                            .and_then(|status| status.last_state.as_ref())
-                            .and_then(|state| state.terminated.as_ref())
-                            .and_then(|terminated| terminated.finished_at.as_ref())
-                            .map(|time| time.0.to_string()),
-                        state: container_state(status),
-                    }
-                })
-                .collect()
-        })
         .unwrap_or_default()
 }
 

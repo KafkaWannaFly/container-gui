@@ -115,6 +115,21 @@ pub trait IExecSessionRepository: Send + Sync {
     fn exec_id(&self, stream_id: &str) -> Option<String>;
 }
 
+/// Input and TTY resize channels for live Kubernetes Pod exec sessions.
+pub trait IKubeExecSessionRepository: Send + Sync {
+    fn insert(
+        &self,
+        stream_id: String,
+        token: u64,
+        input: mpsc::UnboundedSender<Vec<u8>>,
+        resize: mpsc::UnboundedSender<(u16, u16)>,
+    );
+    /// Remove `stream_id` only if it still belongs to `token`.
+    fn remove(&self, stream_id: &str, token: u64);
+    fn input(&self, stream_id: &str) -> Option<mpsc::UnboundedSender<Vec<u8>>>;
+    fn resize(&self, stream_id: &str) -> Option<mpsc::UnboundedSender<(u16, u16)>>;
+}
+
 /// Docker CLI contexts stored under `~/.docker`.
 pub trait IDockerContextRepository: Send + Sync {
     /// `currentContext` from `config.json`.

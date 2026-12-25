@@ -29,6 +29,7 @@ use tokio::sync::Notify;
 use tokio::task::JoinHandle;
 
 use super::kube_api::ClusterObjects;
+use crate::models::dto::{KubeChangedDto, KubeChangedResourceDto};
 use crate::services::infrastructure::IEventPublisher;
 
 /// Page size of the initial list each watcher reads.
@@ -63,6 +64,7 @@ pub(super) struct Stores {
 /// The live mirror of one cluster target. Dropping it stops every watch.
 pub(super) struct ClusterWatch {
     pub key: String,
+    pub client: Client,
     pub stores: Stores,
     /// Last watch error per family; cleared when the watch recovers.
     pub errors: Errors,
@@ -84,11 +86,14 @@ impl ClusterWatch {
     /// Start one watch per family and the debounced change signal.
     pub fn start(key: String, client: Client, publisher: Arc<dyn IEventPublisher>) -> Self {
         let errors: Errors = Arc::default();
+        let client_for_requests = client.clone();
         let changed = Arc::new(Notify::new());
+        let changed_resources = Arc::new(Mutex::new(Vec::<KubeChangedResourceDto>::new()));
         let mut tasks = Vec::new();
         let mut spawn = Spawner {
             errors: &errors,
             changed: &changed,
+            changed_resources: &changed_resources,
             tasks: &mut tasks,
         };
         let stores = Stores {
@@ -135,11 +140,24 @@ impl ClusterWatch {
             loop {
                 changed.notified().await;
                 tokio::time::sleep(CHANGE_DEBOUNCE).await;
-                publisher.kube_changed();
+                let resources = {
+                    let mut pending = changed_resources
+                        .lock()
+                        .unwrap_or_else(|err| err.into_inner());
+                    let mut deduped = Vec::new();
+                    for resource in pending.drain(..) {
+                        if !deduped.contains(&resource) {
+                            deduped.push(resource);
+                        }
+                    }
+                    deduped
+                };
+                publisher.kube_changed(&KubeChangedDto { resources });
             }
         }));
         Self {
             key,
+            client: client_for_requests,
             stores,
             errors,
             primed: AtomicBool::new(false),
@@ -171,7 +189,30 @@ impl ClusterWatch {
 struct Spawner<'a> {
     errors: &'a Errors,
     changed: &'a Arc<Notify>,
+    changed_resources: &'a Arc<Mutex<Vec<KubeChangedResourceDto>>>,
     tasks: &'a mut Vec<JoinHandle<()>>,
+}
+
+fn kind_for_label(label: &str) -> &'static str {
+    match label {
+        "Namespaces" => "Namespace",
+        "Pods" => "Pod",
+        "Services" => "Service",
+        "ConfigMaps" => "ConfigMap",
+        "Secrets" => "Secret",
+        "PersistentVolumeClaims" => "PVC",
+        "ServiceAccounts" => "ServiceAccount",
+        "Deployments" => "Deployment",
+        "StatefulSets" => "StatefulSet",
+        "DaemonSets" => "DaemonSet",
+        "Jobs" => "Job",
+        "CronJobs" => "CronJob",
+        "ReplicaSets" => "ReplicaSet",
+        "Ingresses" => "Ingress",
+        "HorizontalPodAutoscalers" => "HPA",
+        "NetworkPolicies" => "NetworkPolicy",
+        _ => "Unknown",
+    }
 }
 
 impl Spawner<'_> {
@@ -188,12 +229,26 @@ impl Spawner<'_> {
         let (reader, writer) = reflector::store();
         let errors = self.errors.clone();
         let changed = self.changed.clone();
+        let changed_resources = self.changed_resources.clone();
+        let kind = kind_for_label(label);
         let stream = watcher(api, watcher::Config::default().page_size(LIST_PAGE))
             .default_backoff()
             .modify(move |object: &mut K| {
                 // Server-side apply bookkeeping is never rendered.
                 object.managed_fields_mut().clear();
                 trim(object);
+                let mut pending = changed_resources
+                    .lock()
+                    .unwrap_or_else(|err| err.into_inner());
+                if pending.len() < 512 {
+                    let resource = KubeChangedResourceDto {
+                        kind: kind.to_string(),
+                        namespace: object.namespace().unwrap_or_default(),
+                    };
+                    if !pending.contains(&resource) {
+                        pending.push(resource);
+                    }
+                }
             })
             .reflect(writer);
         self.tasks.push(tokio::spawn(async move {

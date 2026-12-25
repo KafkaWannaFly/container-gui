@@ -1,6 +1,12 @@
 import { useSize } from "ahooks";
 import { Empty, Tooltip } from "antd";
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import {
+  GRAPH_ZOOM_DEFAULT,
+  GRAPH_ZOOM_MAX,
+  GRAPH_ZOOM_MIN,
+  useKubernetesStore,
+} from "../../stores/kubernetesStore";
 import type { KubeEdge, KubeEdgeFamily, KubeNode, KubeSnapshot } from "../../types/kubernetes";
 import { KubeKindIcon } from "./KubeKindIcon";
 import { edgesAround, kindColor, kindLabel, relativeAge, stateColor } from "./model";
@@ -19,9 +25,13 @@ const LANE_HEADINGS = [
     tip: "What Pods use or are restricted by: ConfigMap, Secret, PersistentVolumeClaim, ServiceAccount, NetworkPolicy",
   },
 ];
-/** Relative lane widths; normalized to the panel so the graph fits without a scrollbar. */
+/**
+ * Relative lane widths; normalized to the panel. The per-lane minimums total
+ * 644px, so below roughly a 790px panel width the graph scrolls horizontally
+ * instead of squeezing labels to unreadable slivers.
+ */
 const LANE_RATIOS = [0.17, 0.18, 0.34, 0.22];
-const LANE_MIN_WIDTHS = [80, 80, 160, 100];
+const LANE_MIN_WIDTHS = [132, 136, 224, 152];
 
 function computeLanes(width: number): Lane[] {
   const gap = Math.max(32, Math.min(56, width * 0.047));
@@ -59,21 +69,21 @@ const LANE_OF: Record<string, number> = {
 };
 
 const ROW_HEIGHT: Record<string, number> = {
-  Ingress: 46,
-  Service: 44,
-  Deployment: 52,
-  StatefulSet: 52,
-  DaemonSet: 52,
-  ReplicaSet: 52,
-  CronJob: 46,
-  Job: 52,
-  HPA: 46,
-  Pod: 46,
-  ConfigMap: 38,
-  Secret: 38,
-  PVC: 38,
-  ServiceAccount: 38,
-  NetworkPolicy: 46,
+  Ingress: 58,
+  Service: 56,
+  Deployment: 62,
+  StatefulSet: 62,
+  DaemonSet: 62,
+  ReplicaSet: 62,
+  CronJob: 58,
+  Job: 62,
+  HPA: 58,
+  Pod: 58,
+  ConfigMap: 52,
+  Secret: 52,
+  PVC: 52,
+  ServiceAccount: 52,
+  NetworkPolicy: 58,
 };
 
 const FAMILY_COLOR: Record<KubeEdgeFamily, string> = {
@@ -130,17 +140,16 @@ export function KubeEdgeLegend() {
   );
 }
 
-const MIN_ZOOM = 0.4;
-const MAX_ZOOM = 2.5;
+const ZOOM_PERSIST_DELAY_MS = 300;
 /** How many pixels the pointer must travel before a press becomes a pan. */
 const PAN_THRESHOLD = 4;
 /** Vertical space between neighbouring objects in a lane. */
-const NODE_GAP = 16;
+const NODE_GAP = 18;
 /** Space inside a workload frame, around and between its Pods. */
-const FRAME_PAD = 6;
+const FRAME_PAD = 8;
 
 function clampZoom(value: number): number {
-  return Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, value));
+  return Math.min(GRAPH_ZOOM_MAX, Math.max(GRAPH_ZOOM_MIN, value));
 }
 
 type Box = { x: number; y: number; w: number; h: number };
@@ -150,7 +159,7 @@ function mean(values: number[]): number {
 }
 
 function rowHeight(kind: string): number {
-  return ROW_HEIGHT[kind] ?? 46;
+  return ROW_HEIGHT[kind] ?? 58;
 }
 
 function laneOf(kind: string): number {
@@ -481,6 +490,7 @@ export default function KubeGraph({
   hiddenKinds,
   selectedId,
   onSelect,
+  onOpen,
   onClear,
 }: {
   snapshot: KubeSnapshot;
@@ -489,14 +499,42 @@ export default function KubeGraph({
   hiddenKinds: Set<string>;
   selectedId: string | null;
   onSelect: (id: string) => void;
+  onOpen: (node: KubeNode) => void;
   onClear: () => void;
 }) {
   const [hovered, setHovered] = useState<string | null>(null);
-  const [zoom, setZoom] = useState(1);
+  const storedZoom = useKubernetesStore((state) => state.graphZoom);
+  const setStoredZoom = useKubernetesStore((state) => state.setGraphZoom);
+  const [zoom, setZoom] = useState(storedZoom);
   const [panning, setPanning] = useState(false);
   const scrollRef = useRef<HTMLDivElement>(null);
   const stageRef = useRef<HTMLDivElement>(null);
-  const zoomRef = useRef(1);
+  const zoomRef = useRef(storedZoom);
+  const zoomCommitRef = useRef<number | null>(null);
+
+  const applyZoom = useCallback(
+    (next: number) => {
+      if (next === zoomRef.current) return;
+      zoomRef.current = next;
+      setZoom(next);
+      if (zoomCommitRef.current != null) window.clearTimeout(zoomCommitRef.current);
+      zoomCommitRef.current = window.setTimeout(() => {
+        zoomCommitRef.current = null;
+        setStoredZoom(next);
+      }, ZOOM_PERSIST_DELAY_MS);
+    },
+    [setStoredZoom],
+  );
+
+  useEffect(
+    () => () => {
+      if (zoomCommitRef.current != null) {
+        window.clearTimeout(zoomCommitRef.current);
+        setStoredZoom(zoomRef.current);
+      }
+    },
+    [setStoredZoom],
+  );
   // Pointer anchor kept across the zoom re-render so the point under the
   // cursor stays put. Content coordinates are unscaled graph units.
   const anchorRef = useRef<{ clientX: number; clientY: number; x: number; y: number } | null>(null);
@@ -548,10 +586,6 @@ export default function KubeGraph({
       ?.scrollIntoView({ block: "nearest", inline: "nearest" });
   }, [selectedId]);
 
-  useEffect(() => {
-    zoomRef.current = zoom;
-  }, [zoom]);
-
   // Ctrl+wheel zooms around the pointer; Shift+wheel pans horizontally. Plain
   // wheel keeps the native vertical scroll, so the listener must be non-passive
   // only for the modifiers it actually handles. React registers wheel as
@@ -577,8 +611,7 @@ export default function KubeGraph({
               y: (event.clientY - rect.top) / current,
             }
           : null;
-        zoomRef.current = next;
-        setZoom(next);
+        applyZoom(next);
         return;
       }
       if (event.shiftKey && !event.altKey) {
@@ -593,7 +626,7 @@ export default function KubeGraph({
     };
     el.addEventListener("wheel", onWheel, { passive: false });
     return () => el.removeEventListener("wheel", onWheel);
-  }, [hasGraph]);
+  }, [applyZoom, hasGraph]);
 
   // The stage has its new size only after the zoom render: nudge the native
   // scroll so the anchored graph point lands back under the pointer.
@@ -698,155 +731,172 @@ export default function KubeGraph({
   }
 
   return (
-    <div
-      className={panning ? "k8s-graph-scroll panning" : "k8s-graph-scroll"}
-      ref={scrollRef}
-      onPointerDown={startPan}
-      onClickCapture={handleClick}
-    >
+    <>
+      {zoom !== GRAPH_ZOOM_DEFAULT ? (
+        <button
+          type="button"
+          className="k8s-zoom-reset"
+          onClick={() => applyZoom(GRAPH_ZOOM_DEFAULT)}
+          title="Reset graph zoom to 100%"
+        >
+          Reset zoom · {Math.round(zoom * 100)}%
+        </button>
+      ) : null}
       <div
-        ref={stageRef}
-        className="k8s-graph-stage"
-        style={{ width: model.width * zoom, height: model.height * zoom }}
+        className={panning ? "k8s-graph-scroll panning" : "k8s-graph-scroll"}
+        ref={scrollRef}
+        onPointerDown={startPan}
+        onClickCapture={handleClick}
       >
         <div
-          className="k8s-graph"
-          style={{ width: model.width, height: model.height, transform: `scale(${zoom})` }}
+          ref={stageRef}
+          className="k8s-graph-stage"
+          style={{ width: model.width * zoom, height: model.height * zoom }}
         >
-          {[...framed].map((id) => {
-            const box = model.position.get(id);
-            if (!box) return null;
-            return (
-              <div
-                key={id}
-                className="k8s-frame"
-                style={{ left: box.x, top: box.y, width: box.w, height: box.h }}
-              />
-            );
-          })}
+          <div
+            className="k8s-graph"
+            style={{ width: model.width, height: model.height, transform: `scale(${zoom})` }}
+          >
+            {[...framed].map((id) => {
+              const box = model.position.get(id);
+              if (!box) return null;
+              return (
+                <div
+                  key={id}
+                  className="k8s-frame"
+                  style={{ left: box.x, top: box.y, width: box.w, height: box.h }}
+                />
+              );
+            })}
 
-          <svg width={model.width} height={model.height} aria-label="Kubernetes relationship graph">
-            <defs>
-              {(Object.keys(FAMILY_COLOR) as KubeEdgeFamily[]).map((family) => (
-                <marker
-                  key={family}
-                  id={`k8s-arrow-${family}`}
-                  viewBox="0 0 8 8"
-                  refX="7"
-                  refY="4"
-                  markerWidth="5"
-                  markerHeight="5"
-                  orient="auto"
-                >
-                  <path d="M0,0 L8,4 L0,8 z" fill={FAMILY_COLOR[family]} />
-                </marker>
-              ))}
-            </defs>
-            {model.edges.map(({ edge, path }) => {
-              const isHighlighted = lit.has(edge.from) || lit.has(edge.to);
-              const faded = active != null && !isHighlighted;
-              const className = ["k8s-edge", edge.family, isHighlighted ? "hov" : "", faded ? "fade" : ""]
-                .filter(Boolean)
-                .join(" ");
-              const from = nodeById.get(edge.from);
-              const to = nodeById.get(edge.to);
+            <svg width={model.width} height={model.height} aria-label="Kubernetes relationship graph">
+              <defs>
+                {(Object.keys(FAMILY_COLOR) as KubeEdgeFamily[]).map((family) => (
+                  <marker
+                    key={family}
+                    id={`k8s-arrow-${family}`}
+                    viewBox="0 0 8 8"
+                    refX="7"
+                    refY="4"
+                    markerWidth="5"
+                    markerHeight="5"
+                    orient="auto"
+                  >
+                    <path d="M0,0 L8,4 L0,8 z" fill={FAMILY_COLOR[family]} />
+                  </marker>
+                ))}
+              </defs>
+              {model.edges.map(({ edge, path }) => {
+                const isHighlighted = lit.has(edge.from) || lit.has(edge.to);
+                const faded = active != null && !isHighlighted;
+                const className = ["k8s-edge", edge.family, isHighlighted ? "hov" : "", faded ? "fade" : ""]
+                  .filter(Boolean)
+                  .join(" ");
+                const from = nodeById.get(edge.from);
+                const to = nodeById.get(edge.to);
+                return (
+                  <Tooltip
+                    key={`${edge.from}:${edge.to}:${edge.family}`}
+                    title={
+                      from && to ? (
+                        <div className="k8s-tip k8s-edge-tip">
+                          <span className="mono">
+                            {from.kind}/{from.name}
+                          </span>
+                          <span className={`fam ${edge.family}`}>{FAMILY_LABEL[edge.family]}</span>
+                          <span className="mono">
+                            {to.kind}/{to.name}
+                          </span>
+                          {edge.mechanism ? <span className="why">{edge.mechanism}</span> : null}
+                        </div>
+                      ) : null
+                    }
+                    mouseEnterDelay={0.1}
+                    arrow={false}
+                  >
+                    <g className="k8s-edge-group">
+                      <path className={className} d={path} markerEnd={`url(#k8s-arrow-${edge.family})`} />
+                      <path className="k8s-edge-hit" d={path} />
+                    </g>
+                  </Tooltip>
+                );
+              })}
+            </svg>
+
+            {lanes.map((lane) => (
+              <Tooltip key={lane.label} title={lane.tip}>
+                <span className="k8s-lane" style={{ left: lane.x, width: lane.width }}>
+                  {lane.label}
+                </span>
+              </Tooltip>
+            ))}
+
+            {model.bands.map((band) => (
+              <span key={band.namespace} className="k8s-band" style={{ top: band.y + 2 }}>
+                {band.namespace}
+              </span>
+            ))}
+
+            {visibleNodes.map((node) => {
+              const box = model.position.get(node.id);
+              if (!box) return null;
+              const isSelected = selectedId === node.id;
+              const selectedClass = isSelected ? " sel" : "";
+              const hoverClass = hovered === node.id ? " hov" : "";
+              const isFrame = framed.has(node.id);
+              const headClass = isFrame ? " head" : "";
               return (
                 <Tooltip
-                  key={`${edge.from}:${edge.to}:${edge.family}`}
-                  title={
-                    from && to ? (
-                      <div className="k8s-tip k8s-edge-tip">
-                        <span className="mono">
-                          {from.kind}/{from.name}
-                        </span>
-                        <span className={`fam ${edge.family}`}>{FAMILY_LABEL[edge.family]}</span>
-                        <span className="mono">
-                          {to.kind}/{to.name}
-                        </span>
-                        {edge.mechanism ? <span className="why">{edge.mechanism}</span> : null}
-                      </div>
-                    ) : null
-                  }
-                  mouseEnterDelay={0.1}
+                  key={node.id}
+                  title={<NodeTip node={node} snapshot={snapshot} hiddenKinds={hiddenKinds} />}
+                  placement="top"
+                  mouseEnterDelay={0.25}
                   arrow={false}
+                  onOpenChange={(open) => setHovered(open ? node.id : null)}
                 >
-                  <g className="k8s-edge-group">
-                    <path className={className} d={path} markerEnd={`url(#k8s-arrow-${edge.family})`} />
-                    <path className="k8s-edge-hit" d={path} />
-                  </g>
+                  <div
+                    className={`k8s-gnode${headClass}${selectedClass}${hoverClass}${node.kind === "Pod" ? " has-st" : ""}`}
+                    style={
+                      isFrame
+                        ? {
+                            left: box.x + FRAME_PAD,
+                            top: box.y + FRAME_PAD,
+                            width: box.w - FRAME_PAD * 2,
+                            height: rowHeight(node.kind),
+                          }
+                        : { left: box.x, top: box.y, width: box.w, height: box.h }
+                    }
+                  >
+                    <button
+                      type="button"
+                      className="k8s-gnode-hit"
+                      aria-label={`Select ${node.kind} ${node.name}`}
+                      onClick={() => onSelect(node.id)}
+                    />
+                    <KubeKindIcon kind={node.kind} size={16} color={kindColor(node.kind)} />
+                    <button
+                      type="button"
+                      className="nm mono"
+                      aria-label={`Open ${node.kind}/${node.name} details`}
+                      onClick={() => onOpen(node)}
+                    >
+                      {truncate(node.name, 28)}
+                    </button>
+                    <span className="sub">{truncate(node.subtitle ?? kindLabel(node.kind), 34)}</span>
+                    {node.kind === "Pod" ? (
+                      <span
+                        className="st"
+                        style={{ background: stateColor(node.state) }}
+                        aria-label={node.state ?? "Unknown"}
+                      />
+                    ) : null}
+                  </div>
                 </Tooltip>
               );
             })}
-          </svg>
-
-          {lanes.map((lane) => (
-            <Tooltip key={lane.label} title={lane.tip}>
-              <span className="k8s-lane" style={{ left: lane.x, width: lane.width }}>
-                {lane.label}
-              </span>
-            </Tooltip>
-          ))}
-
-          {model.bands.map((band) => (
-            <span key={band.namespace} className="k8s-band" style={{ top: band.y + 2 }}>
-              {band.namespace}
-            </span>
-          ))}
-
-          {visibleNodes.map((node) => {
-            const box = model.position.get(node.id);
-            if (!box) return null;
-            const isSelected = selectedId === node.id;
-            const selectedClass = isSelected ? " sel" : "";
-            const hoverClass = hovered === node.id ? " hov" : "";
-            const isFrame = framed.has(node.id);
-            const headClass = isFrame ? " head" : "";
-            return (
-              <Tooltip
-                key={node.id}
-                title={
-                  <NodeTip
-                    node={node}
-                    snapshot={snapshot}
-                    hiddenKinds={hiddenKinds}
-                  />
-                }
-                placement="top"
-                mouseEnterDelay={0.25}
-                arrow={false}
-                onOpenChange={(open) => setHovered(open ? node.id : null)}
-              >
-                <button
-                  type="button"
-                  className={`k8s-gnode${headClass}${selectedClass}${hoverClass}`}
-                  style={
-                    isFrame
-                      ? {
-                          left: box.x + FRAME_PAD,
-                          top: box.y + FRAME_PAD,
-                          width: box.w - FRAME_PAD * 2,
-                          height: rowHeight(node.kind),
-                        }
-                      : { left: box.x, top: box.y, width: box.w, height: box.h }
-                  }
-                  onClick={() => onSelect(node.id)}
-                >
-                  <KubeKindIcon kind={node.kind} color={kindColor(node.kind)} />
-                  <span className="nm mono">{truncate(node.name, 20)}</span>
-                  <span className="sub">{truncate(node.subtitle ?? kindLabel(node.kind), 26)}</span>
-                  {node.kind === "Pod" ? (
-                    <span
-                      className="st"
-                      style={{ background: stateColor(node.state) }}
-                      aria-label={node.state ?? "Unknown"}
-                    />
-                  ) : null}
-                </button>
-              </Tooltip>
-            );
-          })}
+          </div>
         </div>
       </div>
-    </div>
+    </>
   );
 }

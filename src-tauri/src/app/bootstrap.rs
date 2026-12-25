@@ -12,7 +12,8 @@ use crate::repositories::fs::{
     FsDockerContextRepository, FsKubeconfigRepository, docker_contexts, kubeconfig,
 };
 use crate::repositories::memory::{
-    InMemoryExecSessionRepository, InMemoryMetricsRepository, InMemoryStreamRegistry,
+    InMemoryExecSessionRepository, InMemoryKubeExecSessionRepository, InMemoryMetricsRepository,
+    InMemoryStreamRegistry,
 };
 use crate::repositories::registry::RegistryWslDistroRepository;
 use crate::repositories::sqlite::{
@@ -21,8 +22,8 @@ use crate::repositories::sqlite::{
 };
 use crate::repositories::{
     IDockerContextRepository, IEnginePreferenceRepository, IExecSessionRepository,
-    IKubeconfigRepository, IMetricsHistoryRepository, IMetricsRepository, IStreamRegistry,
-    IVolumeSizeRepository, IWslDistroRepository,
+    IKubeExecSessionRepository, IKubeconfigRepository, IMetricsHistoryRepository,
+    IMetricsRepository, IStreamRegistry, IVolumeSizeRepository, IWslDistroRepository,
 };
 use crate::services::compose::ComposeService;
 use crate::services::connection::ConnectionService;
@@ -77,6 +78,10 @@ pub async fn build(app: &AppHandle, data_dir: &Path) -> Composition {
     let streams: Arc<dyn IStreamRegistry> = InMemoryStreamRegistry::builder().build().into_arc();
     let exec_sessions: Arc<dyn IExecSessionRepository> =
         InMemoryExecSessionRepository::builder().build().into_arc();
+    let kube_exec_sessions: Arc<dyn IKubeExecSessionRepository> =
+        InMemoryKubeExecSessionRepository::builder()
+            .build()
+            .into_arc();
     let contexts: Arc<dyn IDockerContextRepository> = FsDockerContextRepository::builder()
         .maybe_docker_dir(docker_contexts::default_docker_dir())
         .build()
@@ -139,6 +144,8 @@ pub async fn build(app: &AppHandle, data_dir: &Path) -> Composition {
                 .kubeconfigs(kubeconfigs)
                 .distros(wsl_distros)
                 .publisher(publisher.clone())
+                .streams(streams.clone())
+                .exec_sessions(kube_exec_sessions)
                 .build()
                 .into_arc(),
         )

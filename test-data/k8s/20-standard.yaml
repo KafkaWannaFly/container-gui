@@ -64,51 +64,52 @@ type: kubernetes.io/tls
 stringData:
   tls.crt: |
     -----BEGIN CERTIFICATE-----
-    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
+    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
+    zA==
     -----END CERTIFICATE-----
   tls.key: |
     -----BEGIN PRIVATE KEY-----
-    MIIEvQIBADANBgkqhkiG9w0BAQEFAASCBKcwggSjAgEAAoIBAQDP403NDqn/mj5B
-    07En56cToTdAtqc5fCa78IUJ9lxX1BlsICj1tI/CgTl4a9TOhdkLde+RI1zrbhBt
-    MtfjvrxZQNhdXtTZ4dNerdfqcZnGB7hzCrkCoU8LcXF+HzEqjsc4mm8Jp1fgJsQD
-    NuBQb3H3PE5O9G9A+iZBRBetKFNxgYuCr6DCqOe6AVuV64upwmwEPnGxsFvFeiTq
-    uLIcidXViN+jDRMGrNrtFXTZGudUk1GCwgh74o9TrrlYpgKyrZi6j2KBVzxMWIC6
-    BNyL3+WG4yxm1mB3kGpYHcj8ucwCvKwICFwYJtSGOo6KAisknzaT9VYY7jMSo9OW
-    vWU6DMfJAgMBAAECggEAEyIUvkd3+nQoADd7UdSmgi4/j1dwPyBv0TLTD8Zqm9PD
-    zjmMg4ath4WMtEpaYPKdNgqR9L34Npvf66j3CTk8DQvkjf1lIjOAWHGwEl4HvNvn
-    jEEDo5wUkhVMEINO61+OMuW1zAHomtL+jdwuW4DSUKKug2JIXgbX4ABkHHX+bg8H
-    djMV0kNGSAZmaCjM9B/LrrUnFV+SsF/eh0dwjoHaEosg3OYQw1ZIS5hfDAX7Ht5a
-    nLH14w1SvK1ezW9nEOBTvqvYoGxHFbJDpdewCMbAU/6GdJlgedtU1pVBFqNPdCbe
-    OUBt4fFQVwkycCYYelN2dczpRW110OBfygTFZsszwQKBgQDxILwjEjq3q38owlBL
-    wIes5TqTR8689VWo0YnE9mKfJWYEXPK/DwFoaroFrKC1jSFSBBQJK9e59qKwC9L0
-    u+RtEe7+Tr35R8j5+icBakuAPODoii1RyA7adFcAZ/cBa/66wetiR0OM4fSbp+/D
-    M5eq1p/pPgS+xKg/fNB2AauDoQKBgQDctbrUdTWD20CIbgM06/eO8EsbKGA+YFOO
-    oO+GXgAOs5DA7/g9ejASu7XndYTaFutPFQ86h4l6nJa/nkiGCAsGX5cogIbBuBjX
-    /VyPuUbZfC596t1HdpFPd2AhTNuS2ndCru2SrTJAp95etrdEU0kQdJUztrWqJjpH
-    l+bTgLfTKQKBgQDTe+qGuA5X2UqF7SePySU2NzbQxkJE6MhgcKds4MxO2PZJDVy6
-    xeZuNm1BXM73bPi0fm80PAfRSsgVr8kubT1DjF8ZHObyJEvZM9XSH/BoYPzB968X
-    82dTooZMDONPk/CuzDYu1GIixmtLuldH1ZBIfkVyxLpUtxb51/beCUjtAQKBgCoc
-    /vY1Gy36sviVTUVW1RjQHvSioqKkTK1FZg7UdtxXRQKbh1lrrCqW6KGumdfnUaT4
-    VryLSh88K8OKVzpD5J6ltLkEtTHXh94GuReveaZb/J8IJorRQ+7Oz2frO2ZtCx6N
-    NEWtiI4vuc2Gvbdq0OEz7Zg9f7JksvAgOuoWgHzpAoGAZ95xp4BrqEmf1ughkLQf
-    VzL5RJn/mpKFntZGnv4E1dq5Jop1j/FknoZKzjnBuZmQFMSO1TmilpTT/qoHB9yM
-    B1Ras2qcba0u4riWSwRsIE8Gsa+zFQhHMGGOfzUR6uMCPKpeui3AxYFCGqTqSVsI
-    /jQiWpo2n3e54RyUwqeVX6g=
+    MIIEvgIBADANBgkqhkiG9w0BAQEFAASCBKgwggSkAgEAAoIBAQC15cHnMN+fvbBJ
+    yquIpuXkZxnkzxTxSGQ2IfdsKqTPhBQIc7aLPm+Bpbi8f3oJWQYY5IYNa89wuH4t
+    vAO5J3vvwtE1pBhW9GuqkfQCcpewPlK1NLUapEK8J+p5yNWtG6ITRq7pa/xBzWm5
+    f1w4462sGR3gXMEbhVfGQeH+9h3Y4o76O9TMXPT8kFidT0mUMhtiqArlhSvUeYiZ
+    V2krXpYbzFBUBdNVbTspV2oBpfJHTZfADgK/jHQZk5yWni+72nFfB90zl4JQANBR
+    YHlinCusHkUWU3Zwf0U5OFAFdNFEwUmRNTIz+DrCiwPd5WvyVWNRpfjGtm47Cejc
+    FE4kClVLAgMBAAECggEAKmfGZS31LEnuI73ecIysMqvAkyGd2cRNLHuNsYddhc1e
+    WDwVte+X0ks+vp8fZbd93ubDw7Q7F6XDMMlQuuUUFSi/WjiHvhncUdcV4k4xw9I7
+    uOfxQqVBs5jApqSl/+Xdyo2jcGKO3A5V0/t3lgGqNuFiIDCviklzVZJ9a9GX0rxU
+    ogX76CYVLWPcylgLHa+ODQdI8j3lruA6th8G0M5ccR0QFw7819Citj+0y1Fh0Yeb
+    nx1AXrr82BuI3C/0rzOj1yK5nV3kxxXifaDmxSOK4Rh9OjNT8zQBXqXPRNHzfNkv
+    JTu7wVhk7blGwTcHOj8HKhyz1ki+GS4AHnMmzqfjgQKBgQD+6HulPuhLJFoHTQ28
+    Y/IJi5Z4OsnNOLKoEW5n5rB0CtMqftZCfKghU1mRpH/BbC8MNSZQCF0bXzskS+Pl
+    kZz4DaIJr5n2Ngry22PGeNKGHw6fLo4hQeJMMssJfDe9wqoUZPvUM6SNdWgpnrVd
+    dVVVD5DwUHRjpyf/olrNGXfmywKBgQC2rTcgWDtYdpXN+tjp5Km8F5JsdrmpaL/O
+    BLw1wgaSvVRPumAmdeduwUzBO34fLicc73LyD3BdhtuVMQk+ffqinaa5iNdM3cFC
+    euGsgOjJX0MQxOsWwjjdiPdtNtKW4jKes2KLUL4jJCpTbFsi2Z7ojCCUGD/fmdZg
+    0bff3UL7gQKBgQDUt+lG0qJC4okGgrStu7HlaUkd9+Ejkubz/efmaMpjbA0f70yZ
+    mzEq7kVWlrHOFZuFUm0waGpaRzQxa+s4TjVxgt7vukx+/EZSt+YhX/4+0nf/Onh9
+    JF/WOqTYu4JApswLzOGiCZ6ONaXA5aJv5VRacW0APgOCjaGBYFjpwxEd1QKBgCTG
+    1pRSbxAuP5aKa+Uavfk6HaZseJBcoFDPrzx7ZWthZnnuobDch81KaTN10LxiREmV
+    A2UsKokJv2dXye6k2jKm3ov3urCk7GV/67MY+MShwxS7MEEStPQUwQthwB/URjCh
+    GLPHe6ADhenppKdtfIqAu4ZVI3bWt8wiLIyLNRMBAoGBAPFk5bNAbM0725Y4KY2A
+    KFp5FnklxjZ8BbXD/kXRWTntzXqyFq4Olr2sQrTqd0paZ7jDhERxL4GSM9FATVot
+    cL2odEHzdrWs0liMOBW7hUsywaKvBX0gQStsxqvUd6JQD/JhD0peHHLb6/88KwWz
+    kcLNxq1EEZWj2znZXqx0l1Tf
     -----END PRIVATE KEY-----
 
 ---
@@ -207,6 +208,20 @@ spec:
         - name: api
           image: registry.k8s.io/pause:3.9
           imagePullPolicy: IfNotPresent
+          ports:
+            - name: http
+              containerPort: 8080
+              protocol: TCP
+          resources:
+            requests:
+              cpu: 10m
+              memory: 16Mi
+            limits:
+              cpu: 200m
+              memory: 128Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
           envFrom:
             - configMapRef:
                 name: api-config
@@ -224,6 +239,10 @@ spec:
         - name: metrics
           image: registry.k8s.io/pause:3.9
           imagePullPolicy: IfNotPresent
+          ports:
+            - name: metrics
+              containerPort: 9090
+              protocol: TCP
           envFrom:
             - configMapRef:
                 name: shared-config
@@ -345,6 +364,9 @@ spec:
         requests:
           cpu: "100"
           memory: 128Mi
+        limits:
+          cpu: "100"
+          memory: 128Mi
 ---
 apiVersion: v1
 kind: Service
@@ -431,6 +453,10 @@ metadata:
     kubernetes.io/ingress.class: nginx
 spec:
   ingressClassName: nginx
+  tls:
+    - hosts:
+        - shop.cgui.test
+      secretName: api-tls
   defaultBackend:
     service:
       name: web
@@ -503,3 +529,72 @@ spec:
       ports:
         - protocol: TCP
           port: 8080
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: api-pdb
+  namespace: cgui-standard
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels:
+      app: api
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: api-reader
+  namespace: cgui-standard
+rules:
+  - apiGroups: [""]
+    resources: ["configmaps", "pods", "services"]
+    verbs: ["get", "list", "watch"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: api-reader-binding
+  namespace: cgui-standard
+subjects:
+  - kind: ServiceAccount
+    name: api
+    namespace: cgui-standard
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: api-reader
+---
+apiVersion: v1
+kind: ResourceQuota
+metadata:
+  name: standard-quota
+  namespace: cgui-standard
+spec:
+  hard:
+    pods: "40"
+    services: "15"
+    configmaps: "15"
+    secrets: "15"
+    persistentvolumeclaims: "10"
+---
+apiVersion: v1
+kind: LimitRange
+metadata:
+  name: standard-defaults
+  namespace: cgui-standard
+spec:
+  limits:
+    - type: Container
+      default:
+        cpu: 200m
+        memory: 128Mi
+      defaultRequest:
+        cpu: 10m
+        memory: 16Mi
+      min:
+        cpu: 5m
+        memory: 8Mi
+      max:
+        cpu: "200"
+        memory: 16Gi

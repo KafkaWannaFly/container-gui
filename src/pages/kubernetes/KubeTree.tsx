@@ -1,6 +1,6 @@
 import { Tooltip } from "antd";
-import { type KeyboardEvent, type ReactNode, useEffect, useMemo, useRef } from "react";
-import { CaretRightOutlined } from "../../components/icons";
+import { type KeyboardEvent, type MouseEvent, type ReactNode, useEffect, useMemo, useRef } from "react";
+import { CaretRightOutlined, ExportOutlined } from "../../components/icons";
 import type { useSearch } from "../../components/ui";
 import type { KubeContainer, KubeNode, KubeSnapshot } from "../../types/kubernetes";
 import { KubeKindIcon } from "./KubeKindIcon";
@@ -96,8 +96,14 @@ function rowKey(selection: KubeSelection | null, id: string, container?: string)
 
 function activateKey(event: KeyboardEvent<HTMLDivElement>, fn: () => void) {
   if (event.key !== "Enter" && event.key !== " ") return;
+  if (event.target !== event.currentTarget) return;
   event.preventDefault();
   fn();
+}
+
+function rowDoubleClick(event: MouseEvent<HTMLDivElement>, open: () => void) {
+  if ((event.target as Element).closest("button")) return;
+  open();
 }
 
 export default function KubeTree({
@@ -109,6 +115,7 @@ export default function KubeTree({
   expanded,
   onToggle,
   onSelect,
+  onOpen,
 }: {
   snapshot: KubeSnapshot;
   namespaces: string[];
@@ -118,6 +125,12 @@ export default function KubeTree({
   expanded: Set<string>;
   onToggle: (key: string) => void;
   onSelect: (selection: KubeSelection) => void;
+  onOpen: (target: {
+    kind: string;
+    namespace: string | null;
+    name: string;
+    container?: string | null;
+  }) => void;
 }) {
   const byId = useMemo(() => new Map(snapshot.nodes.map((node) => [node.id, node])), [snapshot.nodes]);
   const podsOfWorkload = useMemo(() => {
@@ -249,6 +262,19 @@ export default function KubeTree({
                 {row.count} workload{row.count === 1 ? "" : "s"}
                 {row.pods ? ` · ${row.pods} pod${row.pods === 1 ? "" : "s"}` : ""}
               </span>
+              <Tooltip title={`Inspect Namespace ${row.namespace}`}>
+                <button
+                  type="button"
+                  className="k8s-topen"
+                  aria-label={`Inspect Namespace ${row.namespace}`}
+                  onClick={(event) => {
+                    event.stopPropagation();
+                    onOpen({ kind: "Namespace", namespace: null, name: row.namespace });
+                  }}
+                >
+                  <ExportOutlined />
+                </button>
+              </Tooltip>
             </div>
           );
         }
@@ -258,6 +284,7 @@ export default function KubeTree({
           const desired = node.desired ?? 0;
           const selectedHere = rowKey(selected, node.id);
           const pick = () => onSelect({ id: node.id, container: null });
+          const openHere = () => onOpen({ kind: node.kind, namespace: node.namespace, name: node.name });
           return (
             <div
               key={node.id}
@@ -265,10 +292,11 @@ export default function KubeTree({
               role="treeitem"
               aria-selected={selectedHere}
               aria-expanded={row.open}
-              title={`${node.kind} ${node.name}`}
+              title={`${node.kind} ${node.name} · double-click to inspect`}
               tabIndex={0}
               onKeyDown={(event) => activateKey(event, pick)}
               onClick={pick}
+              onDoubleClick={(event) => rowDoubleClick(event, openHere)}
             >
               <Indents depth={row.depth} />
               <Chevron open={row.open} onClick={() => onToggle(`w:${node.id}`)} />
@@ -285,6 +313,19 @@ export default function KubeTree({
                   </Badge>
                 ) : null}
                 <span className="k8s-tmeta">{relativeAge(node.createdAt)}</span>
+                <Tooltip title={`Inspect ${node.kind}/${node.name}`}>
+                  <button
+                    type="button"
+                    className="k8s-topen"
+                    aria-label={`Inspect ${node.kind} ${node.name}`}
+                    onClick={(event) => {
+                      event.stopPropagation();
+                      openHere();
+                    }}
+                  >
+                    <ExportOutlined />
+                  </button>
+                </Tooltip>
               </span>
             </div>
           );
@@ -295,6 +336,7 @@ export default function KubeTree({
           const restarts = podRestarts(pod);
           const podSelected = rowKey(selected, pod.id);
           const pick = () => onSelect({ id: pod.id, container: null });
+          const openHere = () => onOpen({ kind: "Pod", namespace: pod.namespace, name: pod.name });
           return (
             <div
               key={pod.id}
@@ -302,10 +344,11 @@ export default function KubeTree({
               role="treeitem"
               aria-selected={podSelected}
               aria-expanded={row.open}
-              title={pod.name}
+              title={`${pod.name} · double-click to inspect`}
               tabIndex={0}
               onKeyDown={(event) => activateKey(event, pick)}
               onClick={pick}
+              onDoubleClick={(event) => rowDoubleClick(event, openHere)}
             >
               <Indents depth={row.depth} />
               <Chevron
@@ -337,22 +380,43 @@ export default function KubeTree({
                   </Badge>
                 ) : null}
                 <span className="k8s-tmeta">{relativeAge(pod.createdAt)}</span>
+                <Tooltip title={`Inspect Pod/${pod.name}`}>
+                  <button
+                    type="button"
+                    className="k8s-topen"
+                    aria-label={`Inspect Pod ${pod.name}`}
+                    onClick={(event) => {
+                      event.stopPropagation();
+                      openHere();
+                    }}
+                  >
+                    <ExportOutlined />
+                  </button>
+                </Tooltip>
               </span>
             </div>
           );
         }
         const podSelected = rowKey(selected, row.pod.id, row.container.name);
         const pick = () => onSelect({ id: row.pod.id, container: row.container.name });
+        const openHere = () =>
+          onOpen({
+            kind: "Pod",
+            namespace: row.pod.namespace,
+            name: row.pod.name,
+            container: row.container.name,
+          });
         return (
           <div
             key={`${row.pod.id}:${row.container.name}:${index}`}
             className={`k8s-trow${podSelected ? " sel" : ""}`}
             role="treeitem"
             aria-selected={podSelected}
-            title={`${row.container.name} · ${row.container.image}`}
+            title={`${row.container.name} · ${row.container.image} · double-click to inspect`}
             tabIndex={0}
             onKeyDown={(event) => activateKey(event, pick)}
             onClick={pick}
+            onDoubleClick={(event) => rowDoubleClick(event, openHere)}
           >
             <Indents depth={row.depth} />
             <Chevron leaf />
@@ -374,6 +438,19 @@ export default function KubeTree({
                   ↻ {row.container.restarts}
                 </Badge>
               ) : null}
+              <Tooltip title={`Inspect container ${row.container.name} in Pod/${row.pod.name}`}>
+                <button
+                  type="button"
+                  className="k8s-topen"
+                  aria-label={`Inspect container ${row.container.name}`}
+                  onClick={(event) => {
+                    event.stopPropagation();
+                    openHere();
+                  }}
+                >
+                  <ExportOutlined />
+                </button>
+              </Tooltip>
             </span>
           </div>
         );

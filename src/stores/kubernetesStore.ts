@@ -53,9 +53,12 @@ interface KubernetesState {
   namespaces: Record<string, string[]>;
   /** Objects tree panel width in pixels; null means the responsive default. */
   treeWidth: number | null;
+  /** Relationships graph zoom factor. */
+  graphZoom: number;
   setHiddenKinds: (kinds: string[]) => void;
   setNamespaces: (clusterId: string, namespaces: string[]) => void;
   setTreeWidth: (treeWidth: number | null) => void;
+  setGraphZoom: (graphZoom: number) => void;
   select: (selection: ClusterSelection | null) => void;
   /** Returns false when the endpoint is not a valid http(s) URL. */
   addEndpoint: (endpoint: string) => boolean;
@@ -65,6 +68,9 @@ interface KubernetesState {
 }
 
 const PERSIST_VERSION = 1;
+export const GRAPH_ZOOM_MIN = 0.4;
+export const GRAPH_ZOOM_MAX = 2.5;
+export const GRAPH_ZOOM_DEFAULT = 1;
 const KubernetesPreferencesSchema = z.object({
   selection: z
     .object({
@@ -84,6 +90,7 @@ const KubernetesPreferencesSchema = z.object({
     .record(z.string(), z.union([z.array(z.string()), z.string().transform((value) => [value])]))
     .catch({}),
   treeWidth: z.number().positive().nullable().catch(null),
+  graphZoom: z.number().min(GRAPH_ZOOM_MIN).max(GRAPH_ZOOM_MAX).catch(GRAPH_ZOOM_DEFAULT),
 });
 
 export const useKubernetesStore = create<KubernetesState>()(
@@ -96,10 +103,12 @@ export const useKubernetesStore = create<KubernetesState>()(
       hiddenKinds: null,
       namespaces: {},
       treeWidth: null,
+      graphZoom: GRAPH_ZOOM_DEFAULT,
       setHiddenKinds: (hiddenKinds) => set({ hiddenKinds }),
       setNamespaces: (clusterId, namespaces) =>
         set((state) => ({ namespaces: { ...state.namespaces, [clusterId]: namespaces } })),
       setTreeWidth: (treeWidth) => set({ treeWidth }),
+      setGraphZoom: (graphZoom) => set({ graphZoom }),
       select: (selection) => set({ selection }),
       addEndpoint: (raw) => {
         const endpoint = raw.trim();
@@ -145,6 +154,7 @@ export const useKubernetesStore = create<KubernetesState>()(
         hiddenKinds: state.hiddenKinds,
         namespaces: state.namespaces,
         treeWidth: state.treeWidth,
+        graphZoom: state.graphZoom,
       }),
     },
   ),

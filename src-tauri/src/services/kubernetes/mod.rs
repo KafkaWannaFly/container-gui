@@ -4,9 +4,13 @@
 //! and start/stop minikube clusters as cancellable streams. The workspace
 //! snapshot reads the object graph with the same client construction.
 
+mod common;
 mod connection;
+mod exec;
 mod kube_api;
 mod kubernetes_service;
+mod logs;
+mod object_detail;
 mod watch;
 
 use std::sync::Arc;
@@ -17,8 +21,10 @@ pub use kubernetes_service::KubernetesService;
 
 use crate::error::AppResult;
 use crate::models::dto::{
-    KubeClusterDto, KubeLifecycleEventDto, KubeLifecycleRequest, KubeProbeRequest, KubeSnapshotDto,
-    KubeSnapshotRequest, KubeStatusDto,
+    ExecEventDto, KubeApplyRequest, KubeClusterDto, KubeExecStartRequest, KubeLifecycleEventDto,
+    KubeLifecycleRequest, KubeLogEventDto, KubeLogsRequest, KubeObjectActionRequest,
+    KubeObjectDetailDto, KubeObjectRequest, KubeProbeRequest, KubeSnapshotDto, KubeSnapshotRequest,
+    KubeStatusDto,
 };
 use crate::services::infrastructure::IEventSink;
 
@@ -28,6 +34,24 @@ use crate::services::infrastructure::IEventSink;
 #[async_trait]
 pub trait IKubeApi: Send + Sync {
     async fn snapshot(&self, request: &KubeSnapshotRequest) -> AppResult<KubeSnapshotDto>;
+    async fn object_detail(&self, request: &KubeObjectRequest) -> AppResult<KubeObjectDetailDto>;
+    async fn object_action(&self, request: &KubeObjectActionRequest) -> AppResult<String>;
+    async fn apply_object(&self, request: &KubeApplyRequest) -> AppResult<serde_json::Value>;
+    async fn reveal_secret(&self, request: &KubeObjectRequest) -> AppResult<serde_json::Value>;
+    async fn stream_logs(
+        &self,
+        request: KubeLogsRequest,
+        stream_id: String,
+        sink: Arc<dyn IEventSink<KubeLogEventDto>>,
+    ) -> AppResult<()>;
+    async fn exec_start(
+        &self,
+        request: KubeExecStartRequest,
+        stream_id: String,
+        sink: Arc<dyn IEventSink<ExecEventDto>>,
+    ) -> AppResult<()>;
+    async fn exec_input(&self, stream_id: &str, data: &str) -> AppResult<()>;
+    async fn exec_resize(&self, stream_id: &str, cols: u16, rows: u16) -> AppResult<()>;
 }
 
 #[async_trait]
@@ -45,6 +69,33 @@ pub trait IKubernetesService: Send + Sync {
     /// Read every object family the workspace renders, plus the ownership
     /// and reference edges between them, in one point-in-time snapshot.
     async fn snapshot(&self, request: &KubeSnapshotRequest) -> AppResult<KubeSnapshotDto>;
+    /// Read the full manifest, events, and kind-specific companion data for
+    /// a single Kubernetes object.
+    async fn object_detail(&self, request: &KubeObjectRequest) -> AppResult<KubeObjectDetailDto>;
+    /// Execute a lifecycle/control mutation on a single Kubernetes object.
+    async fn object_action(&self, request: &KubeObjectActionRequest) -> AppResult<String>;
+    /// Replace/apply an edited Kubernetes manifest JSON back to the cluster.
+    async fn apply_object(&self, request: &KubeApplyRequest) -> AppResult<serde_json::Value>;
+    /// Reveal a Secret's data after an explicit user action.
+    async fn reveal_secret(&self, request: &KubeObjectRequest) -> AppResult<serde_json::Value>;
+    /// Stream live logs from one or more Pod containers, cancellable via `stop_stream`.
+    async fn stream_logs(
+        &self,
+        request: KubeLogsRequest,
+        stream_id: String,
+        sink: Arc<dyn IEventSink<KubeLogEventDto>>,
+    ) -> AppResult<()>;
+    /// Start an interactive TTY exec session inside a Pod container.
+    async fn exec_start(
+        &self,
+        request: KubeExecStartRequest,
+        stream_id: String,
+        sink: Arc<dyn IEventSink<ExecEventDto>>,
+    ) -> AppResult<()>;
+    /// Send stdin data to a live Kubernetes Pod exec session.
+    async fn exec_input(&self, stream_id: &str, data: &str) -> AppResult<()>;
+    /// Resize the TTY of a live Kubernetes Pod exec session.
+    async fn exec_resize(&self, stream_id: &str, cols: u16, rows: u16) -> AppResult<()>;
     /// Spawn a minikube start/stop that reports into `sink` until
     /// completion, failure, or cancellation via `stop_stream(stream_id)`.
     /// Returns immediately.

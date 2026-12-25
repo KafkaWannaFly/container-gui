@@ -772,6 +772,374 @@ pub struct KubeSnapshotRequest {
     pub namespaces: Option<Vec<String>>,
 }
 
+/* ----------------------- Kubernetes object detail ------------------------ */
+
+/// Target for fetching or mutating a single Kubernetes object.
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct KubeObjectRequest {
+    pub endpoint: String,
+    #[serde(default)]
+    pub context: Option<String>,
+    #[serde(default)]
+    pub distro: Option<String>,
+    pub kind: String,
+    /// Optional `group/version` or `v1` override (used for CRDs / custom kinds).
+    #[serde(default)]
+    pub api_version: Option<String>,
+    /// `None` for cluster-scoped kinds (Node, Namespace, PV, StorageClass, ClusterRole…).
+    #[serde(default)]
+    pub namespace: Option<String>,
+    pub name: String,
+}
+
+/// One Kubernetes Event targeting an object (or one of its owned Pods).
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct KubeEventDto {
+    /// `"Normal"` or `"Warning"`.
+    pub r#type: String,
+    pub reason: String,
+    pub message: String,
+    pub source: String,
+    pub count: i32,
+    pub first_seen: Option<String>,
+    pub last_seen: Option<String>,
+    pub involved_kind: String,
+    pub involved_name: String,
+}
+
+/// Summary row for Pods displayed inside Workload, NetworkPolicy, PDB, or Node detail tabs.
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct KubeRelatedPodDto {
+    pub namespace: String,
+    pub name: String,
+    pub state: String,
+    pub ready: i32,
+    pub total: i32,
+    pub restarts: i32,
+    pub node: Option<String>,
+    pub ip: Option<String>,
+    pub created_at: Option<String>,
+    /// StatefulSet ordinal or Indexed Job completion index, when applicable.
+    pub index: Option<String>,
+    /// Additional context (e.g., matched selector label, bound PVC, or exit summary).
+    pub note: Option<String>,
+    #[serde(default)]
+    pub containers: Vec<KubeContainerDto>,
+}
+
+/// Owned ReplicaSet revision entry for Deployment Rollout history.
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct KubeRelatedReplicaSetDto {
+    pub name: String,
+    pub revision: i64,
+    pub current: bool,
+    pub ready: i32,
+    pub desired: i32,
+    pub images: Vec<String>,
+    pub created_at: Option<String>,
+    pub change_cause: Option<String>,
+}
+
+/// Spawned Job entry for CronJob Job History.
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct KubeRelatedJobDto {
+    pub name: String,
+    pub status: String,
+    pub succeeded: i32,
+    pub desired: i32,
+    pub failed: i32,
+    pub active: i32,
+    pub started_at: Option<String>,
+    pub completed_at: Option<String>,
+}
+
+/// One live EndpointSlice address for Service Endpoints.
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct KubeRelatedEndpointDto {
+    pub address: String,
+    pub ports: Vec<String>,
+    pub ready: bool,
+    pub serving: Option<bool>,
+    pub terminating: Option<bool>,
+    pub target_kind: Option<String>,
+    pub target_namespace: Option<String>,
+    pub target_name: Option<String>,
+    pub node: Option<String>,
+    pub zone: Option<String>,
+    pub slice: String,
+}
+
+/// PVC / PV summary row for StatefulSet Storage, PVC binding, or StorageClass claims.
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct KubeRelatedPvcDto {
+    pub namespace: String,
+    pub name: String,
+    pub phase: String,
+    pub capacity: String,
+    pub requested: String,
+    pub access_modes: Vec<String>,
+    pub storage_class: Option<String>,
+    pub volume_name: Option<String>,
+}
+
+/// Cluster node row for DaemonSet Node Coverage.
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct KubeRelatedNodeDto {
+    pub name: String,
+    pub ready: bool,
+    pub roles: Vec<String>,
+    pub os_arch: String,
+    pub pod_name: Option<String>,
+    pub pod_state: Option<String>,
+    pub pod_ready: Option<String>,
+    pub note: Option<String>,
+}
+
+/// One RBAC PolicyRule flattened for Role / ServiceAccount / RoleBinding tabs.
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct KubeRbacRuleDto {
+    pub api_groups: Vec<String>,
+    pub resources: Vec<String>,
+    pub resource_names: Vec<String>,
+    pub verbs: Vec<String>,
+}
+
+/// One RBAC Subject (ServiceAccount / User / Group).
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct KubeRbacSubjectDto {
+    pub kind: String,
+    pub name: String,
+    pub namespace: Option<String>,
+}
+
+/// RoleBinding / ClusterRoleBinding summary plus resolved rules from its roleRef.
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct KubeRelatedRoleBindingDto {
+    pub kind: String,
+    pub namespace: Option<String>,
+    pub name: String,
+    pub role_kind: String,
+    pub role_name: String,
+    pub subjects: Vec<KubeRbacSubjectDto>,
+    pub rules: Vec<KubeRbacRuleDto>,
+}
+
+/// Consumer reference for ConfigMap / Secret / PVC / ServiceAccount Used By tabs.
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct KubeConsumerDto {
+    pub kind: String,
+    pub namespace: String,
+    pub name: String,
+    pub mechanism: String,
+    pub container: Option<String>,
+    pub detail: String,
+}
+
+/// Ingress backend service health lookup.
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct KubeBackendHealthDto {
+    pub service_name: String,
+    pub exists: bool,
+    pub ready_endpoints: i32,
+    pub total_endpoints: i32,
+}
+
+/// Namespace resource inventory row.
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct KubeNamespaceKindCountDto {
+    pub kind: String,
+    pub count: i32,
+    pub sample_names: Vec<String>,
+}
+
+/// Kind-specific companion data fetched alongside the primary object.
+#[derive(Debug, Clone, Default, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct KubeObjectRelatedDto {
+    pub pods: Vec<KubeRelatedPodDto>,
+    pub replica_sets: Vec<KubeRelatedReplicaSetDto>,
+    pub jobs: Vec<KubeRelatedJobDto>,
+    pub endpoints: Vec<KubeRelatedEndpointDto>,
+    pub pvcs: Vec<KubeRelatedPvcDto>,
+    pub bound_pv: Option<serde_json::Value>,
+    pub nodes: Vec<KubeRelatedNodeDto>,
+    pub role_bindings: Vec<KubeRelatedRoleBindingDto>,
+    pub consumers: Vec<KubeConsumerDto>,
+    pub backend_health: Vec<KubeBackendHealthDto>,
+    pub quotas: Vec<serde_json::Value>,
+    pub limit_ranges: Vec<serde_json::Value>,
+    pub namespace_inventory: Vec<KubeNamespaceKindCountDto>,
+    /// Local neighborhood graph nodes & edges around the inspected object.
+    pub graph_nodes: Vec<KubeNodeDto>,
+    pub graph_edges: Vec<KubeEdgeDto>,
+    /// Non-fatal RBAC or companion-query warnings.
+    pub warnings: Vec<String>,
+}
+
+/// Full detail payload for one Kubernetes object.
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct KubeObjectDetailDto {
+    pub id: String,
+    pub kind: String,
+    pub api_version: String,
+    pub namespace: Option<String>,
+    pub name: String,
+    /// Full live Kubernetes manifest JSON (including Secret/ConfigMap data on demand).
+    pub object: serde_json::Value,
+    pub events: Vec<KubeEventDto>,
+    /// Events from owned Pods (populated for workloads).
+    pub child_events: Vec<KubeEventDto>,
+    pub related: KubeObjectRelatedDto,
+}
+
+/// Mutation action invoked from a Kubernetes object's detail page.
+#[derive(Debug, Clone, Deserialize)]
+#[serde(tag = "kind", rename_all = "camelCase")]
+pub enum KubeObjectAction {
+    Scale { replicas: i32 },
+    Restart,
+    Rollback { revision: i64 },
+    Trigger,
+    Suspend { suspend: bool },
+    Rerun,
+    Cordon { unschedulable: bool },
+    Delete,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct KubeObjectActionRequest {
+    pub endpoint: String,
+    #[serde(default)]
+    pub context: Option<String>,
+    #[serde(default)]
+    pub distro: Option<String>,
+    pub kind: String,
+    #[serde(default)]
+    pub api_version: Option<String>,
+    #[serde(default)]
+    pub namespace: Option<String>,
+    pub name: String,
+    pub action: KubeObjectAction,
+}
+
+/// Apply an edited manifest JSON back to the cluster.
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct KubeApplyRequest {
+    pub endpoint: String,
+    #[serde(default)]
+    pub context: Option<String>,
+    #[serde(default)]
+    pub distro: Option<String>,
+    pub kind: String,
+    #[serde(default)]
+    pub api_version: Option<String>,
+    #[serde(default)]
+    pub namespace: Option<String>,
+    pub name: String,
+    pub object: serde_json::Value,
+}
+
+/// Target Pod(s) and options for live Kubernetes log streaming.
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct KubePodLogTarget {
+    pub pod: String,
+    pub container: String,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct KubeLogsRequest {
+    pub endpoint: String,
+    #[serde(default)]
+    pub context: Option<String>,
+    #[serde(default)]
+    pub distro: Option<String>,
+    pub namespace: String,
+    pub targets: Vec<KubePodLogTarget>,
+    #[serde(default = "default_true")]
+    pub follow: bool,
+    #[serde(default)]
+    pub previous: bool,
+    #[serde(default)]
+    pub tail_lines: Option<i64>,
+}
+
+/// One parsed line from a Pod log stream.
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct KubeLogLineDto {
+    pub pod: String,
+    pub container: String,
+    pub timestamp: Option<String>,
+    pub text: String,
+}
+
+/// Messages on the Kubernetes log stream channel.
+#[derive(Debug, Clone, Serialize)]
+#[serde(tag = "kind", rename_all = "camelCase")]
+pub enum KubeLogEventDto {
+    /// Batched log lines (size or ~50ms), already ordered by timestamp.
+    #[serde(rename_all = "camelCase")]
+    Lines { lines: Vec<KubeLogLineDto> },
+    /// A single target failed while other targets keep streaming.
+    #[serde(rename_all = "camelCase")]
+    Error { error: String },
+    #[serde(rename_all = "camelCase")]
+    End { error: Option<String> },
+}
+
+/// One object family + namespace touched by a watch event.
+#[derive(Debug, Clone, Serialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct KubeChangedResourceDto {
+    pub kind: String,
+    pub namespace: String,
+}
+
+/// Payload of `kubernetes://changed`, used to invalidate only matching detail queries.
+#[derive(Debug, Clone, Default, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct KubeChangedDto {
+    pub resources: Vec<KubeChangedResourceDto>,
+}
+
+/// Start an interactive TTY exec session inside a Kubernetes Pod container.
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct KubeExecStartRequest {
+    pub endpoint: String,
+    #[serde(default)]
+    pub context: Option<String>,
+    #[serde(default)]
+    pub distro: Option<String>,
+    pub namespace: String,
+    pub pod: String,
+    pub container: String,
+    pub command: Vec<String>,
+    #[serde(default)]
+    pub cols: u16,
+    #[serde(default)]
+    pub rows: u16,
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -806,5 +1174,58 @@ mod tests {
     fn kube_lifecycle_end_event_is_camel_case() {
         let json = serde_json::to_value(KubeLifecycleEventDto::End { error: None }).unwrap();
         assert_eq!(json, serde_json::json!({ "kind": "end", "error": null }));
+    }
+
+    #[test]
+    fn kube_log_event_is_camel_case() {
+        let json = serde_json::to_value(KubeLogEventDto::Lines {
+            lines: vec![KubeLogLineDto {
+                pod: "checkout-1".into(),
+                container: "app".into(),
+                timestamp: Some("2026-12-25T12:00:00Z".into()),
+                text: "hello".into(),
+            }],
+        })
+        .unwrap();
+        assert_eq!(
+            json,
+            serde_json::json!({
+                "kind": "lines",
+                "lines": [{
+                    "pod": "checkout-1",
+                    "container": "app",
+                    "timestamp": "2026-12-25T12:00:00Z",
+                    "text": "hello"
+                }]
+            })
+        );
+        let error = serde_json::to_value(KubeLogEventDto::Error {
+            error: "boom".into(),
+        })
+        .unwrap();
+        assert_eq!(json_error_kind(&error), "error");
+    }
+
+    fn json_error_kind(value: &serde_json::Value) -> &str {
+        value
+            .get("kind")
+            .and_then(|kind| kind.as_str())
+            .unwrap_or("")
+    }
+
+    #[test]
+    fn kube_object_action_deserializes_camel_case() {
+        let scale: KubeObjectAction =
+            serde_json::from_value(serde_json::json!({ "kind": "scale", "replicas": 3 })).unwrap();
+        assert!(matches!(scale, KubeObjectAction::Scale { replicas: 3 }));
+        let cordon: KubeObjectAction =
+            serde_json::from_value(serde_json::json!({ "kind": "cordon", "unschedulable": true }))
+                .unwrap();
+        assert!(matches!(
+            cordon,
+            KubeObjectAction::Cordon {
+                unschedulable: true
+            }
+        ));
     }
 }
