@@ -12,7 +12,13 @@ import {
   useState,
 } from "react";
 import { useNavigate } from "react-router-dom";
-import { ExpandAltOutlined, ReloadOutlined, ShrinkOutlined, WarningOutlined } from "../../components/icons";
+import {
+  ExpandAltOutlined,
+  QuestionCircleOutlined,
+  ReloadOutlined,
+  ShrinkOutlined,
+  WarningOutlined,
+} from "../../components/icons";
 import { SearchInput, useSearch } from "../../components/ui";
 import { useClusterSwitcher } from "../../hooks/useClusterSwitcher";
 import { queryKeys } from "../../lib/queryClient";
@@ -516,6 +522,15 @@ export default function KubernetesWorkspacePage() {
               popupMatchSelectWidth={240}
               listHeight={480}
             />
+            <Tooltip title="Ctrl + scroll to zoom · Shift + scroll to pan horizontally · Drag to pan">
+              <Button
+                type="text"
+                size="small"
+                aria-label="Graph controls help"
+                icon={<QuestionCircleOutlined />}
+                style={{ cursor: "help", color: "var(--ash)" }}
+              />
+            </Tooltip>
           </div>
           <div className="k8s-panel-body">
             <KubeGraph
