@@ -1,6 +1,7 @@
 import { useSize } from "ahooks";
 import { Empty, Tooltip } from "antd";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useKubernetesStore } from "../../stores/kubernetesStore";
 import type { KubeEdge, KubeEdgeFamily, KubeNode, KubeSnapshot } from "../../types/kubernetes";
 import { KubeKindIcon } from "./KubeKindIcon";
 import { edgesAround, kindColor, kindLabel, relativeAge, stateColor } from "./model";
@@ -494,11 +495,12 @@ export default function KubeGraph({
   onClear: () => void;
 }) {
   const [hovered, setHovered] = useState<string | null>(null);
-  const [zoom, setZoom] = useState(1);
+  const zoom = useKubernetesStore((state) => state.graphZoom);
+  const setZoom = useKubernetesStore((state) => state.setGraphZoom);
   const [panning, setPanning] = useState(false);
   const scrollRef = useRef<HTMLDivElement>(null);
   const stageRef = useRef<HTMLDivElement>(null);
-  const zoomRef = useRef(1);
+  const zoomRef = useRef(zoom);
   // Pointer anchor kept across the zoom re-render so the point under the
   // cursor stays put. Content coordinates are unscaled graph units.
   const anchorRef = useRef<{ clientX: number; clientY: number; x: number; y: number } | null>(null);
@@ -595,7 +597,7 @@ export default function KubeGraph({
     };
     el.addEventListener("wheel", onWheel, { passive: false });
     return () => el.removeEventListener("wheel", onWheel);
-  }, [hasGraph]);
+  }, [hasGraph, setZoom]);
 
   // The stage has its new size only after the zoom render: nudge the native
   // scroll so the anchored graph point lands back under the pointer.
