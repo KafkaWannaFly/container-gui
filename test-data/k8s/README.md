@@ -9,8 +9,8 @@ cluster, using tiny images so a run is cheap.
 | `cgui-empty`   | empty        | namespace with no objects at all |
 | `cgui-orphans` | orphan-only  | bare Pods (no workload owner), multi-container Pod, Service selector |
 | `cgui-minimal` | small        | one Deployment + Service + ConfigMap |
-| `cgui-standard`| normal       | Ingress → Services → Deployments/StatefulSet → Pods → Config/Secret/PVC; NodePort, headless and ExternalName Services; completed Job; unschedulable Pod |
-| `cgui-busy`    | dense        | many Deployments/StatefulSets/DaemonSet/Jobs/CronJob, multi-container + init Pod, scaled-to-zero workload, ImagePullBackOff, CrashLoopBackOff, Pending PVC, empty Service, missing Ingress backend, HPAs and three NetworkPolicy selector styles |
+| `cgui-standard`| normal       | Ingress (with TLS) → Services → Deployments/StatefulSet → Pods → Config/Secret/PVC/ServiceAccount; NodePort, headless and ExternalName Services; completed Job; unschedulable Pod; HPA, NetworkPolicy, PodDisruptionBudget, Role, RoleBinding, ResourceQuota, LimitRange |
+| `cgui-busy`    | dense        | many Deployments/StatefulSets (incl. `volumeClaimTemplates`)/DaemonSet/standalone ReplicaSet/Jobs (incl. Indexed)/CronJobs (active + suspended), multi-container + init + projected-volume + probed Pods, scaled-to-zero workload, ImagePullBackOff, CrashLoopBackOff, Pending PVC, immutable ConfigMap, `imagePullSecrets`, empty Service, missing Ingress backend, multi-metric HPA with behavior, four NetworkPolicy styles (incl. `ipBlock`/`namespaceSelector`), PodDisruptionBudget, Role and RoleBinding |
 
 ## Apply
 
@@ -67,8 +67,12 @@ These are here on purpose; they make the tree/graph warning states visible.
   does not exist, so that edge is omitted.
 - `cgui-busy/cronjob nightly` creates a small Job roughly once a minute; its
   Job and Pod appear in the workspace once it runs.
+- `cgui-busy/cronjob weekly-audit` has `suspend: true` so the Suspended state
+  can be inspected without spawning Jobs.
+- `cgui-busy/replicaset legacy-worker` is intentionally standalone (no
+  Deployment owner) so standalone ReplicaSet handling is exercised.
 - HPAs need `metrics-server` to report useful current metrics; without it the
   HPA objects still render with their configured range.
-- `cgui-standard/pg` and `cgui-busy/db`/`cache` use the cluster's default
+- `cgui-standard/pg` and `cgui-busy/db`/`cache`/`queue` use the cluster's default
   StorageClass. On a cluster without one their Pods stay Pending, which is
   still a valid workspace state.

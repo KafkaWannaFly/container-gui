@@ -58,11 +58,20 @@ import {
   VolumeItemSchema,
 } from "../types/docker";
 import {
+  type KubeApplyRequest,
   type KubeCluster,
   KubeClusterSchema,
+  type KubeExecStartRequest,
   type KubeLifecycleEvent,
   KubeLifecycleEventSchema,
   type KubeLifecycleRequest,
+  type KubeLogEvent,
+  KubeLogEventSchema,
+  type KubeLogsRequest,
+  type KubeObjectActionRequest,
+  type KubeObjectDetail,
+  KubeObjectDetailSchema,
+  type KubeObjectRequest,
   type KubeProbeRequest,
   type KubeSnapshot,
   KubeSnapshotSchema,
@@ -431,6 +440,58 @@ export function kubeLifecycle(
     onEvent,
     onError,
   );
+}
+
+/** Fetch the live manifest, events, and kind-specific companion data for one Kubernetes object. */
+export function getKubeObjectDetail(request: KubeObjectRequest): Promise<KubeObjectDetail> {
+  return call("kubernetes_object_detail", { request }, KubeObjectDetailSchema);
+}
+
+/** Run a lifecycle/control mutation (scale, restart, rollback, trigger, suspend, rerun, cordon, delete). */
+export function kubeObjectAction(request: KubeObjectActionRequest): Promise<string> {
+  return call("kubernetes_object_action", { request }, z.string());
+}
+
+/** Replace/apply an edited Kubernetes manifest JSON back to the cluster. */
+export function applyKubeObject(request: KubeApplyRequest): Promise<Record<string, unknown>> {
+  return call("kubernetes_apply_object", { request }, z.record(z.string(), z.unknown()));
+}
+
+/** Stream live logs from one or more Kubernetes Pod containers. Returns a cancel disposer. */
+export function streamKubeLogs(
+  request: KubeLogsRequest,
+  onEvent: (event: KubeLogEvent) => void,
+  onError?: (err: Error) => void,
+): () => void {
+  return openStream("kubernetes_stream_logs", { request }, "onEvent", KubeLogEventSchema, onEvent, onError);
+}
+
+/** Start an interactive TTY exec session inside a Kubernetes Pod container. */
+export function startKubeExec(
+  request: KubeExecStartRequest,
+  onEvent: (event: ExecEvent) => void,
+): ExecSession {
+  const streamId = crypto.randomUUID();
+  const close = openStream(
+    "kubernetes_exec_start",
+    { request },
+    "onEvent",
+    ExecEventSchema,
+    onEvent,
+    (err) => onEvent({ kind: "exit", code: null, error: err.message }),
+    streamId,
+  );
+  let queue: Promise<unknown> = Promise.resolve();
+  return {
+    write: (data) => {
+      queue = queue
+        .then(() => timedInvoke("kubernetes_exec_input", { streamId, data }))
+        .catch(() => undefined);
+    },
+    resize: (cols, rows) =>
+      void timedInvoke("kubernetes_exec_resize", { streamId, cols, rows }).catch(() => undefined),
+    close,
+  };
 }
 
 /* --------------------------------- exec -------------------------------- */

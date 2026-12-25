@@ -22,16 +22,19 @@ use k8s_openapi::apimachinery::pkg::util::intstr::IntOrString;
 use kube::api::PartialObjectMeta;
 use tokio::sync::Mutex;
 
-use super::IKubeApi;
 use super::connection::{self, ConnectTarget};
 use super::watch::ClusterWatch;
+use super::{IKubeApi, exec, logs, object_detail};
 use crate::error::{AppError, AppResult};
 use crate::models::dto::{
-    KubeContainerDto, KubeDetailDto, KubeEdgeDto, KubeEdgeFamily, KubeNodeDto, KubeSnapshotDto,
-    KubeSnapshotRequest,
+    ExecEventDto, KubeApplyRequest, KubeContainerDto, KubeDetailDto, KubeEdgeDto, KubeEdgeFamily,
+    KubeExecStartRequest, KubeLogEventDto, KubeLogsRequest, KubeNodeDto, KubeObjectActionRequest,
+    KubeObjectDetailDto, KubeObjectRequest, KubeSnapshotDto, KubeSnapshotRequest,
 };
-use crate::repositories::{IKubeconfigRepository, IWslDistroRepository};
-use crate::services::infrastructure::IEventPublisher;
+use crate::repositories::{
+    IKubeExecSessionRepository, IKubeconfigRepository, IStreamRegistry, IWslDistroRepository,
+};
+use crate::services::infrastructure::{IEventPublisher, IEventSink};
 
 /// How long the first snapshot of a watch waits for the initial lists.
 const READY_TIMEOUT: Duration = Duration::from_secs(15);
@@ -47,6 +50,8 @@ pub struct KubeApi {
     kubeconfigs: Arc<dyn IKubeconfigRepository>,
     distros: Arc<dyn IWslDistroRepository>,
     publisher: Arc<dyn IEventPublisher>,
+    streams: Arc<dyn IStreamRegistry>,
+    exec_sessions: Arc<dyn IKubeExecSessionRepository>,
     /// The one cluster being mirrored. Switching clusters replaces it.
     #[builder(skip)]
     active: Arc<Mutex<Option<Arc<ClusterWatch>>>>,
@@ -65,9 +70,139 @@ impl IKubeApi for KubeApi {
                 ))
             })
     }
+
+    async fn object_detail(&self, request: &KubeObjectRequest) -> AppResult<KubeObjectDetailDto> {
+        tokio::time::timeout(SNAPSHOT_TIMEOUT, async {
+            let client = self
+                .connect_client(
+                    &request.endpoint,
+                    request.context.as_deref(),
+                    request.distro.as_deref(),
+                    false,
+                )
+                .await?;
+            object_detail::fetch_object_detail(client, request).await
+        })
+        .await
+        .unwrap_or_else(|_| {
+            Err(AppError::Message(
+                "Timed out reading Kubernetes object detail.".to_string(),
+            ))
+        })
+    }
+
+    async fn object_action(&self, request: &KubeObjectActionRequest) -> AppResult<String> {
+        tokio::time::timeout(SNAPSHOT_TIMEOUT, async {
+            let client = self
+                .connect_client(
+                    &request.endpoint,
+                    request.context.as_deref(),
+                    request.distro.as_deref(),
+                    false,
+                )
+                .await?;
+            object_detail::run_object_action(client, request).await
+        })
+        .await
+        .unwrap_or_else(|_| {
+            Err(AppError::Message(
+                "Timed out executing Kubernetes object action.".to_string(),
+            ))
+        })
+    }
+
+    async fn apply_object(&self, request: &KubeApplyRequest) -> AppResult<serde_json::Value> {
+        tokio::time::timeout(SNAPSHOT_TIMEOUT, async {
+            let client = self
+                .connect_client(
+                    &request.endpoint,
+                    request.context.as_deref(),
+                    request.distro.as_deref(),
+                    false,
+                )
+                .await?;
+            object_detail::apply_object(client, request).await
+        })
+        .await
+        .unwrap_or_else(|_| {
+            Err(AppError::Message(
+                "Timed out applying Kubernetes manifest.".to_string(),
+            ))
+        })
+    }
+
+    async fn stream_logs(
+        &self,
+        request: KubeLogsRequest,
+        stream_id: String,
+        sink: Arc<dyn IEventSink<KubeLogEventDto>>,
+    ) -> AppResult<()> {
+        let client = self
+            .connect_client(
+                &request.endpoint,
+                request.context.as_deref(),
+                request.distro.as_deref(),
+                true,
+            )
+            .await?;
+        logs::stream_logs(client, request, stream_id, self.streams.clone(), sink).await
+    }
+
+    async fn exec_start(
+        &self,
+        request: KubeExecStartRequest,
+        stream_id: String,
+        sink: Arc<dyn IEventSink<ExecEventDto>>,
+    ) -> AppResult<()> {
+        let client = self
+            .connect_client(
+                &request.endpoint,
+                request.context.as_deref(),
+                request.distro.as_deref(),
+                true,
+            )
+            .await?;
+        exec::start_exec(
+            client,
+            request,
+            stream_id,
+            self.streams.clone(),
+            self.exec_sessions.clone(),
+            sink,
+        )
+        .await
+    }
+
+    fn exec_input(&self, stream_id: &str, data: &str) -> AppResult<()> {
+        exec::write_input(&self.exec_sessions, stream_id, data)
+    }
+
+    fn exec_resize(&self, stream_id: &str, cols: u16, rows: u16) -> AppResult<()> {
+        exec::resize_tty(&self.exec_sessions, stream_id, cols, rows)
+    }
 }
 
 impl KubeApi {
+    async fn connect_client(
+        &self,
+        endpoint: &str,
+        context: Option<&str>,
+        distro: Option<&str>,
+        watch: bool,
+    ) -> AppResult<kube::Client> {
+        connection::connect(
+            &self.kubeconfigs,
+            &self.distros,
+            ConnectTarget {
+                endpoint,
+                context,
+                distro,
+                watch,
+            },
+        )
+        .await
+        .map_err(AppError::Message)
+    }
     async fn read_snapshot(&self, request: &KubeSnapshotRequest) -> AppResult<KubeSnapshotDto> {
         let watch = self.watch_for(request).await?;
         watch.touch();

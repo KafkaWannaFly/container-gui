@@ -94,6 +94,7 @@ export function useDockerEvents(quiet = false) {
   // (already debounced); the snapshot itself is served from that mirror.
   useTauriEvent("kubernetes://changed", KubeChangedSchema, () => {
     void queryClient.invalidateQueries({ queryKey: queryKeys.kubeSnapshot().slice(0, 1) });
+    void queryClient.invalidateQueries({ queryKey: queryKeys.kubeObjectDetail().slice(0, 1) });
   });
 
   useTauriEvent("docker://status", DockerStatusSchema, (status) => {

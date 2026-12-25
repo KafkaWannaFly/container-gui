@@ -11,6 +11,7 @@ import {
   useRef,
   useState,
 } from "react";
+import { useNavigate } from "react-router-dom";
 import { ExpandAltOutlined, ReloadOutlined, ShrinkOutlined, WarningOutlined } from "../../components/icons";
 import { SearchInput, useSearch } from "../../components/ui";
 import { useClusterSwitcher } from "../../hooks/useClusterSwitcher";
@@ -31,6 +32,7 @@ import {
   KIND_ORDER,
   kindColor,
   kindLabel,
+  kubeDetailPath,
 } from "./model";
 
 const DEFAULT_HIDDEN_KINDS = KIND_ORDER.filter((kind) => !DEFAULT_KINDS.includes(kind));
@@ -125,6 +127,7 @@ function expandableKeys(snapshot: KubeSnapshot, shown: string[], grouped: boolea
 }
 
 export default function KubernetesWorkspacePage() {
+  const navigate = useNavigate();
   // The status bar and this page resolve the picked cluster the same way:
   // a persisted pick, or the first discovered cluster until the user picks.
   const { selected: pickedCluster } = useClusterSwitcher();
@@ -239,6 +242,20 @@ export default function KubernetesWorkspacePage() {
   // A refetch can remove the selected object (kubectl delete). Keep the
   // selection state, but stop highlighting something that no longer exists.
   const activeSelection = selected && byId.has(selected.id) ? selected : null;
+
+  const openDetail = (target: {
+    kind: string;
+    namespace: string | null;
+    name: string;
+    container?: string | null;
+  }) => {
+    navigate(
+      kubeDetailPath(target.kind, target.namespace, target.name, {
+        tab: target.container ? "containers" : undefined,
+        container: target.container,
+      }),
+    );
+  };
 
   const reveal = (id: string) => {
     if (!snapshot) return;
@@ -508,6 +525,7 @@ export default function KubernetesWorkspacePage() {
               hiddenKinds={hiddenKinds}
               selectedId={activeSelection?.id ?? null}
               onSelect={(id) => selectNode({ id, container: null })}
+              onOpen={(node) => openDetail({ kind: node.kind, namespace: node.namespace, name: node.name })}
               onClear={() => setSelected(null)}
             />
           </div>
@@ -555,6 +573,7 @@ export default function KubernetesWorkspacePage() {
               expanded={expanded}
               onToggle={toggle}
               onSelect={selectNode}
+              onOpen={openDetail}
             />
           </div>
         </section>

@@ -21,7 +21,7 @@ const LANE_HEADINGS = [
 ];
 /** Relative lane widths; normalized to the panel so the graph fits without a scrollbar. */
 const LANE_RATIOS = [0.17, 0.18, 0.34, 0.22];
-const LANE_MIN_WIDTHS = [80, 80, 160, 100];
+const LANE_MIN_WIDTHS = [132, 136, 224, 152];
 
 function computeLanes(width: number): Lane[] {
   const gap = Math.max(32, Math.min(56, width * 0.047));
@@ -59,21 +59,21 @@ const LANE_OF: Record<string, number> = {
 };
 
 const ROW_HEIGHT: Record<string, number> = {
-  Ingress: 46,
-  Service: 44,
-  Deployment: 52,
-  StatefulSet: 52,
-  DaemonSet: 52,
-  ReplicaSet: 52,
-  CronJob: 46,
-  Job: 52,
-  HPA: 46,
-  Pod: 46,
-  ConfigMap: 38,
-  Secret: 38,
-  PVC: 38,
-  ServiceAccount: 38,
-  NetworkPolicy: 46,
+  Ingress: 58,
+  Service: 56,
+  Deployment: 62,
+  StatefulSet: 62,
+  DaemonSet: 62,
+  ReplicaSet: 62,
+  CronJob: 58,
+  Job: 62,
+  HPA: 58,
+  Pod: 58,
+  ConfigMap: 52,
+  Secret: 52,
+  PVC: 52,
+  ServiceAccount: 52,
+  NetworkPolicy: 58,
 };
 
 const FAMILY_COLOR: Record<KubeEdgeFamily, string> = {
@@ -135,9 +135,9 @@ const MAX_ZOOM = 2.5;
 /** How many pixels the pointer must travel before a press becomes a pan. */
 const PAN_THRESHOLD = 4;
 /** Vertical space between neighbouring objects in a lane. */
-const NODE_GAP = 16;
+const NODE_GAP = 18;
 /** Space inside a workload frame, around and between its Pods. */
-const FRAME_PAD = 6;
+const FRAME_PAD = 8;
 
 function clampZoom(value: number): number {
   return Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, value));
@@ -150,7 +150,7 @@ function mean(values: number[]): number {
 }
 
 function rowHeight(kind: string): number {
-  return ROW_HEIGHT[kind] ?? 46;
+  return ROW_HEIGHT[kind] ?? 58;
 }
 
 function laneOf(kind: string): number {
@@ -481,6 +481,7 @@ export default function KubeGraph({
   hiddenKinds,
   selectedId,
   onSelect,
+  onOpen,
   onClear,
 }: {
   snapshot: KubeSnapshot;
@@ -489,6 +490,7 @@ export default function KubeGraph({
   hiddenKinds: Set<string>;
   selectedId: string | null;
   onSelect: (id: string) => void;
+  onOpen: (node: KubeNode) => void;
   onClear: () => void;
 }) {
   const [hovered, setHovered] = useState<string | null>(null);
@@ -804,21 +806,14 @@ export default function KubeGraph({
             return (
               <Tooltip
                 key={node.id}
-                title={
-                  <NodeTip
-                    node={node}
-                    snapshot={snapshot}
-                    hiddenKinds={hiddenKinds}
-                  />
-                }
+                title={<NodeTip node={node} snapshot={snapshot} hiddenKinds={hiddenKinds} />}
                 placement="top"
                 mouseEnterDelay={0.25}
                 arrow={false}
                 onOpenChange={(open) => setHovered(open ? node.id : null)}
               >
-                <button
-                  type="button"
-                  className={`k8s-gnode${headClass}${selectedClass}${hoverClass}`}
+                <div
+                  className={`k8s-gnode${headClass}${selectedClass}${hoverClass}${node.kind === "Pod" ? " has-st" : ""}`}
                   style={
                     isFrame
                       ? {
@@ -829,11 +824,23 @@ export default function KubeGraph({
                         }
                       : { left: box.x, top: box.y, width: box.w, height: box.h }
                   }
-                  onClick={() => onSelect(node.id)}
                 >
-                  <KubeKindIcon kind={node.kind} color={kindColor(node.kind)} />
-                  <span className="nm mono">{truncate(node.name, 20)}</span>
-                  <span className="sub">{truncate(node.subtitle ?? kindLabel(node.kind), 26)}</span>
+                  <button
+                    type="button"
+                    className="k8s-gnode-hit"
+                    aria-label={`Select ${node.kind} ${node.name}`}
+                    onClick={() => onSelect(node.id)}
+                  />
+                  <KubeKindIcon kind={node.kind} size={16} color={kindColor(node.kind)} />
+                  <button
+                    type="button"
+                    className="nm mono"
+                    title={`Open ${node.kind}/${node.name} details`}
+                    onClick={() => onOpen(node)}
+                  >
+                    {truncate(node.name, 28)}
+                  </button>
+                  <span className="sub">{truncate(node.subtitle ?? kindLabel(node.kind), 34)}</span>
                   {node.kind === "Pod" ? (
                     <span
                       className="st"
@@ -841,7 +848,7 @@ export default function KubeGraph({
                       aria-label={node.state ?? "Unknown"}
                     />
                   ) : null}
-                </button>
+                </div>
               </Tooltip>
             );
           })}
