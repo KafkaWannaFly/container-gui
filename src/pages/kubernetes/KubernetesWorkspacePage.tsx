@@ -33,9 +33,6 @@ import {
   kindLabel,
 } from "./model";
 
-/* The split-pane handle is a focusable, arrow-key-resizable ARIA separator. */
-/* oxlint-disable jsx-a11y/prefer-tag-over-role */
-
 const FAMILY_LEGEND: { family: KubeEdgeFamily; label: string; title: string }[] = [
   {
     family: "target",
@@ -364,7 +361,7 @@ export default function KubernetesWorkspacePage() {
     });
   };
 
-  const startResize = (event: PointerEvent<HTMLDivElement>) => {
+  const startResize = (event: PointerEvent<HTMLButtonElement>) => {
     if (event.button !== 0) return;
     event.preventDefault();
     event.currentTarget.setPointerCapture(event.pointerId);
@@ -378,7 +375,7 @@ export default function KubernetesWorkspacePage() {
     setDragTreeWidth(treeWidth);
   };
 
-  const moveResize = (event: PointerEvent<HTMLDivElement>) => {
+  const moveResize = (event: PointerEvent<HTMLButtonElement>) => {
     const drag = resizeRef.current;
     if (!drag || drag.pointerId !== event.pointerId) return;
     // Dragging left widens the tree on the right.
@@ -387,7 +384,7 @@ export default function KubernetesWorkspacePage() {
     setDragTreeWidth(next);
   };
 
-  const endResize = (event: PointerEvent<HTMLDivElement>) => {
+  const endResize = (event: PointerEvent<HTMLButtonElement>) => {
     const drag = resizeRef.current;
     if (!drag || drag.pointerId !== event.pointerId) return;
     resizeRef.current = null;
@@ -399,7 +396,7 @@ export default function KubernetesWorkspacePage() {
     setStoredTreeWidth(drag.currentWidth);
   };
 
-  const handleResizeKey = (event: KeyboardEvent<HTMLDivElement>) => {
+  const handleResizeKey = (event: KeyboardEvent<HTMLButtonElement>) => {
     const step = event.shiftKey ? KEYBOARD_RESIZE_STEP * 2 : KEYBOARD_RESIZE_STEP;
     let next: number;
     switch (event.key) {
@@ -568,17 +565,10 @@ export default function KubernetesWorkspacePage() {
           </div>
         </section>
 
-        <div
-          role="separator"
+        <button
+          type="button"
           className="k8s-splitter"
-          aria-orientation="vertical"
-          aria-label="Resize relationships graph and objects tree"
-          aria-valuemin={MIN_TREE_WIDTH}
-          aria-valuemax={Math.round(maxTreeWidth(layoutWidth))}
-          aria-valuenow={Math.round(treeWidth)}
-          // A focusable separator is an interactive ARIA widget; keyboard resizing needs tabIndex.
-          // oxlint-disable-next-line jsx-a11y/no-noninteractive-tabindex
-          tabIndex={0}
+          aria-label={`Resize relationships graph and objects tree (${Math.round(treeWidth)}px, arrow keys to adjust)`}
           title="Drag to resize · double-click to reset"
           onPointerDown={startResize}
           onPointerMove={moveResize}

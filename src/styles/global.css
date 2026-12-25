@@ -2017,6 +2017,7 @@ pre.logs .dim {
   margin: 0;
   padding: 0;
   border: 0;
+  background: none;
   cursor: col-resize;
   touch-action: none;
   outline: none;

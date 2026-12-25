@@ -322,10 +322,6 @@ pub struct ConnectionConfig {
 pub enum ConnectionState {
     Connected,
     Standby,
-    #[allow(dead_code, reason = "part of the frontend's status schema")]
-    Connecting,
-    #[allow(dead_code, reason = "part of the frontend's status schema")]
-    Error,
 }
 
 #[derive(Debug, Clone, Serialize)]

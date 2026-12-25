@@ -1,6 +1,4 @@
-// @ts-expect-error type error without @types/node package
 import fs from "node:fs";
-// @ts-expect-error type error without @types/node package
 import process from "node:process";
 import { icons as catppuccin } from "@iconify-json/catppuccin";
 import { icons as codicon } from "@iconify-json/codicon";
