@@ -10,7 +10,7 @@ use crate::models::dto::{EnvironmentReportDto, InstallEventDto, InstallRequest};
 /// Host capabilities the setup wizard checks before offering an install.
 #[tauri::command]
 pub async fn environment_report(state: State<'_, AppState>) -> AppResult<EnvironmentReportDto> {
-    Ok(state.environment.report().await)
+    state.environment.report().await
 }
 
 /// Install a backend-only engine, streaming phases/output into `on_event`.

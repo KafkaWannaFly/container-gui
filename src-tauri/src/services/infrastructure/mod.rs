@@ -6,6 +6,7 @@
 
 pub mod autostart;
 pub mod compose_runner;
+pub mod console;
 pub mod event_publisher;
 pub mod event_sink;
 pub mod file_writer;

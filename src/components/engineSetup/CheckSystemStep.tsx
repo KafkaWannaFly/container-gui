@@ -98,6 +98,7 @@ function CheckList({ report }: { report: EnvironmentReport | undefined }) {
 interface CheckSystemStepProps {
   report: EnvironmentReport | undefined;
   isLoading: boolean;
+  error: Error | null;
   virtOk: boolean;
   wslOk: boolean;
   onRefetch: () => void;
@@ -106,6 +107,7 @@ interface CheckSystemStepProps {
 export default function CheckSystemStep({
   report,
   isLoading,
+  error,
   virtOk,
   wslOk,
   onRefetch,
@@ -122,7 +124,9 @@ export default function CheckSystemStep({
       ) : (
         <CheckList report={report} />
       )}
-      {report && !virtOk ? (
+      {error ? (
+        <Alert type="info" showIcon title={error.message} />
+      ) : report && !virtOk ? (
         <Alert
           type="error"
           showIcon

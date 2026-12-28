@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
-import { zodStorage } from "./persist";
+import { migrateWith, zodStorage } from "./persist";
 
 /** Cluster picked in the settings dropdown / status bar drop-up. */
 export interface ClusterSelection {
@@ -10,7 +10,7 @@ export interface ClusterSelection {
   endpoint: string;
   /** Discovered-cluster details, remembered so the status bar can restore
    * the pick at startup without a WSL scan (which would boot distros). */
-  source?: "windows" | "wsl";
+  source?: "host" | "wsl";
   distro?: string | null;
   profile?: string | null;
 }
@@ -43,7 +43,7 @@ interface KubernetesState {
   removedIds: string[];
   /**
    * Whether the user has opened the cluster list (or scanned) this session.
-   * Until then discovery stays Windows-only: reading WSL shares boots
+   * Until then discovery stays host-only: reading WSL shares boots
    * stopped distros. Not persisted — every launch starts cheap.
    */
   wslScanned: boolean;
@@ -67,7 +67,7 @@ interface KubernetesState {
   markWslScanned: () => void;
 }
 
-const PERSIST_VERSION = 1;
+const PERSIST_VERSION = 2;
 export const GRAPH_ZOOM_MIN = 0.4;
 export const GRAPH_ZOOM_MAX = 2.5;
 export const GRAPH_ZOOM_DEFAULT = 1;
@@ -77,7 +77,7 @@ const KubernetesPreferencesSchema = z.object({
       id: z.string(),
       name: z.string(),
       endpoint: z.string(),
-      source: z.enum(["windows", "wsl"]).optional(),
+      source: z.enum(["host", "wsl"]).optional(),
       distro: z.string().nullable().optional(),
       profile: z.string().nullable().optional(),
     })
@@ -92,6 +92,36 @@ const KubernetesPreferencesSchema = z.object({
   treeWidth: z.number().positive().nullable().catch(null),
   graphZoom: z.number().min(GRAPH_ZOOM_MIN).max(GRAPH_ZOOM_MAX).catch(GRAPH_ZOOM_DEFAULT),
 });
+
+const renameHostId = (id: string) => id.replace(/^windows:/, "host:");
+
+const V1Schema = z.looseObject({
+  selection: z.looseObject({ id: z.string(), source: z.string().optional() }).nullable().catch(null),
+  removedIds: z.array(z.string()).catch([]),
+  namespaces: z.record(z.string(), z.unknown()).catch({}),
+});
+
+/** v1 called the host side "windows", in `source` and in cluster ids. */
+function migrate(persisted: unknown) {
+  const legacy = V1Schema.safeParse(persisted);
+  let state = persisted;
+  if (legacy.success) {
+    const { selection, removedIds, namespaces } = legacy.data;
+    state = {
+      ...legacy.data,
+      selection: selection && {
+        ...selection,
+        id: renameHostId(selection.id),
+        source: selection.source === "windows" ? "host" : selection.source,
+      },
+      removedIds: removedIds.map(renameHostId),
+      namespaces: Object.fromEntries(
+        Object.entries(namespaces).map(([id, value]) => [renameHostId(id), value]),
+      ),
+    };
+  }
+  return migrateWith(KubernetesPreferencesSchema, () => KubernetesPreferencesSchema.parse({}))(state);
+}
 
 export const useKubernetesStore = create<KubernetesState>()(
   persist(
@@ -147,6 +177,7 @@ export const useKubernetesStore = create<KubernetesState>()(
       name: "cgui:kubernetes",
       version: PERSIST_VERSION,
       storage: zodStorage(KubernetesPreferencesSchema, PERSIST_VERSION),
+      migrate,
       partialize: (state) => ({
         selection: state.selection,
         customEndpoints: state.customEndpoints,

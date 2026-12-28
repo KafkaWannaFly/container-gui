@@ -1,5 +1,5 @@
 //! Install orchestration: validate the request, claim the single install
-//! slot, register a cancellable stream, then run the chosen engine's install
+//! slot, register a cancellable stream, then run the platform installer's
 //! routine. Dropping the routine on cancellation kills any in-flight child
 //! process (the runner uses `kill_on_drop`); leftovers the routine recorded
 //! (a half-imported distro, a downloaded tarball, installer processes inside
@@ -13,7 +13,7 @@ use std::time::Duration;
 
 use async_trait::async_trait;
 
-use super::{IProvisionService, docker_wsl, podman};
+use super::{IEngineInstaller, IProvisionService};
 use crate::error::{AppError, AppResult};
 use crate::models::dto::{
     ConnectionConfig, ConnectionKind, DockerStatusDto, InstallEngine, InstallEventDto,
@@ -36,6 +36,7 @@ const MAX_MEMORY_MIB: u32 = 1024 * 1024;
 const MAX_DISK_GIB: u32 = 16 * 1024;
 
 pub struct ProvisionService {
+    installer: Arc<dyn IEngineInstaller>,
     runner: Arc<dyn IProcessRunner>,
     downloader: Arc<dyn IHttpDownloader>,
     session: Arc<dyn IEngineSession>,
@@ -50,6 +51,7 @@ pub struct ProvisionService {
 impl ProvisionService {
     #[builder]
     pub fn new(
+        installer: Arc<dyn IEngineInstaller>,
         runner: Arc<dyn IProcessRunner>,
         downloader: Arc<dyn IHttpDownloader>,
         session: Arc<dyn IEngineSession>,
@@ -59,6 +61,7 @@ impl ProvisionService {
         data_dir: PathBuf,
     ) -> Self {
         Self {
+            installer,
             runner,
             downloader,
             session,
@@ -96,6 +99,7 @@ impl IProvisionService for ProvisionService {
         stream_id: String,
         sink: Arc<dyn IEventSink<InstallEventDto>>,
     ) -> AppResult<()> {
+        self.installer.ensure_supported()?;
         validate_request(&request)?;
         let lease = InstallLease::acquire(&self.busy).ok_or_else(|| {
             AppError::Message(
@@ -115,17 +119,22 @@ impl IProvisionService for ProvisionService {
             cleanup: Mutex::new(Cleanup::default()),
         };
         let streams = self.streams.clone();
+        let installer = self.installer.clone();
         let mut cancelled = ticket.cancelled;
         let token = ticket.token;
 
         tokio::spawn(async move {
             let result = tokio::select! {
                 _ = &mut cancelled => Err(AppError::Cancelled),
-                res = ctx.run(request) => res,
+                res = installer.install(&ctx, &request) => res,
             };
             if let Err(err) = &result {
                 let was_cancelled = matches!(err, AppError::Cancelled);
-                let _ = tokio::time::timeout(CLEANUP_TIMEOUT, ctx.clean_up(was_cancelled)).await;
+                let _ = tokio::time::timeout(
+                    CLEANUP_TIMEOUT,
+                    ctx.clean_up(installer.as_ref(), was_cancelled),
+                )
+                .await;
             }
             let (error, unit_name) = match result {
                 Ok(unit_name) => (None, Some(unit_name)),
@@ -198,7 +207,7 @@ fn validate_name(label: &str, name: &str) -> AppResult<()> {
 /// Leftovers an install routine records as it goes, undone after a failure
 /// or cancellation.
 #[derive(Default)]
-pub(super) struct Cleanup {
+pub struct Cleanup {
     /// A distro this install is registering (`wsl --import`/`--install`);
     /// set before the command runs and cleared once it succeeds, so it is
     /// only ever unregistered when its own creation failed or was cancelled.
@@ -210,8 +219,8 @@ pub(super) struct Cleanup {
     pub tarball: Option<PathBuf>,
 }
 
-/// Owned handle bundle passed to the per-engine install routines.
-pub(super) struct InstallCtx {
+/// Owned handle bundle passed to the install routines.
+pub struct InstallCtx {
     pub runner: Arc<dyn IProcessRunner>,
     pub downloader: Arc<dyn IHttpDownloader>,
     pub session: Arc<dyn IEngineSession>,
@@ -223,15 +232,6 @@ pub(super) struct InstallCtx {
 }
 
 impl InstallCtx {
-    /// Run the chosen engine's install; resolves to the final machine or
-    /// distribution name (the dedicated Alpine import derives its own).
-    pub async fn run(&self, request: InstallRequest) -> AppResult<String> {
-        match request.engine {
-            InstallEngine::Podman => podman::install(self, &request).await,
-            InstallEngine::DockerWsl => docker_wsl::install(self, &request).await,
-        }
-    }
-
     pub fn track(&self, update: impl FnOnce(&mut Cleanup)) {
         if let Ok(mut cleanup) = self.cleanup.lock() {
             update(&mut cleanup);
@@ -240,7 +240,7 @@ impl InstallCtx {
 
     /// Best-effort undo of recorded leftovers. Runs after the install future
     /// was dropped, so no install child process is still running.
-    async fn clean_up(&self, cancelled: bool) {
+    async fn clean_up(&self, installer: &dyn IEngineInstaller, cancelled: bool) {
         let cleanup = self
             .cleanup
             .lock()
@@ -249,35 +249,7 @@ impl InstallCtx {
         if let Some(tarball) = &cleanup.tarball {
             let _ = tokio::fs::remove_file(tarball).await;
         }
-        if let Some(distro) = &cleanup.creating_distro {
-            self.line(
-                "stdout",
-                format!("Removing partially registered distribution '{distro}'"),
-            );
-            let _ = self
-                .runner
-                .output("wsl.exe", &args(&["--unregister", distro]))
-                .await;
-        } else if cancelled && let Some(distro) = &cleanup.active_distro {
-            // Killing wsl.exe does not stop the Linux side; stop package
-            // managers/daemon setup that may still be running in the distro.
-            let _ = self
-                .runner
-                .output(
-                    "wsl.exe",
-                    &args(&[
-                        "-d",
-                        distro,
-                        "-u",
-                        "root",
-                        "-e",
-                        "sh",
-                        "-c",
-                        "pkill -x apt-get; pkill -x apk; pkill -x curl; true",
-                    ]),
-                )
-                .await;
-        }
+        installer.clean_up(self, &cleanup, cancelled).await;
     }
 
     pub fn emit(&self, event: InstallEventDto) {
@@ -356,7 +328,7 @@ impl InstallCtx {
 }
 
 /// Captured probe result used by the install routines.
-pub(super) struct Probe {
+pub struct Probe {
     pub code: i32,
     pub stdout: String,
 }
@@ -413,6 +385,7 @@ mod tests {
 
     use tokio::sync::mpsc;
 
+    use super::super::{LinuxEngineInstaller, MacosEngineInstaller, WindowsEngineInstaller};
     use super::*;
     use crate::models::dto::{DockerTarget, DockerTargetKind, DownloadProgressDto};
     use crate::repositories::StreamTicket;
@@ -533,6 +506,7 @@ mod tests {
     fn service(stream_code: Option<i32>) -> (ProvisionService, Arc<RecordingStreams>) {
         let streams = Arc::new(RecordingStreams::default());
         let service = ProvisionService::builder()
+            .installer(Arc::new(WindowsEngineInstaller::builder().build()))
             .runner(Arc::new(FakeRunner { stream_code }))
             .downloader(Arc::new(FakeDownloader))
             .session(Arc::new(FakeSession::disconnected()))
@@ -660,6 +634,24 @@ mod tests {
         }
         assert!(is_valid_name("Ubuntu-24.04"));
         assert!(is_valid_name("podman_machine.default"));
+    }
+
+    #[tokio::test]
+    async fn unimplemented_platforms_reject_installs() {
+        let installers: [Arc<dyn IEngineInstaller>; 2] = [
+            Arc::new(MacosEngineInstaller::builder().build()),
+            Arc::new(LinuxEngineInstaller::builder().build()),
+        ];
+        for installer in installers {
+            let (mut service, _) = service(Some(0));
+            service.installer = installer;
+            let (sink, _rx) = sink();
+            let err = service
+                .install(podman_request("one"), "s".into(), sink)
+                .await
+                .unwrap_err();
+            assert!(matches!(err, AppError::NotImplemented { .. }));
+        }
     }
 
     #[tokio::test]

@@ -13,6 +13,7 @@
     "core:window:allow-start-dragging",
     "core:window:allow-set-decorations",
     "opener:default",
+    "os:default",
     "dialog:default",
     "pilot:default",
     "log:default",

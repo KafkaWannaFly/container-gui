@@ -130,7 +130,7 @@ describe("kubernetesStore", () => {
       id: "win:docker-desktop",
       name: "docker-desktop",
       endpoint: "https://127.0.0.1:6443",
-      source: "windows",
+      source: "host",
     });
     useKubernetesStore.getState().removeId("win:other");
     expect(useKubernetesStore.getState().selection?.id).toBe("win:docker-desktop");
@@ -158,7 +158,7 @@ describe("kubernetesStore", () => {
       state: Record<string, unknown>;
       version: number;
     };
-    expect(stored.version).toBe(1);
+    expect(stored.version).toBe(2);
     expect("wslScanned" in stored.state).toBe(false);
 
     const second = await loadStore();
@@ -186,7 +186,7 @@ describe("kubernetesStore", () => {
           treeWidth: -50,
           graphZoom: GRAPH_ZOOM_MAX + 1,
         },
-        version: 1,
+        version: 2,
       }),
     );
 
@@ -207,7 +207,7 @@ describe("kubernetesStore", () => {
       STORAGE_KEY,
       JSON.stringify({
         state: { graphZoom: GRAPH_ZOOM_MIN - 0.1 },
-        version: 1,
+        version: 2,
       }),
     );
     const lowZoom = await loadStore();
@@ -218,5 +218,25 @@ describe("kubernetesStore", () => {
     const corrupt = await loadStore();
     expect(corrupt.getState().customEndpoints).toEqual([]);
     expect(corrupt.getState().graphZoom).toBe(GRAPH_ZOOM_DEFAULT);
+  });
+  it("renames the v1 host side from windows", async () => {
+    localStorage.setItem(
+      STORAGE_KEY,
+      JSON.stringify({
+        state: {
+          selection: { id: "windows:dev", name: "dev", endpoint: "https://x", source: "windows" },
+          removedIds: ["windows:old", "wsl:Ubuntu:kind"],
+          namespaces: { "windows:dev": ["prod"] },
+          graphZoom: 1.5,
+        },
+        version: 1,
+      }),
+    );
+
+    const state = (await loadStore()).getState();
+    expect(state.selection).toMatchObject({ id: "host:dev", source: "host" });
+    expect(state.removedIds).toEqual(["host:old", "wsl:Ubuntu:kind"]);
+    expect(state.namespaces).toEqual({ "host:dev": ["prod"] });
+    expect(state.graphZoom).toBe(1.5);
   });
 });

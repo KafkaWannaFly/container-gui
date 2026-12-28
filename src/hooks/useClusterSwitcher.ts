@@ -55,7 +55,7 @@ function clusterFromSelection(selection: ClusterSelection): KubeCluster | null {
   }
   const wsl = /^wsl:([^:]+):/.exec(selection.id);
   if (wsl) return { ...base, source: "wsl", distro: wsl[1] ?? null };
-  if (selection.id.startsWith("windows:")) return { ...base, source: "windows", distro: null };
+  if (selection.id.startsWith("host:")) return { ...base, source: "host", distro: null };
   return null;
 }
 
@@ -65,7 +65,7 @@ function clusterFromSelection(selection: ClusterSelection): KubeCluster | null {
  * they always show the same cluster. Picking is app-local: kubeconfig files
  * are never rewritten.
  *
- * Discovery is Windows-only until the user opens the cluster list or asks
+ * Discovery is host-only until the user opens the cluster list or asks
  * for a scan: WSL reads go through the \\wsl.localhost share and would boot
  * every stopped distro at launch otherwise.
  */

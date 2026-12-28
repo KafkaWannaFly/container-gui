@@ -40,6 +40,7 @@ pub fn run() {
     let builder = tauri::Builder::default()
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_os::init())
         .plugin(log_plugin());
 
     #[cfg(desktop)]
@@ -60,7 +61,9 @@ pub fn run() {
     builder
         .setup(|app| {
             if let Some(window) = app.get_webview_window("main") {
-                let _ = window.set_decorations(false);
+                // Windows and Linux use the in-app title bar. macOS keeps the
+                // native one until an overlay title bar is implemented.
+                let _ = window.set_decorations(cfg!(target_os = "macos"));
             }
             // The app data dir falls back to temp, and the pool to in-memory,
             // when unusable.

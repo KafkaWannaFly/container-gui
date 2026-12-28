@@ -40,7 +40,7 @@ const winCluster: KubeCluster = {
   id: "win:minikube",
   name: "minikube",
   endpoint: "https://127.0.0.1:8443",
-  source: "windows",
+  source: "host",
   distro: null,
   provider: "minikube",
   profile: "minikube-profile",

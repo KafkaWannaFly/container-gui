@@ -1,6 +1,7 @@
 import { Button, Select, Tooltip } from "antd";
 import { QuestionCircleOutlined, WarningOutlined } from "../../../components/icons";
 import { ShortcutBadge } from "../../../components/ui";
+import { modKey } from "../../../lib/platform";
 import type { KubeNode, KubeSnapshot } from "../../../types/kubernetes";
 import KubeGraph, { KubeEdgeLegend } from "../KubeGraph";
 import { KubeKindIcon } from "../KubeKindIcon";
@@ -92,7 +93,7 @@ export function GraphPanel({
           title={
             <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
               <div>
-                <ShortcutBadge>Ctrl + Scroll</ShortcutBadge> to zoom
+                <ShortcutBadge>{`${modKey()} + Scroll`}</ShortcutBadge> to zoom
               </div>
               <div>
                 <ShortcutBadge>Shift + Scroll</ShortcutBadge> to pan horizontally

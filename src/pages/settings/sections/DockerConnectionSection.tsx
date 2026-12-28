@@ -8,6 +8,7 @@ import {
   ReloadOutlined,
 } from "../../../components/icons";
 import type { useEndpointSwitcher } from "../../../hooks/useEndpointSwitcher";
+import { hostPlatform, hostPlatformName } from "../../../lib/platform";
 import { useConnectionStore } from "../../../stores/connectionStore";
 
 type EndpointSwitcher = ReturnType<typeof useEndpointSwitcher>;
@@ -122,7 +123,11 @@ function EndpointSelect({
                   onAddEndpoint();
                 }
               }}
-              placeholder="unix:///var/run/docker.sock · npipe:////./pipe/docker_engine · tcp://127.0.0.1:2375"
+              placeholder={
+                hostPlatform() === "windows"
+                  ? "unix:///var/run/docker.sock · npipe:////./pipe/docker_engine · tcp://127.0.0.1:2375"
+                  : "unix:///var/run/docker.sock · tcp://127.0.0.1:2375"
+              }
             />
             <Button
               size="small"
@@ -176,7 +181,9 @@ export default function DockerConnectionSection({ switcher, onOpenSetup }: Docke
             <div>
               <div style={{ color: "var(--bone)" }}>No engine connected</div>
               <div className="dim" style={{ fontSize: 12 }}>
-                Install a backend-only engine (Podman or Docker Engine in WSL) — no Docker Desktop required.
+                {hostPlatform() === "windows"
+                  ? "Install a backend-only engine (Podman or Docker Engine in WSL) — no Docker Desktop required."
+                  : `Engine installation is not yet available on ${hostPlatformName()}.`}
               </div>
             </div>
             <Button type="primary" onClick={onOpenSetup}>

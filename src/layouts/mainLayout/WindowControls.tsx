@@ -2,8 +2,14 @@ import { getCurrentWindow } from "@tauri-apps/api/window";
 import { Button } from "antd";
 import { useEffect, useState } from "react";
 import { BorderOutlined, CloseOutlined, MinusOutlined, RestoreOutlined } from "../../components/icons";
+import { hostPlatform } from "../../lib/platform";
 
+/** macOS keeps its native title bar buttons. */
 export default function WindowControls() {
+  return hostPlatform() === "macos" ? null : <CaptionButtons />;
+}
+
+function CaptionButtons() {
   const [maximized, setMaximized] = useState(false);
 
   useEffect(() => {

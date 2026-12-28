@@ -3,6 +3,8 @@ use std::path::PathBuf;
 use serde::ser::SerializeStruct;
 use serde::{Serialize, Serializer};
 
+use crate::models::platform::HostPlatform;
+
 /// Structured application error. Serialized to the frontend as
 /// `{ kind, message }` so the UI can distinguish a permissions problem
 /// from an offline daemon.
@@ -12,7 +14,7 @@ pub enum AppError {
     SocketNotFound { path: String },
 
     #[error(
-        "Permission denied for {path}. User is not in the 'docker' group. Run: sudo usermod -aG docker $USER and restart your WSL2 session."
+        "Permission denied for {path}. User is not in the 'docker' group. Run: sudo usermod -aG docker $USER and sign in again (on WSL, restart the distro)."
     )]
     SocketPermissionDenied { path: String },
 
@@ -27,6 +29,12 @@ pub enum AppError {
 
     #[error("{program} was not found on this system")]
     ProgramNotFound { program: String },
+
+    #[error("{feature} is not implemented on {platform} yet")]
+    NotImplemented {
+        feature: &'static str,
+        platform: HostPlatform,
+    },
 
     #[error("Operation cancelled")]
     Cancelled,
@@ -47,6 +55,7 @@ impl AppError {
             AppError::NotConnected => "not_connected",
             AppError::UnsupportedHost { .. } => "unsupported_host",
             AppError::ProgramNotFound { .. } => "program_not_found",
+            AppError::NotImplemented { .. } => "not_implemented",
             AppError::Cancelled => "cancelled",
             AppError::Docker(_) => "docker",
             AppError::Message(_) => "message",

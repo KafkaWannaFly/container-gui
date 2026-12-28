@@ -3,7 +3,7 @@
 //! pipe), then connect the session. Idempotent: an existing CLI/machine is
 //! reused rather than recreated.
 
-use super::provision_service::{InstallCtx, args, npipe_config};
+use super::super::provision_service::{InstallCtx, args, npipe_config};
 use crate::error::{AppError, AppResult};
 use crate::models::dto::{InstallRequest, PodmanMachineDto};
 use crate::services::environment::parse_machines;

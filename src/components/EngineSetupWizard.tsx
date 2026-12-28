@@ -102,6 +102,7 @@ function Wizard({ onClose }: { onClose: () => void }) {
       <CheckSystemStep
         report={report}
         isLoading={env.isLoading}
+        error={env.error}
         virtOk={virtOk}
         wslOk={wslOk}
         onRefetch={() => void env.refetch()}

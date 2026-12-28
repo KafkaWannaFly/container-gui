@@ -2,7 +2,7 @@
 
 ## Scope and Entry Points
 
-- This is one Windows-focused Tauri 2 desktop app: React 19/Vite frontend in `src/` and Rust/Docker backend in `src-tauri/`; it is not a workspace.
+- This is one Tauri 2 desktop app (Windows is the only fully supported platform; macOS and Linux have placeholders): React 19/Vite frontend in `src/` and Rust/Docker backend in `src-tauri/`; it is not a workspace.
 - The frontend starts at `src/main.tsx`; `src/App.tsx` provides Ant Design, React Query, and hash routes. App-wide Docker event invalidation is installed by `src/layouts/MainLayout.tsx` via `useDockerEvents`.
 - Rust plugins and the complete Tauri command registration live in `src-tauri/src/lib.rs`; its `setup` calls the composition root in `src-tauri/src/app/bootstrap.rs`. Keep `src-tauri/src/main.rs` as the thin launcher.
 
@@ -21,6 +21,13 @@
 - Construction: every service and repository uses a `bon` builder (`#[derive(bon::Builder)]`, `#[builder(skip)]` for internal state, or `#[bon] impl … #[builder] fn new` when construction needs logic). `app/bootstrap.rs` is the only place that names concrete implementations; it builds each instance exactly once, in dependency order, and injects it. No globals or `static` caches.
 - `app/state.rs` `AppState` exposes only the services commands need, as `Arc<dyn I…Service>`.
 - Tests use fakes injected through the same builders; `services/testing.rs` provides `FakeSession` and `FakeEngine`.
+
+## Multi-platform
+
+- `models/platform.rs` `HostPlatform` is the OS switch. Per-OS behavior goes behind an `I…` trait with one implementation per OS, picked in `app/bootstrap.rs` (`IEnvironmentService`, `IEngineInstaller`). All implementations compile on every OS; keep `#[cfg]` for OS-only APIs (registry, WebView2, process creation flags).
+- Unwritten macOS/Linux features return `AppError::NotImplemented`. Never use `todo!()`/`unimplemented!()`: release builds use `panic = "abort"`.
+- Platform-specific Tauri config goes in `src-tauri/tauri.{windows,macos,linux}.conf.json`. They are JSON Merge Patches, so arrays (such as `app.windows`) are replaced whole.
+- The frontend reads the OS only through `src/lib/platform.ts`.
 
 ## Commands
 

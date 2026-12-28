@@ -13,13 +13,11 @@ use tokio::process::Command;
 use crate::error::{AppError, AppResult};
 use crate::models::dto::ProcessLineDto;
 use crate::services::infrastructure::IEventSink;
+use crate::services::infrastructure::console::hide_console;
 
 /// After the child exits, leftover pipe data gets at most this long to
 /// arrive before the read is cut short (see the pipe-EOF note on the trait).
 const PIPE_GRACE: Duration = Duration::from_millis(1_500);
-
-#[cfg(windows)]
-const CREATE_NO_WINDOW: u32 = 0x0800_0000;
 
 /// Captured result of a short-lived probe command.
 #[derive(Debug, Clone)]
@@ -69,8 +67,7 @@ impl TokioProcessRunner {
         if program.eq_ignore_ascii_case("wsl") || program.eq_ignore_ascii_case("wsl.exe") {
             cmd.env("WSL_UTF8", "1");
         }
-        #[cfg(windows)]
-        cmd.creation_flags(CREATE_NO_WINDOW);
+        hide_console(&mut cmd);
         cmd
     }
 }
@@ -237,16 +234,19 @@ pub fn decode_console(bytes: &[u8]) -> String {
 
 #[cfg(test)]
 mod tests {
+    #[cfg(windows)]
     use std::sync::{Arc, Mutex};
 
     use super::*;
 
+    #[cfg(windows)]
     #[derive(Default)]
     struct VecSink {
         lines: Mutex<Vec<ProcessLineDto>>,
         open: bool,
     }
 
+    #[cfg(windows)]
     impl IEventSink<ProcessLineDto> for VecSink {
         fn send(&self, event: ProcessLineDto) -> bool {
             self.lines.lock().unwrap().push(event);

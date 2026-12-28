@@ -16,9 +16,7 @@ use tokio::process::Command;
 
 use crate::error::{AppError, AppResult};
 use crate::models::engine::ComposeLocation;
-
-#[cfg(windows)]
-const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+use crate::services::infrastructure::console::hide_console;
 
 #[async_trait]
 pub trait IComposeRunner: Send + Sync {
@@ -68,14 +66,6 @@ impl IComposeRunner for DockerComposeCli {
     async fn read_file(&self, path: &Path) -> Option<String> {
         tokio::fs::read_to_string(path).await.ok()
     }
-}
-
-/// Release builds use the GUI subsystem; keep child consoles from flashing.
-fn hide_window(cmd: &mut Command) {
-    #[cfg(windows)]
-    cmd.creation_flags(CREATE_NO_WINDOW);
-    #[cfg(not(windows))]
-    let _ = cmd;
 }
 
 pub fn is_linux_path(path: &str) -> bool {
@@ -162,7 +152,7 @@ fn command(location: &ComposeLocation) -> Command {
     }
     cmd.stdin(Stdio::null());
     cmd.kill_on_drop(true);
-    hide_window(&mut cmd);
+    hide_console(&mut cmd);
     cmd
 }
 
@@ -171,6 +161,8 @@ mod wsl {
     use std::os::windows::process::CommandExt as _;
     use std::path::PathBuf;
     use std::process::{Command, Stdio};
+
+    use crate::services::infrastructure::console::CREATE_NO_WINDOW;
 
     fn list(running: bool) -> Vec<String> {
         let mut cmd = Command::new("wsl.exe");
@@ -181,7 +173,7 @@ mod wsl {
         let Ok(out) = cmd
             .env("WSL_UTF8", "1")
             .stdin(Stdio::null())
-            .creation_flags(super::CREATE_NO_WINDOW)
+            .creation_flags(CREATE_NO_WINDOW)
             .output()
         else {
             return Vec::new();

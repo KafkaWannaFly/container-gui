@@ -1,4 +1,4 @@
-//! kubeconfig documents and minikube profiles read from disk: the Windows
+//! kubeconfig documents and minikube profiles read from disk: the host
 //! user's `KUBECONFIG` files (falling back to `~/.kube/config`), and each WSL
 //! distro's default-user files through the `\\wsl.localhost` share. Parsing
 //! is the kube crate's job; this repository only locates and reads the files.
@@ -11,7 +11,7 @@ use crate::repositories::IKubeconfigRepository;
 
 #[derive(bon::Builder)]
 pub struct FsKubeconfigRepository {
-    /// The Windows home directory; `None` when unknown.
+    /// The host home directory; `None` when unknown.
     home: Option<PathBuf>,
     /// Files listed in `KUBECONFIG`, in order; `None` when unset. Injected
     /// (rather than read from the environment here) so tests can pin it.
@@ -114,7 +114,7 @@ impl FsKubeconfigRepository {
 }
 
 impl IKubeconfigRepository for FsKubeconfigRepository {
-    fn windows(&self) -> Option<Kubeconfig> {
+    fn host(&self) -> Option<Kubeconfig> {
         // KUBECONFIG wins over ~/.kube/config, merged first-file-wins like
         // kubectl. Only when none of its files is readable do we fall back.
         if let Some(paths) = &self.kubeconfig_paths {
@@ -182,14 +182,14 @@ mod tests {
     }
 
     #[test]
-    fn reads_windows_kubeconfig_and_profiles() {
+    fn reads_host_kubeconfig_and_profiles() {
         let home = temp_root("win");
         std::fs::create_dir_all(home.join(".kube")).unwrap();
         std::fs::write(home.join(".kube").join("config"), KUBECONFIG).unwrap();
         std::fs::create_dir_all(home.join(".minikube").join("profiles").join("minikube")).unwrap();
 
         let repo = FsKubeconfigRepository::builder().home(home.clone()).build();
-        let kubeconfig = repo.windows().expect("kubeconfig");
+        let kubeconfig = repo.host().expect("kubeconfig");
         assert_eq!(kubeconfig.contexts.len(), 1);
         assert_eq!(kubeconfig.contexts[0].name, "minikube");
         assert_eq!(
@@ -218,7 +218,7 @@ mod tests {
             .home(home.clone())
             .kubeconfig_paths(vec![env_file.clone()])
             .build();
-        let kubeconfig = repo.windows().expect("kubeconfig");
+        let kubeconfig = repo.host().expect("kubeconfig");
         assert_eq!(kubeconfig.contexts[0].name, "from-env");
         let _ = std::fs::remove_dir_all(home);
         let _ = std::fs::remove_dir_all(env_file.parent().unwrap());
@@ -242,7 +242,7 @@ mod tests {
         let repo = FsKubeconfigRepository::builder()
             .kubeconfig_paths(vec![first, second])
             .build();
-        let kubeconfig = repo.windows().expect("kubeconfig");
+        let kubeconfig = repo.host().expect("kubeconfig");
         let names: Vec<&str> = kubeconfig
             .contexts
             .iter()
@@ -264,7 +264,7 @@ mod tests {
             .home(home.clone())
             .kubeconfig_paths(vec![home.join("does-not-exist")])
             .build();
-        assert!(repo.windows().is_some());
+        assert!(repo.host().is_some());
         let _ = std::fs::remove_dir_all(home);
     }
 
@@ -341,7 +341,7 @@ mod tests {
             .home(temp_root("missing"))
             .wsl_root(temp_root("missing-wsl"))
             .build();
-        assert!(repo.windows().is_none());
+        assert!(repo.host().is_none());
         assert!(repo.wsl("Ubuntu", None).is_none());
         assert!(repo.minikube_profiles(None, None).is_empty());
         assert!(repo.minikube_profiles(Some("Ubuntu"), None).is_empty());

@@ -159,18 +159,18 @@ pub trait IWslDistroRepository: Send + Sync {
 }
 
 /// kubeconfig documents and minikube profile names visible on each side
-/// (the Windows user, or inside a WSL distro). Reads may boot a stopped
+/// (the host user, or inside a WSL distro). Reads may boot a stopped
 /// distro through the `\\wsl.localhost` share, so callers run them off the
 /// async runtime.
 pub trait IKubeconfigRepository: Send + Sync {
-    /// The Windows user's kubeconfig (`KUBECONFIG` first, `~/.kube/config`
+    /// The host user's kubeconfig (`KUBECONFIG` first, `~/.kube/config`
     /// as fallback).
-    fn windows(&self) -> Option<Kubeconfig>;
+    fn host(&self) -> Option<Kubeconfig>;
     /// A WSL distro's kubeconfig, read through the `\\wsl.localhost` share.
     /// `default_uid` is the user `wsl.exe` would run as, so discovery and
     /// lifecycle agree on whose home is read; `None` scans every home.
     fn wsl(&self, distro: &str, default_uid: Option<u32>) -> Option<Kubeconfig>;
-    /// minikube profile names known on one side; `None` = Windows.
+    /// minikube profile names known on one side; `None` = host.
     /// `default_uid` pairs profiles with the same home as `wsl`.
     fn minikube_profiles(&self, distro: Option<&str>, default_uid: Option<u32>) -> Vec<String>;
 }

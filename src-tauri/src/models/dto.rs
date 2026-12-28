@@ -587,7 +587,7 @@ pub enum InstallEventDto {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum KubeSource {
-    Windows,
+    Host,
     Wsl,
 }
 
@@ -596,13 +596,13 @@ pub enum KubeSource {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct KubeClusterDto {
-    /// Stable identity: `windows:<context>` or `wsl:<distro>:<context>`.
+    /// Stable identity: `host:<context>` or `wsl:<distro>:<context>`.
     pub id: String,
     /// kubeconfig context name.
     pub name: String,
     pub endpoint: String,
     pub source: KubeSource,
-    /// WSL distro holding the cluster; `None` on the Windows side.
+    /// WSL distro holding the cluster; `None` on the host.
     pub distro: Option<String>,
     /// "minikube", "kind", or "other".
     pub provider: String,
@@ -645,7 +645,7 @@ pub enum KubeLifecycleAction {
     Stop,
 }
 
-/// minikube cluster lifecycle from the app (Windows side or inside WSL).
+/// minikube cluster lifecycle from the app (on the host or inside WSL).
 #[derive(Debug, Clone, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct KubeLifecycleRequest {

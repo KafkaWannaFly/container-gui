@@ -8,7 +8,7 @@ export const KubeClusterSchema = z.object({
   id: z.string(),
   name: z.string(),
   endpoint: z.string(),
-  source: z.enum(["windows", "wsl"]),
+  source: z.enum(["host", "wsl"]),
   distro: z.string().nullable(),
   provider: z.string(),
   profile: z.string().nullable(),

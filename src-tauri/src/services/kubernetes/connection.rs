@@ -59,7 +59,7 @@ pub(super) async fn connect(
                 .and_then(|entry| entry.default_uid);
             repo.wsl(distro, uid)
         }
-        (Some(_), None) => repo.windows(),
+        (Some(_), None) => repo.host(),
         _ => None,
     })
     .await

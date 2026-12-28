@@ -1,4 +1,4 @@
-//! Host capability probes for the onboarding wizard: WSL, firmware
+//! Windows host probes: WSL, firmware
 //! virtualization, winget, and any Podman/Docker already present. Every probe
 //! degrades gracefully so a missing tool reports `None`/`false` instead of
 //! failing the whole report.
@@ -9,6 +9,8 @@ use std::time::Duration;
 use async_trait::async_trait;
 use futures_util::future::join_all;
 
+use super::{IEnvironmentService, is_managed_distro, parse_machines};
+use crate::error::AppResult;
 use crate::models::dto::{EnvironmentReportDto, PodmanMachineDto, WslDistroDto, WslReportDto};
 use crate::services::infrastructure::{IProcessRunner, ProcessOutput};
 
@@ -24,19 +26,8 @@ const POPULAR_FALLBACK: &[&str] = &["Ubuntu-24.04", "Debian"];
 /// Families the provisioner knows how to install into (apt/apk).
 const SUPPORTED_FAMILIES: &[&str] = &["ubuntu", "debian", "alpine"];
 
-/// Distros owned by other tools; installing into them would clash.
-pub fn is_managed_distro(name: &str) -> bool {
-    let lower = name.to_ascii_lowercase();
-    lower.starts_with("docker-desktop") || lower.starts_with("podman-machine")
-}
-
-#[async_trait]
-pub trait IEnvironmentService: Send + Sync {
-    async fn report(&self) -> EnvironmentReportDto;
-}
-
 #[derive(bon::Builder)]
-pub struct EnvironmentService {
+pub struct WindowsEnvironmentService {
     runner: Arc<dyn IProcessRunner>,
 }
 
@@ -45,8 +36,8 @@ fn args(values: &[&str]) -> Vec<String> {
 }
 
 #[async_trait]
-impl IEnvironmentService for EnvironmentService {
-    async fn report(&self) -> EnvironmentReportDto {
+impl IEnvironmentService for WindowsEnvironmentService {
+    async fn report(&self) -> AppResult<EnvironmentReportDto> {
         let (wsl, virtualization, winget, podman, docker) = tokio::join!(
             self.wsl(),
             self.virtualization(),
@@ -55,18 +46,18 @@ impl IEnvironmentService for EnvironmentService {
             self.docker(),
         );
         let (podman_version, podman_machines) = podman;
-        EnvironmentReportDto {
+        Ok(EnvironmentReportDto {
             wsl,
             virtualization,
             winget,
             podman_version,
             docker_version: docker,
             podman_machines,
-        }
+        })
     }
 }
 
-impl EnvironmentService {
+impl WindowsEnvironmentService {
     async fn probe(&self, program: &str, argv: &[&str]) -> Option<ProcessOutput> {
         // A missing tool and a failed launch both just mean "not available".
         self.runner.output(program, &args(argv)).await.ok()
@@ -142,29 +133,22 @@ impl EnvironmentService {
     }
 
     async fn virtualization(&self) -> Option<bool> {
-        #[cfg(windows)]
-        {
-            let out = self
-                .probe(
-                    "powershell.exe",
-                    &[
-                        "-NoProfile",
-                        "-Command",
-                        "(Get-CimInstance -ClassName Win32_ComputerSystem).HypervisorPresent",
-                    ],
-                )
-                .await?;
-            let text = out.stdout.trim().to_ascii_lowercase();
-            if text.contains("true") {
-                Some(true)
-            } else if text.contains("false") {
-                Some(false)
-            } else {
-                None
-            }
-        }
-        #[cfg(not(windows))]
-        {
+        let out = self
+            .probe(
+                "powershell.exe",
+                &[
+                    "-NoProfile",
+                    "-Command",
+                    "(Get-CimInstance -ClassName Win32_ComputerSystem).HypervisorPresent",
+                ],
+            )
+            .await?;
+        let text = out.stdout.trim().to_ascii_lowercase();
+        if text.contains("true") {
+            Some(true)
+        } else if text.contains("false") {
+            Some(false)
+        } else {
             None
         }
     }
@@ -291,34 +275,6 @@ pub fn parse_installables(text: &str) -> Vec<String> {
     names
 }
 
-/// Parse `podman machine list --format json` leniently: only name/running/
-/// rootless are needed, and field casing varies across Podman versions.
-pub fn parse_machines(text: &str) -> Vec<PodmanMachineDto> {
-    let Ok(serde_json::Value::Array(items)) = serde_json::from_str::<serde_json::Value>(text)
-    else {
-        return Vec::new();
-    };
-    items
-        .iter()
-        .filter_map(|item| {
-            let name = item.get("Name")?.as_str()?.to_string();
-            let running = item
-                .get("Running")
-                .and_then(|v| v.as_bool())
-                .unwrap_or(false);
-            let rootless = item
-                .get("Rootless")
-                .and_then(|v| v.as_bool())
-                .unwrap_or(true);
-            Some(PodmanMachineDto {
-                name,
-                running,
-                rootless,
-            })
-        })
-        .collect()
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -367,29 +323,5 @@ mod tests {
         assert_eq!(parse_default_version("Version par défaut : 2"), Some(2));
         assert_eq!(parse_default_version("默认版本：2"), Some(2));
         assert_eq!(parse_default_version("Default Distribution: Ubuntu"), None);
-    }
-
-    #[test]
-    fn managed_distros_are_recognized() {
-        assert!(is_managed_distro("docker-desktop"));
-        assert!(is_managed_distro("Docker-Desktop-data"));
-        assert!(is_managed_distro("podman-machine-default"));
-        assert!(!is_managed_distro("Ubuntu-26.04"));
-    }
-
-    #[test]
-    fn parses_podman_machines() {
-        let text = r#"[{"Name":"podman-machine-default","Running":true,"Rootless":true}]"#;
-        let machines = parse_machines(text);
-        assert_eq!(machines.len(), 1);
-        assert_eq!(machines[0].name, "podman-machine-default");
-        assert!(machines[0].running);
-        assert!(machines[0].rootless);
-    }
-
-    #[test]
-    fn malformed_machine_json_is_empty() {
-        assert!(parse_machines("not json").is_empty());
-        assert!(parse_machines("{}").is_empty());
     }
 }

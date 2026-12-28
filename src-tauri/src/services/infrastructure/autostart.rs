@@ -1,5 +1,5 @@
-//! Login autostart, backed by the autostart plugin (the Windows `Run`
-//! registry key). The registered command line carries `--tray` so login
+//! Login autostart, backed by the autostart plugin (Windows `Run`
+//! registry key, macOS LaunchAgent, Linux XDG autostart). The registered command line carries `--tray` so login
 //! launches start hidden in the system tray.
 
 use tauri::AppHandle;

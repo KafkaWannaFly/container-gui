@@ -8,6 +8,7 @@ use tauri::AppHandle;
 
 use super::AppState;
 use crate::ext::IntoArc;
+use crate::models::platform::HostPlatform;
 use crate::repositories::fs::{
     FsDockerContextRepository, FsKubeconfigRepository, docker_contexts, kubeconfig,
 };
@@ -30,7 +31,10 @@ use crate::services::connection::ConnectionService;
 use crate::services::container::ContainerService;
 use crate::services::engine::IEngineConnector;
 use crate::services::engine::docker::DockerConnector;
-use crate::services::environment::{EnvironmentService, IEnvironmentService};
+use crate::services::environment::{
+    IEnvironmentService, LinuxEnvironmentService, MacosEnvironmentService,
+    WindowsEnvironmentService,
+};
 use crate::services::exec::ExecService;
 use crate::services::files::FilesService;
 use crate::services::image::ImageService;
@@ -41,7 +45,10 @@ use crate::services::infrastructure::{
 };
 use crate::services::kubernetes::{IKubernetesService, KubeApi, KubernetesService};
 use crate::services::metrics::{self, IMetricsService, MetricsService};
-use crate::services::provision::{IProvisionService, ProvisionService};
+use crate::services::provision::{
+    IEngineInstaller, IProvisionService, LinuxEngineInstaller, MacosEngineInstaller,
+    ProvisionService, WindowsEngineInstaller,
+};
 use crate::services::session::{EngineSession, IEngineSession};
 use crate::services::stream::StreamService;
 use crate::services::system::SystemService;
@@ -130,10 +137,20 @@ pub async fn build(app: &AppHandle, data_dir: &Path) -> Composition {
         .build()
         .await
         .into_arc();
-    let environment: Arc<dyn IEnvironmentService> = EnvironmentService::builder()
-        .runner(process_runner.clone())
-        .build()
-        .into_arc();
+    let platform = HostPlatform::current();
+    let environment: Arc<dyn IEnvironmentService> = match platform {
+        HostPlatform::Windows => WindowsEnvironmentService::builder()
+            .runner(process_runner.clone())
+            .build()
+            .into_arc(),
+        HostPlatform::Macos => MacosEnvironmentService::builder().build().into_arc(),
+        HostPlatform::Linux => LinuxEnvironmentService::builder().build().into_arc(),
+    };
+    let installer: Arc<dyn IEngineInstaller> = match platform {
+        HostPlatform::Windows => WindowsEngineInstaller::builder().build().into_arc(),
+        HostPlatform::Macos => MacosEngineInstaller::builder().build().into_arc(),
+        HostPlatform::Linux => LinuxEngineInstaller::builder().build().into_arc(),
+    };
     let kubernetes: Arc<dyn IKubernetesService> = KubernetesService::builder()
         .runner(process_runner.clone())
         .streams(streams.clone())
@@ -152,6 +169,7 @@ pub async fn build(app: &AppHandle, data_dir: &Path) -> Composition {
         .build()
         .into_arc();
     let provision: Arc<dyn IProvisionService> = ProvisionService::builder()
+        .installer(installer)
         .runner(process_runner)
         .downloader(downloader)
         .session(session.clone())

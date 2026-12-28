@@ -10,12 +10,13 @@ import {
   StopOutlined,
 } from "../../../components/icons";
 import { useClusterSwitcher } from "../../../hooks/useClusterSwitcher";
+import { hostPlatformName } from "../../../lib/platform";
 import { useClusterLifecycleStore } from "../../../stores/clusterLifecycleStore";
 import { useKubernetesStore } from "../../../stores/kubernetesStore";
 import type { KubeCluster } from "../../../types/kubernetes";
 
 const sourceLabel = (item: KubeCluster | null) =>
-  item?.source === "wsl" ? `WSL · ${item.distro}` : item ? "Windows" : null;
+  item?.source === "wsl" ? `WSL · ${item.distro}` : item ? hostPlatformName() : null;
 
 interface ClusterStatusRowProps {
   selectedEndpoint: string;

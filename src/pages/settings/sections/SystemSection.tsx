@@ -48,7 +48,7 @@ export default function SystemSection() {
           <div>
             <div style={{ color: "var(--bone)" }}>At system startup</div>
             <div className="dim" style={{ fontSize: 12 }}>
-              Launch automatically when you sign in to Windows, hidden in the tray.
+              Launch automatically when you sign in to your computer, hidden in the tray.
             </div>
           </div>
           <Select

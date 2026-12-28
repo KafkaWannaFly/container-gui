@@ -1,8 +1,8 @@
 {
-  "id": "windows:minikube",
+  "id": "host:minikube",
   "name": "minikube",
   "endpoint": "https://127.0.0.1:6443",
-  "source": "windows",
+  "source": "host",
   "distro": null,
   "provider": "minikube",
   "profile": "minikube"

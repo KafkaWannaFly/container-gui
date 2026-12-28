@@ -1,5 +1,5 @@
 //! Cluster discovery and lifecycle. Discovery reads kubeconfig documents
-//! through the repository (Windows side and `\\wsl.localhost`) and walks them
+//! through the repository (host and `\\wsl.localhost`) and walks them
 //! with the kube crate's types; probes build a real `kube::Client`, so TLS,
 //! client certificates and auth plugins behave exactly as kubectl would.
 //! Lifecycle still runs the minikube CLI — no library provisions clusters —
@@ -46,8 +46,8 @@ pub struct KubernetesService {
 impl IKubernetesService for KubernetesService {
     async fn clusters(&self, include_wsl: bool) -> Vec<KubeClusterDto> {
         let repo = self.kubeconfigs.clone();
-        let windows = tokio::task::spawn_blocking(move || {
-            let kubeconfig = repo.windows();
+        let host = tokio::task::spawn_blocking(move || {
+            let kubeconfig = repo.host();
             let profiles = repo.minikube_profiles(None, None);
             side_clusters(kubeconfig.as_ref(), &profiles, None)
         })
@@ -76,7 +76,7 @@ impl IKubernetesService for KubernetesService {
         } else {
             Vec::new()
         };
-        let mut all = windows;
+        let mut all = host;
         for result in wsl {
             match result {
                 Ok(clusters) => all.extend(clusters),
@@ -288,7 +288,7 @@ impl IEventSink<ProcessLineDto> for LineAdapter {
     }
 }
 
-/// Run `program args…` on the Windows side, or inside a distro through a
+/// Run `program args…` on the host, or inside a distro through a
 /// login shell (so `~/.local/bin` installs are on PATH).
 fn wrap_for_distro(
     distro: Option<&str>,
@@ -365,11 +365,11 @@ fn side_clusters(
     let source = if distro.is_some() {
         KubeSource::Wsl
     } else {
-        KubeSource::Windows
+        KubeSource::Host
     };
     let id = |name: &str| match distro {
         Some(distro) => format!("wsl:{distro}:{name}"),
-        None => format!("windows:{name}"),
+        None => format!("host:{name}"),
     };
     let mut entries: Vec<KubeClusterDto> = Vec::new();
     if let Some(kubeconfig) = kubeconfig {
@@ -423,7 +423,7 @@ fn side_clusters(
 }
 
 /// A stopped profile has no endpoint of its own; borrow one from a
-/// same-named context on another side (e.g. a Windows kubeconfig pointing
+/// same-named context on another side (e.g. a host kubeconfig pointing
 /// at the WSL cluster) — but only when that name maps to a single endpoint.
 fn borrow_endpoints(clusters: &mut [KubeClusterDto]) {
     let mut known: std::collections::HashMap<String, String> = std::collections::HashMap::new();
@@ -447,7 +447,7 @@ fn borrow_endpoints(clusters: &mut [KubeClusterDto]) {
     }
 }
 
-/// The same endpoint can be known on both sides (a Windows kubeconfig
+/// The same endpoint can be known on both sides (a host kubeconfig
 /// pointing at a WSL cluster). Keep one entry per endpoint, preferring the
 /// side that can start/stop it, then the WSL side. Entries without an
 /// endpoint are kept per identity.
@@ -500,7 +500,7 @@ mod tests {
     /// In-memory repository: the same documents on both sides. Records the
     /// uids it was asked to read as, so tests can assert user pairing.
     struct FakeRepo {
-        windows: Option<Kubeconfig>,
+        host: Option<Kubeconfig>,
         wsl: Option<Kubeconfig>,
         profiles: Vec<String>,
         seen_uids: Mutex<Vec<Option<u32>>>,
@@ -509,7 +509,7 @@ mod tests {
     impl FakeRepo {
         fn new() -> Self {
             Self {
-                windows: Some(kubeconfig()),
+                host: Some(kubeconfig()),
                 wsl: Some(kubeconfig()),
                 profiles: vec!["minikube".to_string()],
                 seen_uids: Mutex::new(Vec::new()),
@@ -518,8 +518,8 @@ mod tests {
     }
 
     impl IKubeconfigRepository for FakeRepo {
-        fn windows(&self) -> Option<Kubeconfig> {
-            self.windows.clone()
+        fn host(&self) -> Option<Kubeconfig> {
+            self.host.clone()
         }
         fn wsl(&self, _distro: &str, default_uid: Option<u32>) -> Option<Kubeconfig> {
             self.seen_uids.lock().unwrap().push(default_uid);
@@ -880,7 +880,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn scan_without_wsl_stays_on_the_windows_side() {
+    async fn scan_without_wsl_stays_on_the_host() {
         let repo = Arc::new(FakeRepo::new());
         let service = KubernetesService::builder()
             .runner(Arc::new(FakeRunner {
@@ -895,7 +895,7 @@ mod tests {
         // No WSL read happened, so nothing was booted through the share.
         assert!(repo.seen_uids.lock().unwrap().is_empty());
         assert_eq!(clusters.len(), 2);
-        assert!(clusters.iter().all(|c| c.source == KubeSource::Windows));
+        assert!(clusters.iter().all(|c| c.source == KubeSource::Host));
     }
 
     #[tokio::test]
@@ -945,7 +945,7 @@ mod tests {
         let endpoint = version_server();
         let yaml = KUBECONFIG.replace("https://127.0.0.1:18443", &endpoint);
         let repo = FakeRepo {
-            windows: Kubeconfig::from_yaml(&yaml).ok(),
+            host: Kubeconfig::from_yaml(&yaml).ok(),
             ..FakeRepo::new()
         };
         let (service, _) = service(repo, Some(0));

@@ -15,6 +15,7 @@ import {
 import { createPortal } from "react-dom";
 import whale from "../assets/whale.png";
 import { useSearchHotkey } from "../hooks/useSearchHotkey";
+import { modKey } from "../lib/platform";
 import { CopyOutlined, MoreOutlined } from "./icons";
 
 export const STATE_COLORS: Record<string, string> = {
@@ -141,7 +142,7 @@ export function Mono({ children }: { children: ReactNode }) {
   return <span className="mono">{children}</span>;
 }
 
-export function ShortcutBadge({ children = "Ctrl + F" }: { children?: ReactNode }) {
+export function ShortcutBadge({ children = `${modKey()} + F` }: { children?: ReactNode }) {
   return <kbd className="kbd">{children}</kbd>;
 }
 

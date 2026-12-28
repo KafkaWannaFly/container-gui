@@ -774,12 +774,12 @@ fn collect_all_fixtures() -> FixtureCollector {
     /* ------------------------------ kubernetes ---------------------------- */
 
     c.push(
-        "KubeCluster.windows",
+        "KubeCluster.host",
         &KubeClusterDto {
-            id: "windows:minikube".into(),
+            id: "host:minikube".into(),
             name: "minikube".into(),
             endpoint: "https://127.0.0.1:6443".into(),
-            source: KubeSource::Windows,
+            source: KubeSource::Host,
             distro: None,
             provider: "minikube".into(),
             profile: Some("minikube".into()),
