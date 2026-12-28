@@ -36,10 +36,12 @@ jobs:
               - 'vite.config.ts'
               - 'vitest.config.ts'
               - 'test-data/ipc/**'
+              - 'e2e/**'
               - 'tsconfig*.json'
               - '.github/workflows/ci.yml'
             backend:
               - 'src-tauri/**'
+              - 'test-data/ipc/**'
               - '.github/workflows/ci.yml'
 
   frontend:

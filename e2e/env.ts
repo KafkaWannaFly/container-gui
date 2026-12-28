@@ -20,12 +20,19 @@ export const K8S_PROFILE = process.env.K8S_PROFILE ?? "minikube";
 
 export type K8sRunner = "windows" | "wsl";
 
+export interface DockerTarget {
+  daemonId: string;
+  composeViaWsl: boolean;
+}
+
 export interface RuntimeState {
   pid?: number;
   cdpUrl?: string;
   fixtureStarted?: boolean;
+  dockerTarget?: DockerTarget;
   k8sFixtureStarted?: boolean;
   k8sRunner?: K8sRunner;
+  k8sServer?: string;
 }
 
 export function writeRuntimeState(state: RuntimeState): void {

@@ -1,19 +1,28 @@
 import { execFileSync, spawn } from "node:child_process";
 import fs from "node:fs";
+import { resetDockerFixture, resolveDockerTarget } from "./docker.ts";
 import {
   APP_EXE,
   CDP_PORT,
   CDP_URL,
+  clearRuntimeState,
   E2E_K8S,
   E2E_TARGET_DIR,
   type K8sRunner,
   REPO_ROOT,
+  type RuntimeState,
   SKIP_BUILD,
   SKIP_FIXTURE,
   TAURI_E2E_CONFIG,
   writeRuntimeState,
 } from "./env.ts";
-import { applyK8sFixtures, deleteK8sFixtures, ensureK8sCluster, waitForK8sFixtures } from "./k8s.ts";
+import {
+  applyK8sFixtures,
+  clusterServer,
+  deleteK8sFixtures,
+  ensureK8sCluster,
+  waitForK8sFixtures,
+} from "./k8s.ts";
 
 const EXPECTED_RUNNING = [
   "cgui-sample-bare",
@@ -24,25 +33,16 @@ const EXPECTED_RUNNING = [
   "container-gui-api-1",
 ];
 
-function runSync(
-  cmd: string,
-  args: string[],
-  opts: { ignoreError?: boolean; env?: NodeJS.ProcessEnv } = {},
-): string {
+function runSync(cmd: string, args: string[], opts: { env?: NodeJS.ProcessEnv } = {}): string {
   const isWin = process.platform === "win32";
   const file = isWin && cmd === "pnpm" ? "cmd.exe" : cmd;
   const finalArgs = isWin && cmd === "pnpm" ? ["/c", "pnpm", ...args] : args;
-  try {
-    return execFileSync(file, finalArgs, {
-      cwd: REPO_ROOT,
-      stdio: opts.ignoreError ? "pipe" : "inherit",
-      encoding: "utf8",
-      ...(opts.env ? { env: opts.env } : {}),
-    });
-  } catch (err) {
-    if (opts.ignoreError) return "";
-    throw err;
-  }
+  return execFileSync(file, finalArgs, {
+    cwd: REPO_ROOT,
+    stdio: "inherit",
+    encoding: "utf8",
+    ...(opts.env ? { env: opts.env } : {}),
+  });
 }
 
 function captureSync(cmd: string, args: string[]): string {
@@ -53,47 +53,6 @@ function captureSync(cmd: string, args: string[]): string {
   }).trim();
 }
 
-function isWslDockerEngine(): boolean {
-  if (process.platform !== "win32") return false;
-  try {
-    const os = captureSync("docker", ["info", "--format", "{{.OperatingSystem}}"]);
-    if (/docker desktop/i.test(os)) return false;
-    const host = captureSync("docker", ["context", "inspect", "--format", "{{.Endpoints.docker.Host}}"]);
-    return host.startsWith("tcp://");
-  } catch {
-    return false;
-  }
-}
-
-function startFixture(): void {
-  if (!isWslDockerEngine()) {
-    console.log("[e2e] Resetting Docker fixture (make down && make up)...");
-    runSync("make", ["down"], { ignoreError: true });
-    runSync("make", ["up"]);
-    return;
-  }
-
-  // On a WSL backend-only Docker engine (tcp://), Windows `docker compose` passes
-  // C:\... bind-mount paths that the Linux daemon rejects. Run compose via wsl.exe
-  // so bind mounts resolve to /mnt/... paths.
-  console.log("[e2e] WSL Docker engine detected; resetting fixture via wsl.exe...");
-  runSync("make", ["down"], { ignoreError: true });
-  runSync("docker", ["network", "create", "cgui-edge"], { ignoreError: true });
-  runSync("docker", ["run", "-d", "--name", "cgui-sample-bare", "alpine", "sleep", "infinity"]);
-  runSync("wsl.exe", [
-    "--cd",
-    REPO_ROOT,
-    "--",
-    "docker",
-    "compose",
-    "--env-file",
-    "test-data/compose/.env",
-    "-f",
-    "test-data/compose/compose.yaml",
-    "up",
-    "-d",
-  ]);
-}
 function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
@@ -152,10 +111,17 @@ export default async function globalSetup(): Promise<void> {
     );
   }
 
-  // 1b. When E2E_K8S=1, verify Kubernetes cluster reachability before building.
+  // A state file left by an interrupted run must not drive this run's teardown.
+  clearRuntimeState();
+  const state: RuntimeState = {};
+
+  // 1b. Verify the fixture targets before building, so a wrong one fails fast.
+  const dockerTarget = SKIP_FIXTURE ? undefined : resolveDockerTarget();
   let k8sRunner: K8sRunner | undefined;
   if (E2E_K8S) {
     k8sRunner = ensureK8sCluster();
+    state.k8sRunner = k8sRunner;
+    state.k8sServer = clusterServer(k8sRunner);
   }
 
   // 2. Build debug Tauri binary with isolated E2E config and target dir (unless skipped).
@@ -173,14 +139,16 @@ export default async function globalSetup(): Promise<void> {
   }
 
   // 3. Reset and start the Docker fixture.
-  let fixtureStarted = false;
-  let k8sFixtureStarted = false;
-  if (SKIP_FIXTURE) {
+  if (!dockerTarget) {
     console.log("[e2e] E2E_SKIP_FIXTURE=1: reusing existing Docker fixture.");
   } else {
-    writeRuntimeState({ fixtureStarted: true, ...(k8sRunner ? { k8sRunner } : {}) });
-    fixtureStarted = true;
-    startFixture();
+    state.fixtureStarted = true;
+    state.dockerTarget = dockerTarget;
+    writeRuntimeState(state);
+    console.log(
+      `[e2e] Resetting Docker fixture${dockerTarget.composeViaWsl ? " (compose via wsl.exe)" : ""}...`,
+    );
+    resetDockerFixture(dockerTarget);
   }
   await waitForFixtureContainers();
   console.log("[e2e] Fixture containers are running.");
@@ -190,9 +158,9 @@ export default async function globalSetup(): Promise<void> {
     if (SKIP_FIXTURE) {
       console.log("[e2e] E2E_SKIP_FIXTURE=1: reusing existing Kubernetes fixtures.");
     } else {
-      k8sFixtureStarted = true;
-      writeRuntimeState({ fixtureStarted, k8sFixtureStarted, k8sRunner });
-      console.log("[e2e] Resetting Kubernetes fixtures (k8s-down && k8s-up)...");
+      state.k8sFixtureStarted = true;
+      writeRuntimeState(state);
+      console.log("[e2e] Resetting Kubernetes fixtures (delete, then apply)...");
       await deleteK8sFixtures(k8sRunner, true);
       applyK8sFixtures(k8sRunner);
     }
@@ -223,13 +191,7 @@ export default async function globalSetup(): Promise<void> {
     throw new Error("Failed to launch container-gui.exe (no PID returned).");
   }
 
-  writeRuntimeState({
-    pid: child.pid,
-    cdpUrl: CDP_URL,
-    fixtureStarted,
-    ...(k8sFixtureStarted ? { k8sFixtureStarted } : {}),
-    ...(k8sRunner ? { k8sRunner } : {}),
-  });
+  writeRuntimeState({ ...state, pid: child.pid, cdpUrl: CDP_URL });
 
   try {
     await waitForCdp();

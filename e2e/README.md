@@ -34,23 +34,23 @@ What happens:
 
 1. **Global setup (`e2e/global-setup.ts`)**:
    - Checks that `docker info` succeeds.
-   - When `E2E_K8S=1`, checks `kubectl`/cluster reachability (refreshing context via `make k8s-context` or WSL `minikube update-context`), fails fast if unreachable, resets and applies the Kubernetes fixtures (`test-data/k8s`), and waits for fixture Deployments and Pods to be ready.
+   - When `E2E_K8S=1`, looks for a reachable `K8S_PROFILE` context whose node carries the `minikube.k8s.io/name` label (Windows `kubectl` after `make k8s-context`, then WSL after `minikube update-context`), pins every `kubectl` call to it, fails fast if neither has it, resets and applies the Kubernetes fixtures (`test-data/k8s`), and waits for fixture Deployments and Pods to be ready.
    - Builds a debug Tauri binary with `e2e/tauri.e2e.conf.json` (`pnpm tauri build --debug --no-bundle --config e2e/tauri.e2e.conf.json`), which embeds `dist/` and uses a separate identifier (`com.containergui.desktop.e2e`) so your real app data is untouched.
-   - Resets and starts the Docker fixture (`make down` then `make up`) and waits until the fixture containers are running.
+   - Resets and starts the Docker fixture (`make down` then `make up`) and waits until the fixture containers are running. Before removing anything it verifies the target: a non-socket Docker endpoint is only accepted when `wsl.exe -- docker` reaches the same daemon ID.
    - Launches `src-tauri/target/e2e/debug/container-gui.exe` with `WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS=--remote-debugging-port=<port>` and waits for `http://127.0.0.1:<port>/json/version`.
 2. **Specs (`e2e/*.spec.ts`)**:
    - Connect to WebView2 over CDP (`workers: 1`, sequential) and exercise the app UI against live Docker data (and Kubernetes data when `E2E_K8S=1`).
    - Without `E2E_K8S=1`, `06-kubernetes*.spec.ts` files are not collected and no `kubectl`/`minikube` commands run.
 3. **Global teardown (`e2e/global-teardown.ts`)**:
    - Stops only the launched app process tree (`taskkill /PID <pid> /T /F`).
-   - Tears down the Docker fixture (`make down`), and when `E2E_K8S=1`, tears down the Kubernetes fixture namespaces (`k8s-down`).
+   - Tears down the Docker fixture (`make down`) after re-checking the daemon ID, and when `E2E_K8S=1`, deletes the Kubernetes fixture namespaces from the verified minikube context.
 
 ## Environment variables
 
 | Variable             | Default    | Effect                                                                                                            |
 | -------------------- | ---------- | ----------------------------------------------------------------------------------------------------------------- |
 | `E2E_K8S=1`          | unset      | Opt in to Kubernetes setup, teardown, and `06-kubernetes*.spec.ts` specs (set automatically by `make e2e-k8s`).   |
-| `K8S_PROFILE`        | `minikube` | Minikube profile name passed to `update-context` when `E2E_K8S=1`.                                                |
+| `K8S_PROFILE`        | `minikube` | Minikube profile (and context) name the Kubernetes suite is restricted to when `E2E_K8S=1`.                       |
 | `E2E_SKIP_BUILD=1`   | unset      | Skip `pnpm tauri build --debug --no-bundle` when `src-tauri/target/e2e/debug/container-gui.exe` is already fresh. |
 | `E2E_KEEP_FIXTURE=1` | unset      | Skip `make down` (and `k8s-down`) during teardown so fixtures stay up for inspection or fast reruns.              |
 | `E2E_SKIP_FIXTURE=1` | unset      | Skip fixture reset/apply in setup and teardown (reuses already-running Docker and Kubernetes fixtures).           |
@@ -75,6 +75,8 @@ make e2e-k8s
   - When minikube runs inside WSL, its published API server port changes on every start, leaving Windows `~/.kube/config` pointing at the old port.
   - Ensure minikube is running (`wsl.exe -- minikube status -p minikube`, or start it with `wsl.exe -- minikube start -p minikube`).
   - Refresh the context with `make k8s-context` (or `wsl.exe -- minikube update-context -p minikube` if the profile lives in WSL).
+- **`Refusing to touch Docker fixtures`**:
+  - Windows `docker` and `wsl.exe -- docker` point at different engines. Compare `docker info --format '{{.ID}}'` on both sides and switch to a local context.
 - **Fixture containers fail to start**:
   - Check for port conflicts on `18080`, `18443`, or `18025` (used by `test-data/compose/compose.yaml`), or run `make down` and retry.
 - **Reports & traces**:

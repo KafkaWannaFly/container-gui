@@ -39,15 +39,42 @@ function execSafe(
   }
 }
 
+/** Runs kubectl pinned to the minikube profile's context, never the current one. */
 export function runKubectl(
   runner: K8sRunner,
   args: string[],
   opts: { ignoreError?: boolean; inherit?: boolean } = {},
 ): { ok: boolean; stdout: string; stderr: string } {
+  const pinned = ["--context", K8S_PROFILE, ...args];
   if (runner === "wsl") {
-    return execSafe("wsl.exe", ["--cd", REPO_ROOT, "--", "kubectl", ...args], opts);
+    return execSafe("wsl.exe", ["--cd", REPO_ROOT, "--", "kubectl", ...pinned], opts);
   }
-  return execSafe("kubectl", args, opts);
+  return execSafe("kubectl", pinned, opts);
+}
+
+/** A context name alone proves nothing; minikube labels its own nodes with the profile. */
+function isProfileCluster(runner: K8sRunner): boolean {
+  const res = runKubectl(
+    runner,
+    ["get", "nodes", "-l", `minikube.k8s.io/name=${K8S_PROFILE}`, "-o", "name", "--request-timeout=5s"],
+    { ignoreError: true },
+  );
+  return res.ok && res.stdout !== "";
+}
+
+function assertProfileCluster(runner: K8sRunner): void {
+  if (!isProfileCluster(runner)) {
+    throw new Error(
+      `Refusing to touch Kubernetes fixtures: context "${K8S_PROFILE}" is not the reachable minikube profile.`,
+    );
+  }
+}
+
+export function clusterServer(runner: K8sRunner): string {
+  // JSON, not jsonpath: `wsl.exe --` goes through the login shell, and zsh globs `[0]`.
+  const { stdout } = runKubectl(runner, ["config", "view", "--minify", "-o", "json"]);
+  const config = JSON.parse(stdout) as { clusters?: Array<{ cluster?: { server?: string } }> };
+  return config.clusters?.[0]?.cluster?.server ?? "";
 }
 
 export function captureKubectl(args: string[]): string {
@@ -57,7 +84,7 @@ export function captureKubectl(args: string[]): string {
 }
 
 /**
- * Verifies kubectl/minikube availability and cluster reachability.
+ * Finds the kubectl that reaches the minikube profile `K8S_PROFILE`.
  * Tries Windows kubeconfig first (`make k8s-context`), then falls back to WSL
  * when minikube runs inside WSL with its own kubeconfig.
  */
@@ -66,10 +93,7 @@ export function ensureK8sCluster(): K8sRunner {
   const winKubectl = execSafe("kubectl", ["version", "--client"], { ignoreError: true });
   if (winKubectl.ok) {
     execSafe("make", ["k8s-context", `K8S_PROFILE=${K8S_PROFILE}`], { ignoreError: true });
-    const winCluster = runKubectl("windows", ["cluster-info", "--request-timeout=5s"], {
-      ignoreError: true,
-    });
-    if (winCluster.ok) {
+    if (isProfileCluster("windows")) {
       console.log("[e2e] Kubernetes cluster reachable via Windows kubectl.");
       return "windows";
     }
@@ -84,10 +108,7 @@ export function ensureK8sCluster(): K8sRunner {
       execSafe("wsl.exe", ["--", "minikube", "update-context", "-p", K8S_PROFILE], {
         ignoreError: true,
       });
-      const wslCluster = runKubectl("wsl", ["cluster-info", "--request-timeout=5s"], {
-        ignoreError: true,
-      });
-      if (wslCluster.ok) {
+      if (isProfileCluster("wsl")) {
         console.log("[e2e] Kubernetes cluster reachable via WSL kubectl.");
         return "wsl";
       }
@@ -102,15 +123,12 @@ export function ensureK8sCluster(): K8sRunner {
 }
 
 export async function deleteK8sFixtures(runner: K8sRunner, waitForDelete: boolean): Promise<void> {
-  if (runner === "windows") {
-    execSafe("make", ["k8s-down"], { ignoreError: true });
-  } else {
-    runKubectl(
-      "wsl",
-      ["delete", "namespace", ...K8S_FIXTURE_NAMESPACES, "--ignore-not-found", "--wait=false"],
-      { ignoreError: true },
-    );
-  }
+  assertProfileCluster(runner);
+  runKubectl(
+    runner,
+    ["delete", "namespace", ...K8S_FIXTURE_NAMESPACES, "--ignore-not-found", "--wait=false"],
+    { ignoreError: true },
+  );
 
   if (!waitForDelete) return;
 
@@ -137,11 +155,8 @@ export async function deleteK8sFixtures(runner: K8sRunner, waitForDelete: boolea
 }
 
 export function applyK8sFixtures(runner: K8sRunner): void {
-  if (runner === "windows") {
-    execSafe("make", ["k8s-up"], { inherit: true });
-  } else {
-    runKubectl("wsl", ["apply", "-f", "test-data/k8s"], { inherit: true });
-  }
+  assertProfileCluster(runner);
+  runKubectl(runner, ["apply", "-f", "test-data/k8s"], { inherit: true });
 }
 
 const EXPECTED_DEPLOYMENTS: Array<{ namespace: string; name: string }> = [
@@ -194,18 +209,17 @@ export function waitForK8sFixtures(runner: K8sRunner, timeoutSeconds = 120): voi
 }
 
 /**
- * Navigates to Kubernetes and ensures a reachable cluster is selected in the
- * status bar drop-up (triggering the WSL scan on a fresh E2E install if needed).
+ * Navigates to Kubernetes and ensures the status bar cluster drop-up has the
+ * same cluster selected that the fixtures were applied to (triggering the WSL
+ * scan on a fresh E2E install if needed). Specs mutate it, so no other
+ * reachable cluster will do.
  */
 export async function ensureKubeConnected(page: Page): Promise<void> {
+  const server = readRuntimeState()?.k8sServer;
+  if (!server) throw new Error("Global setup recorded no Kubernetes server.");
+
   await navigateToSection(page, "Kubernetes");
   await expect(page.locator(".k8s-page")).toBeVisible({ timeout: 15_000 });
-
-  // Fast path: workspace already loaded and connected.
-  const workspace = page.locator(".k8s-workspace");
-  if (await workspace.isVisible()) {
-    return;
-  }
 
   // Open the status bar cluster drop-up. Opening it calls `markWslScanned()`
   // and probes every discovered cluster (Windows + WSL).
@@ -216,31 +230,24 @@ export async function ensureKubeConnected(page: Page): Promise<void> {
   const dropup = page.locator(".endpoint-dropup");
   await expect(dropup).toBeVisible({ timeout: 15_000 });
 
-  // Check if the currently selected cluster is already reachable.
-  const headerReachable = dropup.locator(".endpoint-dropup-header [title='Reachable']");
-  if (await headerReachable.isVisible()) {
+  const header = dropup.locator(".endpoint-dropup-header");
+  const selected =
+    (await header.getByText(K8S_PROFILE, { exact: true }).isVisible()) &&
+    (await header.getByText(server, { exact: true }).isVisible());
+
+  if (selected) {
+    await expect(header.locator("[title='Reachable']")).toBeVisible({ timeout: 30_000 });
     await page.keyboard.press("Escape");
-    await expect(workspace).toBeVisible({ timeout: 25_000 });
-    return;
-  }
-
-  // Otherwise wait for a reachable cluster menu item (preferring K8S_PROFILE, e.g. minikube).
-  const reachableProfile = dropup
-    .locator(".ant-dropdown-menu-item", { has: page.locator("[title='Reachable']") })
-    .filter({ hasText: K8S_PROFILE })
-    .first();
-  const anyReachable = dropup
-    .locator(".ant-dropdown-menu-item", { has: page.locator("[title='Reachable']") })
-    .first();
-
-  await expect(anyReachable).toBeVisible({ timeout: 30_000 });
-  if (await reachableProfile.isVisible()) {
-    await reachableProfile.click();
   } else {
-    await anyReachable.click();
+    const item = dropup
+      .locator(".ant-dropdown-menu-item", { has: page.locator("[title='Reachable']") })
+      .filter({ has: page.getByText(K8S_PROFILE, { exact: true }) })
+      .filter({ has: page.getByText(server, { exact: true }) });
+    await expect(item).toBeVisible({ timeout: 30_000 });
+    await item.click();
   }
 
-  await expect(workspace).toBeVisible({ timeout: 25_000 });
+  await expect(page.locator(".k8s-workspace")).toBeVisible({ timeout: 25_000 });
   await expect(page.getByText("Snapshot unavailable")).toBeHidden();
 }
 

@@ -1,5 +1,6 @@
 import { execFileSync } from "node:child_process";
-import { clearRuntimeState, KEEP_FIXTURE, readRuntimeState, REPO_ROOT, SKIP_FIXTURE } from "./env.ts";
+import { removeDockerFixture } from "./docker.ts";
+import { clearRuntimeState, KEEP_FIXTURE, readRuntimeState, SKIP_FIXTURE } from "./env.ts";
 import { deleteK8sFixtures } from "./k8s.ts";
 
 export default async function globalTeardown(): Promise<void> {
@@ -17,13 +18,11 @@ export default async function globalTeardown(): Promise<void> {
   if (state?.fixtureStarted && !KEEP_FIXTURE && !SKIP_FIXTURE) {
     console.log("[e2e] Tearing down Docker fixture (make down)...");
     try {
-      execFileSync("make", ["down"], {
-        cwd: REPO_ROOT,
-        stdio: "inherit",
-      });
+      if (!state.dockerTarget) throw new Error("No verified Docker target was recorded.");
+      removeDockerFixture(state.dockerTarget);
     } catch (err) {
       console.warn(
-        `[e2e] Warning: make down exited with error: ${err instanceof Error ? err.message : String(err)}`,
+        `[e2e] Warning: Docker fixture teardown exited with error: ${err instanceof Error ? err.message : String(err)}`,
       );
     }
   } else if (state?.fixtureStarted) {
