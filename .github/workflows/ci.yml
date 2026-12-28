@@ -32,6 +32,7 @@ jobs:
               - 'index.html'
               - 'package.json'
               - 'pnpm-lock.yaml'
+              - '.node-version'
               - 'vite.config.ts'
               - 'tsconfig*.json'
               - '.github/workflows/ci.yml'
@@ -56,7 +57,7 @@ jobs:
       - name: Set up Node.js
         uses: actions/setup-node@v7
         with:
-          node-version: 24
+          node-version-file: .node-version
           cache: pnpm
 
       - name: Install frontend dependencies
@@ -110,7 +111,7 @@ jobs:
       - name: Set up Node.js
         uses: actions/setup-node@v7
         with:
-          node-version: 24
+          node-version-file: .node-version
           cache: pnpm
 
       - name: Install frontend dependencies
