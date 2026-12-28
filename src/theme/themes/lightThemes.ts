@@ -1,0 +1,275 @@
+import { buildAntdTheme } from "../buildAntdTheme";
+import type { AppTheme, ThemePalette } from "../types";
+
+const continuousCommercePalette: ThemePalette = {
+  void: "#f3f5f7",
+  carbon: "#ffffff",
+  obsidian: "#eaeded",
+  graphite: "#d5dbdb",
+  smoke: "#aeb6bf",
+  ash: "#687078",
+  fog: "#414d5c",
+  mist: "#232f3e",
+  bone: "#161e2d",
+  paper: "#0f141a",
+  lime: "#ff9900",
+  green: "#008000",
+  coral: "#d13212",
+  teal: "#00a8e1",
+  violet: "#527fff",
+  lav: "#8c6eff",
+  amber: "#d49b00",
+};
+
+/**
+ * Continuous Commerce theme (prototypes/Compra Contínua.md:
+ * Retail Orange #FF9900, Dark Slate #232F3E, Teal #00A8E1, 3px radius).
+ */
+export const continuousCommerceTheme: AppTheme = {
+  id: "continuous-commerce",
+  name: "Compra Contínua",
+  description: "Trustworthy retail workspace with warm orange & slate navy",
+  mode: "light",
+  palette: continuousCommercePalette,
+  swatches: ["#ff9900", "#232f3e", "#00a8e1"],
+  antd: buildAntdTheme("light", continuousCommercePalette, {
+    primaryText: "#232f3e",
+    buttonRadius: 3,
+    cardRadius: 4,
+    buttonWeight: 600,
+  }),
+};
+
+const flatDesignPalette: ThemePalette = {
+  void: "#f8f9fa",
+  carbon: "#ffffff",
+  obsidian: "#eef1f4",
+  graphite: "#dee2e6",
+  smoke: "#adb5bd",
+  ash: "#6c757d",
+  fog: "#495057",
+  mist: "#343a40",
+  bone: "#212529",
+  paper: "#16191c",
+  lime: "#007bff",
+  green: "#28a745",
+  coral: "#dc3545",
+  teal: "#17a2b8",
+  violet: "#6610f2",
+  lav: "#6f42c1",
+  amber: "#d99b00",
+};
+
+/**
+ * Corporate Flat Design theme (prototypes/Flat Design.md:
+ * Corporate Blue #007BFF, Dark Grey #343A40, Light Grey #F8F9FA, 4px radius).
+ */
+export const flatDesignTheme: AppTheme = {
+  id: "flat-design",
+  name: "Flat Design",
+  description: "Clean corporate geometry with solid semantic colors",
+  mode: "light",
+  palette: flatDesignPalette,
+  swatches: ["#007bff", "#28a745", "#ffc107"],
+  antd: buildAntdTheme("light", flatDesignPalette, {
+    primaryText: "#ffffff",
+    buttonRadius: 4,
+    cardRadius: 4,
+    buttonWeight: 600,
+  }),
+};
+
+const swissMinimalPalette: ThemePalette = {
+  void: "#f5f1e8",
+  carbon: "#ffffff",
+  obsidian: "#ebe5d8",
+  graphite: "#d4cdc0",
+  smoke: "#808080",
+  ash: "#6e6a63",
+  fog: "#4a4742",
+  mist: "#1f1e1c",
+  bone: "#141413",
+  paper: "#141413",
+  lime: "#141413",
+  green: "#2d6a4f",
+  coral: "#c1121f",
+  teal: "#457b9d",
+  violet: "#5e548e",
+  lav: "#b38b6d",
+  amber: "#b38b6d",
+};
+
+/**
+ * Minimalism & Swiss Style theme (prototypes/Minimalism & Swiss Style.md:
+ * Warm Beige #F5F1E8, White #FFFFFF, Taupe #B38B6D, sharp 0px edges).
+ */
+export const swissMinimalTheme: AppTheme = {
+  id: "swiss-minimal",
+  name: "Minimalism & Swiss",
+  description: "Objective mathematical grid with sharp edges & warm paper",
+  mode: "light",
+  palette: swissMinimalPalette,
+  swatches: ["#141413", "#f5f1e8", "#b38b6d"],
+  antd: buildAntdTheme("light", swissMinimalPalette, {
+    primaryText: "#ffffff",
+    buttonRadius: 0,
+    cardRadius: 0,
+    buttonWeight: 600,
+  }),
+};
+
+const origamiPalette: ThemePalette = {
+  void: "#f2f0ec",
+  carbon: "#fafafa",
+  obsidian: "#e7e4de",
+  graphite: "#d2cec6",
+  smoke: "#b0b0b0",
+  ash: "#6e6e6e",
+  fog: "#4a4a4a",
+  mist: "#262626",
+  bone: "#1a1a1a",
+  paper: "#1a1a1a",
+  lime: "#ff6b6b",
+  green: "#3b9c6e",
+  coral: "#e04848",
+  teal: "#3898c4",
+  violet: "#6c7a89",
+  lav: "#87ceeb",
+  amber: "#d49a3d",
+};
+
+/**
+ * Origami Geométrico theme (prototypes/Origami Geométrico.md:
+ * Paper White #FAFAFA, Ink #1A1A1A, Coral #FF6B6B, Sky Fold #87CEEB, Sage #A8D5BA, 0px corners).
+ */
+export const origamiTheme: AppTheme = {
+  id: "origami",
+  name: "Origami Geométrico",
+  description: "Folded paper geometry with coral, sky fold & sage accents",
+  mode: "light",
+  palette: origamiPalette,
+  swatches: ["#ff6b6b", "#87ceeb", "#a8d5ba"],
+  antd: buildAntdTheme("light", origamiPalette, {
+    primaryText: "#ffffff",
+    buttonRadius: 0,
+    cardRadius: 0,
+    buttonWeight: 600,
+  }),
+};
+
+const flip7Palette: ThemePalette = {
+  void: "#eff8f7",
+  carbon: "#ffffff",
+  obsidian: "#e8f6f5",
+  graphite: "#c8e6e4",
+  smoke: "#96ccc8",
+  ash: "#5f8583",
+  fog: "#385c5a",
+  mist: "#163836",
+  bone: "#0f2927",
+  paper: "#0a1f1e",
+  lime: "#2ba8a2",
+  green: "#27ae60",
+  coral: "#ef6c4a",
+  teal: "#5dade2",
+  violet: "#1e8c86",
+  lav: "#ff8a6a",
+  amber: "#e6b800",
+};
+
+/**
+ * Flip7 Card Game theme (prototypes/flip7-card-game.md:
+ * Primary Teal #2BA8A2, Accent Gold #FFD23F, Coral #EF6C4A, Surface Base #EFF8F7).
+ */
+export const flip7Theme: AppTheme = {
+  id: "flip7",
+  name: "Flip7",
+  description: "Retro-playful card game palette with teal, gold & coral",
+  mode: "light",
+  palette: flip7Palette,
+  swatches: ["#2ba8a2", "#ffd23f", "#ef6c4a"],
+  antd: buildAntdTheme("light", flip7Palette, {
+    primaryText: "#ffffff",
+    buttonRadius: 16,
+    cardRadius: 12,
+    buttonWeight: 700,
+  }),
+};
+
+const genesisPalette: ThemePalette = {
+  void: "#fafafa",
+  carbon: "#ffffff",
+  obsidian: "#f3f3f6",
+  graphite: "#e8e8ec",
+  smoke: "#d1d1d8",
+  ash: "#9c9c9c",
+  fog: "#6b6b6b",
+  mist: "#0a0a0a",
+  bone: "#0a0a0a",
+  paper: "#0a0a0a",
+  lime: "#6366f1",
+  green: "#10b981",
+  coral: "#ef4444",
+  teal: "#4f46e5",
+  violet: "#6366f1",
+  lav: "#20970b",
+  amber: "#f59e0b",
+};
+
+/**
+ * Genesis theme (prototypes/genesis.md:
+ * Indigo #6366F1, Near-Black #0A0A0A, Warm Gray #FAFAFA, Border #E8E8EC, 6px/12px radius).
+ */
+export const genesisTheme: AppTheme = {
+  id: "genesis",
+  name: "Genesis",
+  description: "Editorial precision gallery surfaces with indigo highlights",
+  mode: "light",
+  palette: genesisPalette,
+  swatches: ["#6366f1", "#0a0a0a", "#20970b"],
+  antd: buildAntdTheme("light", genesisPalette, {
+    primaryText: "#ffffff",
+    buttonRadius: 6,
+    cardRadius: 12,
+    buttonWeight: 500,
+  }),
+};
+
+const voiceboxPalette: ThemePalette = {
+  void: "#fafafa",
+  carbon: "#f5f5f5",
+  obsidian: "#e5e5e5",
+  graphite: "#d4d4d4",
+  smoke: "#a3a3a3",
+  ash: "#737373",
+  fog: "#525252",
+  mist: "#0a0a0a",
+  bone: "#0a0a0a",
+  paper: "#0a0a0a",
+  lime: "#0a0a0a",
+  green: "#16a34a",
+  coral: "#ef4444",
+  teal: "#0a0a0a",
+  violet: "#525252",
+  lav: "#dc2626",
+  amber: "#ca8a04",
+};
+
+/**
+ * VoiceBox theme (prototypes/voicebox.md:
+ * Black #0A0A0A, Red #EF4444, White #FAFAFA, Surface #F5F5F5, sharp 0px edges).
+ */
+export const voiceboxTheme: AppTheme = {
+  id: "voicebox",
+  name: "VoiceBox",
+  description: "High-contrast magazine editorial with stark black & red accents",
+  mode: "light",
+  palette: voiceboxPalette,
+  swatches: ["#0a0a0a", "#ef4444", "#fafafa"],
+  antd: buildAntdTheme("light", voiceboxPalette, {
+    primaryText: "#fafafa",
+    buttonRadius: 0,
+    cardRadius: 0,
+    buttonWeight: 700,
+  }),
+};
