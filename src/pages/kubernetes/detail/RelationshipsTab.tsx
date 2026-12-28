@@ -57,16 +57,17 @@ const PAD_X = 16;
 
 function parsePeerFromId(id: string): PeerInfo {
   const parts = id.split("/");
-  if (parts.length >= 3) {
+  const [rawKind, rawSecond] = parts;
+  if (parts.length >= 3 && rawKind !== undefined && rawSecond !== undefined) {
     return {
       id,
-      kind: normalizeKubeKind(parts[0]),
-      namespace: parts[1] === CLUSTER_SCOPE || parts[1] === "cluster" ? "" : parts[1],
+      kind: normalizeKubeKind(rawKind),
+      namespace: rawSecond === CLUSTER_SCOPE || rawSecond === "cluster" ? "" : rawSecond,
       name: parts.slice(2).join("/"),
     };
   }
-  if (parts.length === 2) {
-    return { id, kind: normalizeKubeKind(parts[0]), namespace: "", name: parts[1] };
+  if (parts.length === 2 && rawKind !== undefined && rawSecond !== undefined) {
+    return { id, kind: normalizeKubeKind(rawKind), namespace: "", name: rawSecond };
   }
   return { id, kind: "Pod", namespace: "", name: id };
 }

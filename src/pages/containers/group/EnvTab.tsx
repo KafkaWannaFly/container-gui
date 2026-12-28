@@ -143,7 +143,7 @@ export default function EnvTab({
           .map((row) => (row as EnvRow).value);
         const freq: Record<string, number> = {};
         for (const value of values) freq[value] = (freq[value] ?? 0) + 1;
-        const common = Object.keys(freq).sort((a, b) => freq[b] - freq[a])[0] ?? "";
+        const common = Object.keys(freq).toSorted((a, b) => (freq[b] ?? 0) - (freq[a] ?? 0))[0] ?? "";
         return { key, cells, present: values.length, differs: Object.keys(freq).length > 1, common };
       })
       .filter((row) => row.present > 1 && (!onlyDiff || row.differs) && row.key !== "HOSTNAME");
@@ -209,7 +209,7 @@ export default function EnvTab({
         />
         <Segmented
           value={source}
-          onChange={(value) => setSource(String(value))}
+          onChange={(value) => setSource(value)}
           options={[
             { label: "All", value: "all" },
             { label: "Compose", value: "compose" },
@@ -219,7 +219,7 @@ export default function EnvTab({
         />
         <Segmented
           value={mode}
-          onChange={(value) => setMode(String(value))}
+          onChange={(value) => setMode(value)}
           options={[
             { label: "By container", value: "list" },
             { label: "Compare", value: "matrix" },

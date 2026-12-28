@@ -15,7 +15,7 @@ export function toInstruction(createdBy: string): Instruction {
 
   const args: string[] = [];
   const withArgs = RUN_WITH_ARGS.exec(s);
-  if (withArgs) {
+  if (withArgs?.[1]) {
     args.push(...withArgs[1].trim().split(/\s+/));
     s = `RUN ${s.slice(withArgs[0].length)}`;
   }
@@ -34,7 +34,7 @@ export function toInstruction(createdBy: string): Instruction {
 
 /** Oldest first; Docker returns newest first. */
 export function oldestFirst(history: LayerHistoryItem[]): LayerHistoryItem[] {
-  return [...history].reverse();
+  return [...history].toReversed();
 }
 
 /**
@@ -44,7 +44,9 @@ export function oldestFirst(history: LayerHistoryItem[]): LayerHistoryItem[] {
  */
 export function baseBoundary(layers: LayerHistoryItem[]): number {
   for (let i = layers.length - 2; i >= 0; i -= 1) {
-    const by = layers[i].createdBy;
+    const layer = layers[i];
+    if (!layer) continue;
+    const by = layer.createdBy;
     if (/(^|#\(nop\)\s+)(CMD|ENTRYPOINT)\b/.test(by.replace(/^\/bin\/sh -c /, ""))) {
       const later = layers.slice(i + 1);
       // Only a boundary if real work follows it.
@@ -94,9 +96,20 @@ export function historyText(
   formatSize: (n: number) => string,
   formatTime: (unix: number) => string,
 ) {
-  const rows = layers.map((l, i) => [String(i + 1), formatTime(l.created), formatSize(l.size), l.createdBy]);
-  const head = ["#", "CREATED", "SIZE", "CREATED BY"];
-  const widths = [0, 1, 2].map((c) => Math.max(head[c].length, ...rows.map((r) => r[c].length)));
-  const line = (r: string[]) => `${[0, 1, 2].map((c) => r[c].padEnd(widths[c])).join("   ")}   ${r[3]}`;
+  type HistoryRow = [string, string, string, string];
+  const rows: HistoryRow[] = layers.map((l, i) => [
+    String(i + 1),
+    formatTime(l.created),
+    formatSize(l.size),
+    l.createdBy,
+  ]);
+  const head: HistoryRow = ["#", "CREATED", "SIZE", "CREATED BY"];
+  const cols = [0, 1, 2] as const;
+  const widths: [number, number, number] = [
+    Math.max(head[0].length, ...rows.map((r) => r[0].length)),
+    Math.max(head[1].length, ...rows.map((r) => r[1].length)),
+    Math.max(head[2].length, ...rows.map((r) => r[2].length)),
+  ];
+  const line = (r: HistoryRow) => `${cols.map((c) => r[c].padEnd(widths[c])).join("   ")}   ${r[3]}`;
   return `${[line(head), ...rows.map(line)].join("\n")}\n`;
 }

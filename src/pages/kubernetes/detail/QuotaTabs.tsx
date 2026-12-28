@@ -24,7 +24,7 @@ function parseQuotaRows(obj: Record<string, unknown>): QuotaRow[] {
   const statusHard = asStringRecord(status.hard);
   const hardMap = Object.keys(statusHard).length > 0 ? statusHard : asStringRecord(spec.hard);
   const usedMap = asStringRecord(status.used);
-  const keys = [...new Set([...Object.keys(hardMap), ...Object.keys(usedMap)])].sort((a, b) =>
+  const keys = [...new Set([...Object.keys(hardMap), ...Object.keys(usedMap)])].toSorted((a, b) =>
     a.localeCompare(b),
   );
 
@@ -159,7 +159,7 @@ function parseLimitRangeRows(obj: Record<string, unknown>): LimitRangeRow[] {
         ...Object.keys(max),
         ...Object.keys(maxRatio),
       ]),
-    ].sort((a, b) => a.localeCompare(b));
+    ].toSorted((a, b) => a.localeCompare(b));
 
     for (const resource of resources) {
       rows.push({

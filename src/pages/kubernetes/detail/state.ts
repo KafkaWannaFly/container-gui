@@ -43,41 +43,45 @@ export interface PodContainerProblem {
   isInit: boolean;
 }
 
+function scanContainerStatuses(list: unknown[], isInit: boolean): PodContainerProblem | null {
+  for (const item of list) {
+    const rec = asRecord(item);
+    const name = asString(rec.name, "container");
+    const state = asRecord(rec.state);
+    const waiting = asRecord(state.waiting);
+    const waitReason = asString(waiting.reason);
+    if (waitReason && CONTAINER_ERROR_REASONS.has(waitReason)) {
+      const lastTerm = asRecord(asRecord(rec.lastState).terminated);
+      return {
+        container: name,
+        reason: waitReason,
+        message: asString(waiting.message),
+        exitCode: asNumber(lastTerm.exitCode),
+        isInit,
+      };
+    }
+    const terminated = asRecord(state.terminated);
+    const termReason = asString(terminated.reason);
+    const exitCode = asNumber(terminated.exitCode);
+    if (termReason && (termReason === "OOMKilled" || (termReason === "Error" && exitCode !== 0))) {
+      return {
+        container: name,
+        reason: termReason,
+        message: asString(terminated.message),
+        exitCode,
+        isInit,
+      };
+    }
+  }
+  return null;
+}
+
 export function inspectPodContainerProblem(obj: Record<string, unknown>): PodContainerProblem | null {
   const status = asRecord(obj.status);
-  const scan = (list: unknown[], isInit: boolean): PodContainerProblem | null => {
-    for (const item of list) {
-      const rec = asRecord(item);
-      const name = asString(rec.name, "container");
-      const state = asRecord(rec.state);
-      const waiting = asRecord(state.waiting);
-      const waitReason = asString(waiting.reason);
-      if (waitReason && CONTAINER_ERROR_REASONS.has(waitReason)) {
-        const lastTerm = asRecord(asRecord(rec.lastState).terminated);
-        return {
-          container: name,
-          reason: waitReason,
-          message: asString(waiting.message),
-          exitCode: asNumber(lastTerm.exitCode),
-          isInit,
-        };
-      }
-      const terminated = asRecord(state.terminated);
-      const termReason = asString(terminated.reason);
-      const exitCode = asNumber(terminated.exitCode);
-      if (termReason && (termReason === "OOMKilled" || (termReason === "Error" && exitCode !== 0))) {
-        return {
-          container: name,
-          reason: termReason,
-          message: asString(terminated.message),
-          exitCode,
-          isInit,
-        };
-      }
-    }
-    return null;
-  };
-  return scan(asArray(status.initContainerStatuses), true) ?? scan(asArray(status.containerStatuses), false);
+  return (
+    scanContainerStatuses(asArray(status.initContainerStatuses), true) ??
+    scanContainerStatuses(asArray(status.containerStatuses), false)
+  );
 }
 
 /* ------------------------------------------------------------------ *

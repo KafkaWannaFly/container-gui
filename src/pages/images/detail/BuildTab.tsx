@@ -21,13 +21,14 @@ const BASE_LABEL = "org.opencontainers.image.base.name";
 
 const size = (n: number) => (n ? formatBytes(n) : "0 B");
 const time = (unix: number) => format(new Date(unix * 1000), "yyyy-MM-dd HH:mm");
+const rowKey = (layer: LayerHistoryItem) => `${layer.id}-${layer.created}-${layer.createdBy}`;
 
 type Props = {
   /** Reference the history is read for, shown in `docker history`. */
   name: string;
   layers: LayerHistoryItem[] | undefined;
   loading: boolean;
-  error?: string;
+  error?: string | undefined;
   image: ImageInspect | undefined;
   onCopy: (text: string, what: string) => void;
 };
@@ -56,7 +57,6 @@ export default function BuildTab({ name, layers: history, loading, error, image,
       : layersStyle === "table"
         ? "Oldest layer first. Expand a row to see the raw history entry."
         : "Oldest layer first, full CreatedBy text as docker history --no-trunc prints it.";
-  const rowKey = (layer: LayerHistoryItem) => `${layer.id}-${layer.created}-${layer.createdBy}`;
 
   const columns = [
     {

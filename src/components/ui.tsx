@@ -77,6 +77,11 @@ export function StateTag({ state }: { state: string }) {
   );
 }
 
+const NEUTRAL_PILL_TONE: [string, string] = [
+  "color-mix(in srgb, var(--paper) 6%, transparent)",
+  "var(--fog)",
+];
+
 const PILL_TONES: Record<string, [string, string]> = {
   green: ["color-mix(in srgb, var(--green) 14%, transparent)", "var(--green)"],
   coral: ["color-mix(in srgb, var(--coral) 14%, transparent)", "var(--coral)"],
@@ -84,7 +89,7 @@ const PILL_TONES: Record<string, [string, string]> = {
   violet: ["color-mix(in srgb, var(--violet) 16%, transparent)", "var(--violet)"],
   lav: ["color-mix(in srgb, var(--lav) 16%, transparent)", "var(--lav)"],
   teal: ["color-mix(in srgb, var(--teal) 14%, transparent)", "var(--teal)"],
-  neutral: ["color-mix(in srgb, var(--paper) 6%, transparent)", "var(--fog)"],
+  neutral: NEUTRAL_PILL_TONE,
 };
 
 export function Pill({
@@ -92,9 +97,9 @@ export function Pill({
   tone = "neutral",
 }: {
   children: ReactNode;
-  tone?: keyof typeof PILL_TONES | string;
+  tone?: keyof typeof PILL_TONES | (string & {});
 }) {
-  const [bg, fg] = PILL_TONES[tone] ?? PILL_TONES.neutral;
+  const [bg, fg] = PILL_TONES[tone] ?? NEUTRAL_PILL_TONE;
   return (
     <span
       style={{
@@ -299,7 +304,7 @@ export function SearchInput({
       size={size}
       placeholder={placeholder}
       allowClear
-      status={invalidRegex ? "error" : undefined}
+      status={invalidRegex ? "error" : ""}
       value={value}
       onChange={(e) => onChange(e.target.value)}
       onFocus={() => setFocused(true)}

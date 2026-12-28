@@ -507,7 +507,7 @@ export type ImageInspect = z.infer<typeof ImageInspectSchema>;
  * Display helpers
  * ------------------------------------------------------------------ */
 
-export type ContainerState = "running" | "exited" | "paused" | "created" | string;
+export type ContainerState = "running" | "exited" | "paused" | "created" | (string & {});
 
 export function formatBytes(bytes: number, fractionDigits = 1): string {
   if (!bytes || bytes < 0) return "—";

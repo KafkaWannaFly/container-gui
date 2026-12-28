@@ -74,10 +74,11 @@ function statusLine(ctr: ContainerInspect): string {
   return state?.Status ?? "unknown";
 }
 
+const formatRate = (v: number) => (v > 0 ? `${formatBytes(v)}/s` : "0 B/s");
+
 function rates(a: number | null | undefined, b: number | null | undefined): string | null {
   if (a == null || b == null) return null;
-  const rate = (v: number) => (v > 0 ? `${formatBytes(v)}/s` : "0 B/s");
-  return `${rate(a)} · ${rate(b)}`;
+  return `${formatRate(a)} · ${formatRate(b)}`;
 }
 
 function HeaderStats({ ctr, stats }: { ctr: ContainerInspect; stats: MetricSample | null }) {
@@ -225,7 +226,7 @@ export default function ContainerDetailPage() {
         title="Container not found"
         subTitle={inspect.error?.message ?? "It may have been removed."}
         extra={
-          <Button icon={<ArrowLeftOutlined />} onClick={() => navigate("/containers")}>
+          <Button icon={<ArrowLeftOutlined />} onClick={() => void navigate("/containers")}>
             Back to containers
           </Button>
         }
@@ -239,7 +240,7 @@ export default function ContainerDetailPage() {
   const state = paused ? "paused" : (ctr.State?.Status ?? "unknown");
   const live = running || paused;
 
-  const remove = () =>
+  const remove = () => {
     modal.confirm({
       title: "Remove container?",
       centered: true,
@@ -250,12 +251,13 @@ export default function ContainerDetailPage() {
           <Mono>{name}</Mono> will be stopped and deleted. Named volumes are kept.
         </span>
       ),
-      onOk: () =>
-        action.mutateAsync("remove").then(() => {
-          message.success(`${name} removed`);
-          navigate("/containers");
-        }),
+      onOk: async () => {
+        await action.mutateAsync("remove");
+        message.success(`${name} removed`);
+        void navigate("/containers");
+      },
     });
+  };
 
   const moreItems: MenuProps["items"] = [
     {
@@ -266,7 +268,7 @@ export default function ContainerDetailPage() {
         "Kill",
         "Sends SIGKILL: processes end immediately with no graceful shutdown. Use it when Stop hangs.",
       ),
-      onClick: () =>
+      onClick: () => {
         modal.confirm({
           title: "Terminate container?",
           centered: true,
@@ -278,7 +280,8 @@ export default function ContainerDetailPage() {
             </span>
           ),
           onOk: () => action.mutateAsync("kill"),
-        }),
+        });
+      },
     },
     {
       key: "copy-id",
@@ -339,7 +342,7 @@ export default function ContainerDetailPage() {
               type="text"
               icon={<ArrowLeftOutlined />}
               aria-label="Back to containers"
-              onClick={() => navigate("/containers")}
+              onClick={() => void navigate("/containers")}
               style={{ marginTop: 2 }}
             />
             <div style={{ flex: 1, minWidth: 240 }}>

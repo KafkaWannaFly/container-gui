@@ -330,17 +330,8 @@ function parseScalingPolicy(raw: unknown, direction: "up" | "down"): ParsedScali
   return { custom: hasCustom, windowSeconds, selectPolicy, policies };
 }
 
-export function HpaBehaviorTab({ detail }: KubeDetailTabProps) {
-  const { hasBehavior, scaleUp, scaleDown } = useMemo(() => {
-    const behavior = asRecord(asRecord(detail.object.spec).behavior);
-    return {
-      hasBehavior: Object.keys(behavior).length > 0,
-      scaleUp: parseScalingPolicy(behavior.scaleUp, "up"),
-      scaleDown: parseScalingPolicy(behavior.scaleDown, "down"),
-    };
-  }, [detail.object.spec]);
-
-  const renderPolicyCard = (title: string, cfg: ParsedScalingDirection, tone: string) => (
+function renderPolicyCard(title: string, cfg: ParsedScalingDirection, tone: string) {
+  return (
     <div className="card subtle" style={{ padding: 12 }}>
       <div className="toolbar" style={{ marginBottom: 10 }}>
         <span style={{ color: "var(--paper)", fontWeight: 510 }}>{title}</span>
@@ -389,6 +380,17 @@ export function HpaBehaviorTab({ detail }: KubeDetailTabProps) {
       />
     </div>
   );
+}
+
+export function HpaBehaviorTab({ detail }: KubeDetailTabProps) {
+  const { hasBehavior, scaleUp, scaleDown } = useMemo(() => {
+    const behavior = asRecord(asRecord(detail.object.spec).behavior);
+    return {
+      hasBehavior: Object.keys(behavior).length > 0,
+      scaleUp: parseScalingPolicy(behavior.scaleUp, "up"),
+      scaleDown: parseScalingPolicy(behavior.scaleDown, "down"),
+    };
+  }, [detail.object.spec]);
 
   return (
     <div className="tab-stack">

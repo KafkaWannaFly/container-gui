@@ -5,6 +5,8 @@ import type { CSSProperties } from "react";
  * packs are file/Docker oriented, so these follow the same inline line-art
  * language as `KubernetesGlyph` instead of pulling another collection.
  */
+const POD_ICON = '<path d="M7 1.2 12.4 4v6L7 12.8 1.6 10V4z"/><circle cx="7" cy="7" r="1.6"/>';
+
 const ICONS: Record<string, string> = {
   Ingress:
     '<circle cx="7" cy="7" r="5.2"/><path d="M1.8 7h10.4M7 1.8c2.6 2.9 2.6 7.5 0 10.4M7 1.8c-2.6 2.9-2.6 7.5 0 10.4"/>',
@@ -72,7 +74,7 @@ export function KubeKindIcon({
       aria-hidden="true"
       style={{ display: "block", flex: "0 0 auto", color, ...style }}
       // Paths come from the fixed map above, never from cluster data.
-      dangerouslySetInnerHTML={{ __html: ICONS[kind] ?? ICONS.Pod }}
+      dangerouslySetInnerHTML={{ __html: ICONS[kind] ?? POD_ICON }}
     />
   );
 }

@@ -63,7 +63,7 @@ function Badge({
 }: {
   children: ReactNode;
   tip: string;
-  tone?: "warn" | "err" | "muted";
+  tone?: "warn" | "err" | "muted" | undefined;
 }) {
   return (
     <Tooltip title={tip}>
@@ -80,7 +80,7 @@ function restartTip(restarts: number, containers: KubeContainer[]): string {
   const last = containers
     .map((container) => container.lastRestartAt)
     .filter((time) => time != null)
-    .sort((a, b) => Date.parse(b) - Date.parse(a))[0];
+    .toSorted((a, b) => Date.parse(b) - Date.parse(a))[0];
   return last ? `${count}, last one ${relativeAge(last)} ago` : count;
 }
 
@@ -156,7 +156,7 @@ export default function KubeTree({
     for (const ns of namespaces) {
       const workloads = snapshot.nodes
         .filter((node) => node.namespace === ns && isWorkload(node.kind))
-        .sort(compareNodes);
+        .toSorted(compareNodes);
       const visible = workloads.filter((workload) => {
         if (!search.active) return true;
         if (matchesNode(search, workload)) return true;
@@ -172,7 +172,7 @@ export default function KubeTree({
             !ownedPodIds.has(node.id) &&
             (!search.active || matchesNode(search, node)),
         )
-        .sort(compareNodes);
+        .toSorted(compareNodes);
       if (grouped) {
         // With several namespaces, every one deserves a row so empty ones are
         // listed too; while searching, drop the ones without matches.

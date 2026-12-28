@@ -19,7 +19,11 @@ import { type EnvRow, envRows, type TabProps } from "./model";
 const MASK = "••••••••••••••••";
 
 type ViewKey = "table" | "json" | "yaml" | "env";
-const VIEWS: { key: ViewKey; label: string; icon: ComponentType<{ style?: React.CSSProperties }> }[] = [
+const VIEWS: {
+  key: ViewKey;
+  label: string;
+  icon: ComponentType<{ style?: React.CSSProperties | undefined }>;
+}[] = [
   { key: "table", label: "Table", icon: TableOutlined },
   { key: "json", label: "JSON", icon: CodeOutlined },
   { key: "yaml", label: "YAML", icon: FileTextOutlined },
@@ -27,6 +31,9 @@ const VIEWS: { key: ViewKey; label: string; icon: ComponentType<{ style?: React.
 ];
 
 const SOURCE_TONE = { compose: "teal", runtime: "lav", image: "neutral" } as const;
+
+const isRiskyYaml = (s: string) => s === "" || /[\s#:'"{}[\],&*?|<>=!%@`]/.test(s);
+const realEnvValue = (r: EnvRow) => r.value;
 
 /** Serialize rows into one of the text formats, one entry per line. */
 function serialize(kind: Exclude<ViewKey, "table">, rows: EnvRow[], valueFor: (row: EnvRow) => string) {
@@ -41,10 +48,9 @@ function serialize(kind: Exclude<ViewKey, "table">, rows: EnvRow[], valueFor: (r
     ];
   }
   if (kind === "yaml") {
-    const risky = (s: string) => s === "" || /[\s#:'"{}[\],&*?|<>=!%@`]/.test(s);
     return rows.map((r) => {
       const v = valueFor(r);
-      return `${r.key}: ${risky(v) ? JSON.stringify(v) : v}`;
+      return `${r.key}: ${isRiskyYaml(v) ? JSON.stringify(v) : v}`;
     });
   }
   return rows.map((r) => {
@@ -67,7 +73,7 @@ export default function EnvTab({ ctr, image, onCopy }: TabProps) {
     setRevealed((r) => (r.includes(key) ? r.filter((x) => x !== key) : [...r, key]));
   // Display honours the reveal toggles; copy always yields the real values.
   const shown = (r: EnvRow) => (r.secret && !revealed.includes(r.key) ? MASK : r.value);
-  const real = (r: EnvRow) => r.value;
+  const real = realEnvValue;
 
   const viewItems = VIEWS.map((v) => ({
     key: v.key,
@@ -114,7 +120,7 @@ export default function EnvTab({ ctr, image, onCopy }: TabProps) {
         />
         <Segmented
           value={src}
-          onChange={(value) => setSrc(String(value))}
+          onChange={(value) => setSrc(value)}
           options={[
             { label: "All", value: "all" },
             { label: "Compose", value: "compose" },

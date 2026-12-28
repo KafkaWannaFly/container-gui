@@ -43,9 +43,10 @@ export function classify(path: string): Special {
   return null;
 }
 
+const entryRank = (e: FsEntry) => (e.kind === "dir" ? 0 : 1);
+
 export function sortEntries(entries: FsEntry[]): FsEntry[] {
-  const rank = (e: FsEntry) => (e.kind === "dir" ? 0 : 1);
-  return [...entries].sort((a, b) => rank(a) - rank(b) || a.name.localeCompare(b.name));
+  return [...entries].toSorted((a, b) => entryRank(a) - entryRank(b) || a.name.localeCompare(b.name));
 }
 
 /** Names that commonly hold keys or credentials; previews start masked. */

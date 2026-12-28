@@ -155,7 +155,7 @@ export default function VolumeDetailPage() {
       void queryClient.invalidateQueries({ queryKey: queryKeys.volumes() });
       void queryClient.invalidateQueries({ queryKey: queryKeys.system() });
       message.success("Volume deleted");
-      navigate("/volumes");
+      void navigate("/volumes");
       queryClient.removeQueries({ queryKey: queryKeys.volumeDetail(name), exact: true });
     },
     onError: (err: Error) => message.error(err.message),
@@ -200,7 +200,7 @@ export default function VolumeDetailPage() {
         title="Unable to load volume"
         subTitle={detail.error?.message ?? "The volume may have been removed."}
         extra={[
-          <Button key="back" icon={<ArrowLeftOutlined />} onClick={() => navigate("/volumes")}>
+          <Button key="back" icon={<ArrowLeftOutlined />} onClick={() => void navigate("/volumes")}>
             Back to volumes
           </Button>,
           <Button key="retry" icon={<ReloadOutlined />} loading={busy} onClick={refresh}>
@@ -211,7 +211,7 @@ export default function VolumeDetailPage() {
     );
   }
 
-  const confirmDelete = () =>
+  const confirmDelete = () => {
     modal.confirm({
       title: "Delete volume?",
       centered: true,
@@ -224,6 +224,7 @@ export default function VolumeDetailPage() {
       ),
       onOk: () => remove.mutateAsync(),
     });
+  };
   const size =
     summary === undefined
       ? "Unknown"
@@ -232,8 +233,8 @@ export default function VolumeDetailPage() {
         : summary.sizeBytes === 0
           ? "0 B"
           : formatBytes(summary.sizeBytes);
-  const labels = Object.entries(volume.labels).sort(([a], [b]) => a.localeCompare(b));
-  const options = Object.entries(volume.options).sort(([a], [b]) => a.localeCompare(b));
+  const labels = Object.entries(volume.labels).toSorted(([a], [b]) => a.localeCompare(b));
+  const options = Object.entries(volume.options).toSorted(([a], [b]) => a.localeCompare(b));
   const project = volume.labels["com.docker.compose.project"];
   const composeVolume = volume.labels["com.docker.compose.volume"];
   const created = volume.createdAt ? new Date(volume.createdAt) : null;
@@ -255,7 +256,7 @@ export default function VolumeDetailPage() {
               type="text"
               icon={<ArrowLeftOutlined />}
               aria-label="Back to volumes"
-              onClick={() => navigate("/volumes")}
+              onClick={() => void navigate("/volumes")}
               style={{ marginTop: 2 }}
             />
             <div className="volume-heading">

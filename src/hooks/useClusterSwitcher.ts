@@ -54,7 +54,7 @@ function clusterFromSelection(selection: ClusterSelection): KubeCluster | null {
     return { ...base, source: selection.source, distro: selection.distro ?? null };
   }
   const wsl = /^wsl:([^:]+):/.exec(selection.id);
-  if (wsl) return { ...base, source: "wsl", distro: wsl[1] };
+  if (wsl) return { ...base, source: "wsl", distro: wsl[1] ?? null };
   if (selection.id.startsWith("windows:")) return { ...base, source: "windows", distro: null };
   return null;
 }
@@ -174,7 +174,7 @@ export function useClusterSwitcher() {
 
   const options = useMemo<ClusterOption[]>(() => {
     return entries.map((entry, index): ClusterOption => {
-      const probe: KubeStatus | null = entry.id === value ? (status.data ?? null) : probed[index];
+      const probe: KubeStatus | null = entry.id === value ? (status.data ?? null) : (probed[index] ?? null);
       const name = entry.cluster?.name ?? entry.endpoint;
       return {
         value: entry.id,
@@ -209,7 +209,7 @@ export function useClusterSwitcher() {
   // Explicit rescan (settings Scan button): include WSL this time.
   const rescan = useCallback(() => {
     markWslScanned();
-    resetProbes();
+    void resetProbes();
     void queryClient.invalidateQueries({ queryKey: [queryKeys.kubeClusters()[0]] });
   }, [markWslScanned, resetProbes, queryClient]);
 
@@ -220,7 +220,7 @@ export function useClusterSwitcher() {
       id: option.value,
       name: option.name,
       endpoint: option.endpoint,
-      source: option.cluster?.source,
+      ...(option.cluster?.source ? { source: option.cluster.source } : {}),
       distro: option.cluster?.distro ?? null,
       profile: option.cluster?.profile ?? null,
     });

@@ -14,10 +14,15 @@ const MOUNT_TONE: Record<string, string> = { bind: "lav", tmpfs: "amber", volume
 
 type PortRow = { key: string; host: string | null; container: string; proto: string; url: string | null };
 
-function portRows(ports: Record<string, { HostIp?: string | null; HostPort?: string | null }[] | null>) {
+function portRows(
+  ports: Record<
+    string,
+    { HostIp?: string | null | undefined; HostPort?: string | null | undefined }[] | null
+  >,
+) {
   const rows: PortRow[] = [];
   for (const [spec, bindings] of Object.entries(ports)) {
-    const [port, proto = "tcp"] = spec.split("/");
+    const [port = "", proto = "tcp"] = spec.split("/");
     if (!bindings?.length) {
       rows.push({ key: spec, host: null, container: spec, proto, url: null });
       continue;
@@ -214,7 +219,7 @@ export default function InfoTab({ ctr, image, onCopy }: TabProps) {
     }),
   );
   const labels = Object.entries(config?.Labels ?? {})
-    .sort(([a], [b]) => a.localeCompare(b))
+    .toSorted(([a], [b]) => a.localeCompare(b))
     .map(([k, v]) => ({ key: k, k, v }));
 
   const dash = <span className="dim">—</span>;

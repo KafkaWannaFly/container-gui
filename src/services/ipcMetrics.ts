@@ -149,8 +149,8 @@ export function recordChannelMessage(cmd: string, raw: unknown) {
 
 function percentile(values: number[], p: number): number {
   if (values.length === 0) return 0;
-  const sorted = [...values].sort((a, b) => a - b);
-  return sorted[Math.min(sorted.length - 1, Math.floor((p / 100) * sorted.length))];
+  const sorted = [...values].toSorted((a, b) => a - b);
+  return sorted[Math.min(sorted.length - 1, Math.floor((p / 100) * sorted.length))] ?? 0;
 }
 
 export type IpcStatRow = {
@@ -173,20 +173,21 @@ export type IpcStatRow = {
   messageData: string;
 };
 
+const roundTenth = (n: number) => Math.round(n * 10) / 10;
+
 /** Per-command summary, slowest total time first. */
 export function ipcStats(): IpcStatRow[] {
-  const round = (n: number) => Math.round(n * 10) / 10;
   return [...stats.entries()]
-    .sort(([, a], [, b]) => b.totalMs - a.totalMs)
+    .toSorted(([, a], [, b]) => b.totalMs - a.totalMs)
     .map(([command, s]) => ({
       command,
       calls: s.calls,
       errors: s.errors,
-      avgRoundTripMs: round(s.calls ? s.totalMs / s.calls : 0),
-      p95RoundTripMs: round(percentile(s.recentMs, 95)),
-      maxRoundTripMs: round(s.maxMs),
-      avgParseMs: round(s.calls ? s.parseMs / s.calls : 0),
-      avgTotalMs: round(s.calls ? (s.totalMs + s.parseMs) / s.calls : 0),
+      avgRoundTripMs: roundTenth(s.calls ? s.totalMs / s.calls : 0),
+      p95RoundTripMs: roundTenth(percentile(s.recentMs, 95)),
+      maxRoundTripMs: roundTenth(s.maxMs),
+      avgParseMs: roundTenth(s.calls ? s.parseMs / s.calls : 0),
+      avgTotalMs: roundTenth(s.calls ? (s.totalMs + s.parseMs) / s.calls : 0),
       avgReq: formatBytes(s.calls ? Math.round(s.reqBytes / s.calls) : 0),
       avgRes: formatBytes(s.calls ? Math.round(s.resBytes / s.calls) : 0),
       maxRes: formatBytes(s.maxResBytes),
