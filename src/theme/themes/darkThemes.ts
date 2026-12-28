@@ -1,0 +1,231 @@
+import { buildAntdTheme } from "../buildAntdTheme";
+import type { AppTheme, ThemePalette } from "../types";
+
+const linearPalette: ThemePalette = {
+  void: "#08090a",
+  carbon: "#0f1011",
+  obsidian: "#161718",
+  graphite: "#23252a",
+  smoke: "#383b3f",
+  ash: "#62666d",
+  fog: "#8a8f98",
+  mist: "#d0d6e0",
+  bone: "#e5e5e6",
+  paper: "#ffffff",
+  lime: "#e4f222",
+  green: "#27a644",
+  coral: "#eb5757",
+  teal: "#02b8cc",
+  violet: "#6366f1",
+  lav: "#8b5cf6",
+  amber: "#d9a441",
+};
+
+/**
+ * Linear-inspired "midnight precision instrument" theme.
+ * Tokens mirror DESIGN.md.
+ */
+export const linearTheme: AppTheme = {
+  id: "linear",
+  name: "Linear",
+  description: "Midnight precision instrument",
+  mode: "dark",
+  palette: linearPalette,
+  swatches: ["#08090a", "#e4f222", "#d0d6e0"],
+  antd: buildAntdTheme("dark", linearPalette),
+};
+
+const auroraPalette: ThemePalette = {
+  void: "#070b14",
+  carbon: "#0c1222",
+  obsidian: "#131c33",
+  graphite: "#1f2d4d",
+  smoke: "#314570",
+  ash: "#6b7fa8",
+  fog: "#94a7cc",
+  mist: "#d8e4ff",
+  bone: "#eef4ff",
+  paper: "#ffffff",
+  lime: "#0080ff",
+  green: "#10b981",
+  coral: "#ff4d6d",
+  teal: "#00ffff",
+  violet: "#7c5cff",
+  lav: "#ff1493",
+  amber: "#f59e0b",
+};
+
+/**
+ * Aurora UI theme inspired by Northern Lights mesh gradients
+ * (prototypes/aurora.md: Electric Blue #0080FF, Magenta #FF1493, Cyan #00FFFF).
+ */
+export const auroraTheme: AppTheme = {
+  id: "aurora",
+  name: "Aurora",
+  description: "Northern Lights mesh gradients & electric accents",
+  mode: "dark",
+  palette: auroraPalette,
+  swatches: ["#0080ff", "#ff1493", "#00ffff"],
+  antd: buildAntdTheme("dark", auroraPalette, {
+    primaryText: "#ffffff",
+    buttonRadius: 10,
+    cardRadius: 12,
+    buttonWeight: 600,
+  }),
+};
+
+const highPerformancePalette: ThemePalette = {
+  void: "#0a0b0d",
+  carbon: "#121418",
+  obsidian: "#1b1f26",
+  graphite: "#2b313b",
+  smoke: "#3d4654",
+  ash: "#737d8c",
+  fog: "#a0aab8",
+  mist: "#d8dee8",
+  bone: "#eef2f6",
+  paper: "#ffffff",
+  lime: "#ed1c24",
+  green: "#00e676",
+  coral: "#ff5252",
+  teal: "#00bfff",
+  violet: "#5c6bc0",
+  lav: "#90a4ae",
+  amber: "#ffab00",
+};
+
+/**
+ * High Performance Computing theme (prototypes/Alta Performance.md:
+ * Performance Red #ED1C24, Electric Blue #00BFFF, Silver #C0C0C0).
+ */
+export const highPerformanceTheme: AppTheme = {
+  id: "high-performance",
+  name: "Alta Performance",
+  description: "Server silicon telemetry with performance red & electric blue",
+  mode: "dark",
+  palette: highPerformancePalette,
+  swatches: ["#ed1c24", "#00bfff", "#c0c0c0"],
+  antd: buildAntdTheme("dark", highPerformancePalette, {
+    primaryText: "#ffffff",
+    buttonRadius: 8,
+    cardRadius: 8,
+    buttonWeight: 600,
+  }),
+};
+
+const immersiveEntertainmentPalette: ThemePalette = {
+  void: "#0b0b0e",
+  carbon: "#141419",
+  obsidian: "#1e1e26",
+  graphite: "#2c2c38",
+  smoke: "#424254",
+  ash: "#727287",
+  fog: "#a3a3b5",
+  mist: "#dedee8",
+  bone: "#f2f2f7",
+  paper: "#ffffff",
+  lime: "#e50914",
+  green: "#2ecc71",
+  coral: "#ff4757",
+  teal: "#3b82f6",
+  violet: "#800080",
+  lav: "#a855f7",
+  amber: "#ffd700",
+};
+
+/**
+ * Immersive Entertainment theme (prototypes/Estilo de Entretenimento Imersivo.md:
+ * Streaming Red #E50914, Gold #FFD700, Purple #800080).
+ */
+export const immersiveEntertainmentTheme: AppTheme = {
+  id: "immersive-entertainment",
+  name: "Entretenimento Imersivo",
+  description: "Cinematic dark theater with streaming red & gold highlights",
+  mode: "dark",
+  palette: immersiveEntertainmentPalette,
+  swatches: ["#e50914", "#ffd700", "#800080"],
+  antd: buildAntdTheme("dark", immersiveEntertainmentPalette, {
+    primaryText: "#ffffff",
+    buttonRadius: 8,
+    cardRadius: 8,
+    buttonWeight: 600,
+  }),
+};
+
+const liquidGlassPalette: ThemePalette = {
+  void: "#0c101c",
+  carbon: "#151d30",
+  obsidian: "#1f2a44",
+  graphite: "#2e3d5e",
+  smoke: "#445985",
+  ash: "#788cb8",
+  fog: "#a3b4db",
+  mist: "#dce6fa",
+  bone: "#f0f4ff",
+  paper: "#ffffff",
+  lime: "#0066ff",
+  green: "#2dd4bf",
+  coral: "#fb7185",
+  teal: "#38bdf8",
+  violet: "#818cf8",
+  lav: "#c084fc",
+  amber: "#fbbf24",
+};
+
+/**
+ * Liquid Glass theme (prototypes/Liquid Glass.md:
+ * Translucent fluid glass, #0066FF tertiary accent, 12px radius).
+ */
+export const liquidGlassTheme: AppTheme = {
+  id: "liquid-glass",
+  name: "Liquid Glass",
+  description: "Translucent refractive glass with iridescent highlights",
+  mode: "dark",
+  palette: liquidGlassPalette,
+  swatches: ["#0066ff", "#38bdf8", "#c084fc"],
+  antd: buildAntdTheme("dark", liquidGlassPalette, {
+    primaryText: "#ffffff",
+    buttonRadius: 12,
+    cardRadius: 12,
+    buttonWeight: 600,
+  }),
+};
+
+const memphisPalette: ThemePalette = {
+  void: "#18192c",
+  carbon: "#21233c",
+  obsidian: "#2b2e4d",
+  graphite: "#3e436e",
+  smoke: "#6a7bb4",
+  ash: "#8d99c9",
+  fog: "#b4bee3",
+  mist: "#e6e9f8",
+  bone: "#f5f6fc",
+  paper: "#ffffff",
+  lime: "#ff71ce",
+  green: "#86ccca",
+  coral: "#ff5c77",
+  teal: "#86ccca",
+  violet: "#6a7bb4",
+  lav: "#b983ff",
+  amber: "#ffce5c",
+};
+
+/**
+ * Memphis Design theme (prototypes/memphis.md:
+ * Pink #FF71CE, Yellow #FFCE5C, Mint #86CCCA, Periwinkle #6A7BB4).
+ */
+export const memphisTheme: AppTheme = {
+  id: "memphis",
+  name: "Memphis",
+  description: "1980s postmodern geometry with bold pastel-neon contrasts",
+  mode: "dark",
+  palette: memphisPalette,
+  swatches: ["#ff71ce", "#ffce5c", "#86ccca"],
+  antd: buildAntdTheme("dark", memphisPalette, {
+    primaryText: "#18192c",
+    buttonRadius: 8,
+    cardRadius: 8,
+    buttonWeight: 600,
+  }),
+};
