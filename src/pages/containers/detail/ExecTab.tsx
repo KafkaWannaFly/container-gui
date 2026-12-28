@@ -4,6 +4,7 @@ import { Terminal } from "@xterm/xterm";
 import { Button, Empty, Result, Select, Spin, Tooltip } from "antd";
 import "@xterm/xterm/css/xterm.css";
 import { useEffect, useMemo, useRef, useState } from "react";
+import { AppErrorBoundary } from "../../../components/boundaries";
 import {
   CodeOutlined,
   CopyOutlined,
@@ -23,7 +24,9 @@ import { getTheme } from "../../../theme/antdTheme";
 import { cheatSheet } from "./cheatsheet";
 import { containerName, type TabProps } from "./model";
 
-export default function ExecTab({ ctr, onCopy }: TabProps) {
+const shellLabel = (s: string) => s.split("/").pop() ?? s;
+
+function ExecTabInner({ ctr, onCopy }: TabProps) {
   const theme = useAppearanceStore((state) => getTheme(state.themeId));
   const termTheme = useMemo(() => buildTermTheme(theme.palette), [theme.palette]);
   const termThemeRef = useRef(termTheme);
@@ -75,7 +78,7 @@ export default function ExecTab({ ctr, onCopy }: TabProps) {
       id,
       {
         cmd: [activeShell, "-l"],
-        user: activeUser,
+        ...(activeUser !== undefined ? { user: activeUser } : {}),
         tty: true,
         cols: term.cols,
         rows: term.rows,
@@ -110,6 +113,7 @@ export default function ExecTab({ ctr, onCopy }: TabProps) {
       termRef.current = null;
       execRef.current = null;
     };
+    // oxlint-disable-next-line react/exhaustive-effect-dependencies -- `session` counter intentionally triggers reconnect
   }, [id, running, activeShell, activeUser, session]);
 
   useEffect(() => {
@@ -172,8 +176,6 @@ export default function ExecTab({ ctr, onCopy }: TabProps) {
     );
   }
 
-  const shellLabel = (s: string) => s.split("/").pop() ?? s;
-
   return (
     <div className="card">
       <div className="toolbar" style={{ marginBottom: 12 }}>
@@ -193,8 +195,8 @@ export default function ExecTab({ ctr, onCopy }: TabProps) {
           User
         </span>
         <Select
-          value={activeUser}
-          onChange={(v) => {
+          {...(activeUser !== undefined ? { value: activeUser } : {})}
+          onChange={(v: string) => {
             setUser(v);
             setSession((n) => n + 1);
           }}
@@ -301,5 +303,18 @@ export default function ExecTab({ ctr, onCopy }: TabProps) {
         </span>
       </div>
     </div>
+  );
+}
+
+export default function ExecTab(props: TabProps) {
+  return (
+    <AppErrorBoundary
+      variant="widget"
+      scope="widget:ContainerExec"
+      title="Terminal failed to render"
+      resetKeys={[props.ctr.Id]}
+    >
+      <ExecTabInner {...props} />
+    </AppErrorBoundary>
   );
 }
