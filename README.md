@@ -61,7 +61,7 @@ and can install it in place; you can also check manually under
 
 ## Development
 
-Prerequisites: [Node.js](https://nodejs.org) 26 (see `.node-version`) with [pnpm](https://pnpm.io),
+Prerequisites: [Node.js](https://nodejs.org) 26 (see `.node-version`) with [pnpm](https://pnpm.io) 12 or later,
 [Rust](https://rustup.rs), GNU Make, and Docker.
 
 ```sh
