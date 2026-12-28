@@ -4,7 +4,7 @@
 # side's output in one block instead of interleaving it; a failure on either
 # side fails the parent target.
 
-.PHONY: i i-front i-back dev pub-win test test-front test-back clean clean-front clean-back up profiles orphan down k8s-context k8s-up k8s-down fm fm-front fm-back lint lint-front lint-back
+.PHONY: i i-front i-back dev pub-win test test-front test-back e2e clean clean-front clean-back up profiles orphan down k8s-context k8s-up k8s-down fm fm-front fm-back lint lint-front lint-back
 
 PAR := $(MAKE) -j2 -Otarget --no-print-directory
 K8S_PROFILE ?= minikube
@@ -88,13 +88,19 @@ k8s-up:
 k8s-down:
 	-kubectl delete namespace cgui-empty cgui-orphans cgui-minimal cgui-standard cgui-busy --wait=false
 
-## Type-check/build the frontend and run backend tests in parallel.
+## Type-check/build the frontend, run Vitest, and run backend tests in parallel.
 test:
 	@$(PAR) test-front test-back
 test-front:
 	pnpm build
+	pnpm test
 test-back:
 	cargo test --manifest-path src-tauri/Cargo.toml --lib
+
+## End-to-end tests against the real Docker engine (local only). Starts the
+## `make up` fixture, launches a debug build, and drives it with Playwright over CDP.
+e2e:
+	pnpm e2e
 
 ## Format frontend (Oxfmt) and backend (rustfmt) in parallel.
 fm:
