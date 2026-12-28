@@ -1,5 +1,6 @@
 import { Spin } from "antd";
 import { type ComponentProps, lazy, Suspense } from "react";
+import { AppErrorBoundary } from "./boundaries";
 
 // CodeMirror and its language modes are a sizeable part of the JS bundle.
 // Lazy-loading keeps them out of the startup chunk so the app parses and
@@ -47,7 +48,7 @@ export function detectLanguage(path: string, text: string): string | null {
   if ([".bashrc", ".profile", ".ashrc", ".bash_profile"].includes(name)) return "shell";
   const ext = name.includes(".") ? (name.split(".").pop() ?? "") : "";
   if (BY_EXT[ext]) return BY_EXT[ext];
-  const first = text.slice(0, 200).split("\n")[0];
+  const first = text.slice(0, 200).split("\n")[0] ?? "";
   if (/^#!.*\b(ba|a|z|da)?sh\b/.test(first)) return "shell";
   if (/^#!.*\bpython/.test(first)) return "python";
   if (/^#!.*\bnode\b/.test(first)) return "javascript";
@@ -57,8 +58,10 @@ export function detectLanguage(path: string, text: string): string | null {
 
 export default function CodeView(props: ComponentProps<typeof CodeViewImpl>) {
   return (
-    <Suspense fallback={<Spin style={{ margin: 24 }} />}>
-      <CodeViewImpl {...props} />
-    </Suspense>
+    <AppErrorBoundary variant="widget" scope="widget:CodeView" title="Code viewer failed to load">
+      <Suspense fallback={<Spin style={{ margin: 24 }} />}>
+        <CodeViewImpl {...props} />
+      </Suspense>
+    </AppErrorBoundary>
   );
 }

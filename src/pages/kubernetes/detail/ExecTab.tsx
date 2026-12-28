@@ -3,6 +3,7 @@ import { Terminal } from "@xterm/xterm";
 import { Alert, Button, Empty, Select, Tooltip } from "antd";
 import "@xterm/xterm/css/xterm.css";
 import { useEffect, useMemo, useRef, useState } from "react";
+import { AppErrorBoundary } from "../../../components/boundaries";
 import {
   CopyOutlined,
   DisconnectOutlined,
@@ -74,7 +75,7 @@ const KUBE_CHEAT_SHEET: CheatGroup[] = [
   },
 ];
 
-export function ExecTab({ detail, cluster, onCopy, onOpenTab, initialContainer }: KubeDetailTabProps) {
+function ExecTabInner({ detail, cluster, onCopy, onOpenTab, initialContainer }: KubeDetailTabProps) {
   const theme = useAppearanceStore((state) => getTheme(state.themeId));
   const termTheme = useMemo(() => buildTermTheme(theme.palette), [theme.palette]);
   const termThemeRef = useRef(termTheme);
@@ -146,7 +147,7 @@ export function ExecTab({ detail, cluster, onCopy, onOpenTab, initialContainer }
     if (!list.length) return null;
     if (chosenContainer && list.some((c) => c.name === chosenContainer)) return chosenContainer;
     const firstRunning = list.find((c) => podInfo.runningSet.has(c.name));
-    return firstRunning?.name ?? list[0].name;
+    return firstRunning?.name ?? list[0]?.name ?? null;
   }, [chosenContainer, podInfo.allContainers, podInfo.runningSet]);
 
   const namespace = detail.namespace ?? "default";
@@ -226,6 +227,7 @@ export function ExecTab({ detail, cluster, onCopy, onOpenTab, initialContainer }
     namespace,
     podName,
     shell,
+    // oxlint-disable-next-line react/exhaustive-effect-dependencies -- `session` counter intentionally triggers reconnect
     session,
   ]);
 
@@ -459,6 +461,19 @@ export function ExecTab({ detail, cluster, onCopy, onOpenTab, initialContainer }
         </span>
       </div>
     </div>
+  );
+}
+
+export function ExecTab(props: KubeDetailTabProps) {
+  return (
+    <AppErrorBoundary
+      variant="widget"
+      scope="widget:KubeExec"
+      title="Terminal failed to render"
+      resetKeys={[props.detail.id, props.cluster.endpoint]}
+    >
+      <ExecTabInner {...props} />
+    </AppErrorBoundary>
   );
 }
 

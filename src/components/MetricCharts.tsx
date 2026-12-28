@@ -1,5 +1,6 @@
 import { Spin } from "antd";
 import { type ComponentProps, lazy, Suspense } from "react";
+import { AppErrorBoundary } from "./boundaries";
 
 // The charting stack (@ant-design/plots → AntV G2, html2canvas, lodash) is
 // ~40% of the JS bundle. Lazy-loading keeps it out of the startup chunk so
@@ -16,8 +17,10 @@ export const METRIC_RANGES = [
 
 export default function MetricCharts(props: ComponentProps<typeof MetricChartsImpl>) {
   return (
-    <Suspense fallback={<Spin style={{ marginTop: 40 }} />}>
-      <MetricChartsImpl {...props} />
-    </Suspense>
+    <AppErrorBoundary variant="widget" scope="widget:MetricCharts" title="Charts failed to load">
+      <Suspense fallback={<Spin style={{ marginTop: 40 }} />}>
+        <MetricChartsImpl {...props} />
+      </Suspense>
+    </AppErrorBoundary>
   );
 }

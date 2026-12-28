@@ -1,4 +1,5 @@
-import { useMemo, useState } from "react";
+import { type ComponentProps, useMemo, useState } from "react";
+import { AppErrorBoundary } from "../../../components/boundaries";
 import { Mono, StateDot } from "../../../components/ui";
 import { type ServiceInfo, type ServiceState, svcColor } from "./model";
 
@@ -12,7 +13,7 @@ type Node = ServiceInfo & { x: number; y: number };
 type Edge = { from: string; to: string; cond: string };
 
 /** Layered dependency graph: dependents on the left, dependencies on the right. */
-export default function DependencyGraph({
+function DependencyGraphInner({
   services,
   states,
   onPick,
@@ -36,7 +37,7 @@ export default function DependencyGraph({
     });
     const maxD = services.length ? Math.max(...Object.values(depth)) : 0;
     const colsOf = Array.from({ length: maxD + 1 }, (_, i) =>
-      services.filter((svc) => maxD - depth[svc.name] === i),
+      services.filter((svc) => maxD - (depth[svc.name] ?? 0) === i),
     );
     const rows = Math.max(1, ...colsOf.map((col) => col.length));
     const nodesById: Record<string, Node> = {};
@@ -75,7 +76,7 @@ export default function DependencyGraph({
     return set;
   }, [hover, edges]);
 
-  const startOrder = [...cols].reverse().map((col) => col.map((svc) => svc.name).join(", "));
+  const startOrder = [...cols].toReversed().map((col) => col.map((svc) => svc.name).join(", "));
 
   if (!services.length) return <span className="dim fs12">No services in this config.</span>;
 
@@ -208,5 +209,17 @@ export default function DependencyGraph({
         </span>
       </div>
     </div>
+  );
+}
+
+export default function DependencyGraph(props: ComponentProps<typeof DependencyGraphInner>) {
+  return (
+    <AppErrorBoundary
+      variant="widget"
+      scope="widget:DependencyGraph"
+      title="Dependency graph failed to render"
+    >
+      <DependencyGraphInner {...props} />
+    </AppErrorBoundary>
   );
 }
