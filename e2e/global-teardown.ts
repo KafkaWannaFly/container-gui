@@ -1,5 +1,6 @@
 import { execFileSync } from "node:child_process";
 import { clearRuntimeState, KEEP_FIXTURE, readRuntimeState, REPO_ROOT, SKIP_FIXTURE } from "./env.ts";
+import { deleteK8sFixtures } from "./k8s.ts";
 
 export default async function globalTeardown(): Promise<void> {
   const state = readRuntimeState();
@@ -13,22 +14,32 @@ export default async function globalTeardown(): Promise<void> {
   }
   clearRuntimeState();
 
-  if (!state?.fixtureStarted || KEEP_FIXTURE || SKIP_FIXTURE) {
-    if (state?.fixtureStarted) {
-      console.log("[e2e] Keeping Docker fixture (E2E_KEEP_FIXTURE=1 or E2E_SKIP_FIXTURE=1).");
+  if (state?.fixtureStarted && !KEEP_FIXTURE && !SKIP_FIXTURE) {
+    console.log("[e2e] Tearing down Docker fixture (make down)...");
+    try {
+      execFileSync("make", ["down"], {
+        cwd: REPO_ROOT,
+        stdio: "inherit",
+      });
+    } catch (err) {
+      console.warn(
+        `[e2e] Warning: make down exited with error: ${err instanceof Error ? err.message : String(err)}`,
+      );
     }
-    return;
+  } else if (state?.fixtureStarted) {
+    console.log("[e2e] Keeping Docker fixture (E2E_KEEP_FIXTURE=1 or E2E_SKIP_FIXTURE=1).");
   }
 
-  console.log("[e2e] Tearing down Docker fixture (make down)...");
-  try {
-    execFileSync("make", ["down"], {
-      cwd: REPO_ROOT,
-      stdio: "inherit",
-    });
-  } catch (err) {
-    console.warn(
-      `[e2e] Warning: make down exited with error: ${err instanceof Error ? err.message : String(err)}`,
-    );
+  if (state?.k8sFixtureStarted && !KEEP_FIXTURE && !SKIP_FIXTURE) {
+    console.log("[e2e] Tearing down Kubernetes fixtures (k8s-down)...");
+    try {
+      await deleteK8sFixtures(state.k8sRunner ?? "windows", false);
+    } catch (err) {
+      console.warn(
+        `[e2e] Warning: Kubernetes fixture teardown exited with error: ${err instanceof Error ? err.message : String(err)}`,
+      );
+    }
+  } else if (state?.k8sFixtureStarted) {
+    console.log("[e2e] Keeping Kubernetes fixtures (E2E_KEEP_FIXTURE=1 or E2E_SKIP_FIXTURE=1).");
   }
 }

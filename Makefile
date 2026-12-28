@@ -4,7 +4,7 @@
 # side's output in one block instead of interleaving it; a failure on either
 # side fails the parent target.
 
-.PHONY: i i-front i-back dev pub-win test test-front test-back e2e clean clean-front clean-back up profiles orphan down k8s-context k8s-up k8s-down fm fm-front fm-back lint lint-front lint-back
+.PHONY: i i-front i-back dev pub-win test test-front test-back e2e e2e-k8s clean clean-front clean-back up profiles orphan down k8s-context k8s-up k8s-down fm fm-front fm-back lint lint-front lint-back
 
 PAR := $(MAKE) -j2 -Otarget --no-print-directory
 K8S_PROFILE ?= minikube
@@ -100,6 +100,11 @@ test-back:
 ## End-to-end tests against the real Docker engine (local only). Starts the
 ## `make up` fixture, launches a debug build, and drives it with Playwright over CDP.
 e2e:
+	pnpm e2e
+
+## End-to-end tests against Docker plus a real Kubernetes cluster (minikube in WSL).
+e2e-k8s: export E2E_K8S := 1
+e2e-k8s:
 	pnpm e2e
 
 ## Format frontend (Oxfmt) and backend (rustfmt) in parallel.
