@@ -1,0 +1,17 @@
+{
+  "$schema": "../node_modules/@tauri-apps/cli/config.schema.json",
+  "identifier": "com.containergui.desktop.e2e",
+  "app": {
+    "windows": [
+      {
+        "title": "Container GUI (E2E)",
+        "width": 1320,
+        "height": 860,
+        "minWidth": 960,
+        "minHeight": 640,
+        "decorations": false,
+        "additionalBrowserArgs": null
+      }
+    ]
+  }
+}
