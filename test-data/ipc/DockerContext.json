@@ -1,0 +1,5 @@
+{
+  "name": "desktop-linux",
+  "host": "npipe:////./pipe/dockerDesktopLinuxEngine",
+  "description": "Docker Desktop"
+}

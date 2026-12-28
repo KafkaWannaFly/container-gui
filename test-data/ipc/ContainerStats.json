@@ -1,0 +1,17 @@
+{
+  "id": "0123456789abcdef",
+  "ts": 1766900000000,
+  "cpuPercent": 12.5,
+  "onlineCpus": 8,
+  "memoryUsage": 67108864,
+  "memoryLimit": 536870912,
+  "netRx": 1048576,
+  "netTx": 524288,
+  "blockRead": 2097152,
+  "blockWrite": 1048576,
+  "pids": 14,
+  "netRxRate": 2048.5,
+  "netTxRate": 1024.25,
+  "blockReadRate": 4096.0,
+  "blockWriteRate": 512.0
+}

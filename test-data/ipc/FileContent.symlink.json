@@ -1,0 +1,11 @@
+{
+  "path": "/etc/nginx/current",
+  "kind": "link",
+  "size": 10,
+  "mode": "lrwxrwxrwx",
+  "mtime": 1766890200,
+  "linkTarget": "nginx.conf",
+  "content": null,
+  "binary": false,
+  "truncated": false
+}

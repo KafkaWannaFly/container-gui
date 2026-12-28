@@ -1,0 +1,10 @@
+{
+  "id": "sha256:1234567890abcdef",
+  "created": 1766800000,
+  "createdBy": "CMD [\"nginx\", \"-g\", \"daemon off;\"]",
+  "size": 0,
+  "tags": [
+    "nginx:1.27-alpine"
+  ],
+  "comment": "buildkit.dockerfile.v0"
+}

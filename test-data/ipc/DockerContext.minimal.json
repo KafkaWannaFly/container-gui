@@ -1,0 +1,5 @@
+{
+  "name": "default",
+  "host": "npipe:////./pipe/docker_engine",
+  "description": null
+}

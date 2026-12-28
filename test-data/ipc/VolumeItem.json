@@ -1,0 +1,10 @@
+{
+  "name": "container-gui_data",
+  "driver": "local",
+  "mountpoint": "/var/lib/docker/volumes/container-gui_data/_data",
+  "createdAt": "2026-12-25T10:00:00Z",
+  "sizeBytes": 12345678,
+  "sizeMeasuredAt": 1766900000,
+  "inUse": true,
+  "refCount": 1
+}

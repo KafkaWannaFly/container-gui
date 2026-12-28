@@ -1,0 +1,33 @@
+{
+  "path": "/etc/nginx",
+  "entries": [
+    {
+      "name": "conf.d",
+      "kind": "dir",
+      "size": 4096,
+      "mode": "drwxr-xr-x",
+      "owner": "root:root",
+      "mtime": 1766890000,
+      "target": null
+    },
+    {
+      "name": "nginx.conf",
+      "kind": "file",
+      "size": 648,
+      "mode": "-rw-r--r--",
+      "owner": "root:root",
+      "mtime": 1766890100,
+      "target": null
+    },
+    {
+      "name": "current",
+      "kind": "link",
+      "size": 10,
+      "mode": "lrwxrwxrwx",
+      "owner": "root:root",
+      "mtime": 1766890200,
+      "target": "nginx.conf"
+    }
+  ],
+  "truncated": false
+}

@@ -1,0 +1,15 @@
+{
+  "dockerVersion": "28.1.0",
+  "apiVersion": "1.49",
+  "os": "Alpine Linux v3.22",
+  "arch": "x86_64",
+  "kernelVersion": "6.6.75.1-microsoft-standard-WSL2",
+  "containersRunning": 3,
+  "containersPaused": 0,
+  "containersStopped": 2,
+  "containersTotal": 5,
+  "imagesTotal": 12,
+  "cpus": 8,
+  "memoryTotal": 16777216000,
+  "pingMs": 4
+}

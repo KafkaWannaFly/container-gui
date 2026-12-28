@@ -1,0 +1,6 @@
+{
+  "removed": 2,
+  "errors": [
+    "image in use by stopped container"
+  ]
+}

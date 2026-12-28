@@ -1,0 +1,75 @@
+{
+  "project": "container-gui",
+  "workdir": "C:/Projects/demo",
+  "files": [
+    {
+      "name": "compose.yaml",
+      "path": "C:/Projects/demo/compose.yaml",
+      "content": "services:\n  web:\n    image: nginx:1.27-alpine\n"
+    }
+  ],
+  "configHash": "e3b0c44298fc1c14",
+  "composeVersion": "2.32.4",
+  "config": {
+    "name": "container-gui",
+    "networks": {
+      "edge": {
+        "external": false,
+        "name": "cgui-edge"
+      }
+    },
+    "services": {
+      "web": {
+        "container_name": "demo-web-1",
+        "depends_on": {
+          "db": {
+            "condition": "service_healthy"
+          }
+        },
+        "deploy": {
+          "replicas": 1
+        },
+        "environment": {
+          "NODE_ENV": "production"
+        },
+        "healthcheck": {
+          "test": [
+            "CMD",
+            "curl",
+            "-f",
+            "http://localhost"
+          ]
+        },
+        "image": "nginx:1.27-alpine",
+        "networks": {
+          "edge": null
+        },
+        "ports": [
+          {
+            "protocol": "tcp",
+            "published": "8080",
+            "target": 80
+          }
+        ],
+        "profiles": [
+          "default"
+        ],
+        "restart": "unless-stopped",
+        "volumes": [
+          {
+            "read_only": false,
+            "source": "data",
+            "target": "/data",
+            "type": "volume"
+          }
+        ]
+      }
+    },
+    "volumes": {
+      "data": {
+        "name": "container-gui_data"
+      }
+    }
+  },
+  "resolved": "name: container-gui\nservices:\n  web:\n    image: nginx:1.27-alpine\n"
+}

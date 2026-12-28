@@ -1,0 +1,89 @@
+{
+  "namespaces": [
+    "default",
+    "kube-system"
+  ],
+  "nodes": [
+    {
+      "id": "Pod/default/api-7d9f8c6b5-abcde",
+      "namespace": "default",
+      "kind": "Pod",
+      "name": "api-7d9f8c6b5-abcde",
+      "createdAt": "2026-12-25T10:00:00Z",
+      "state": "Running",
+      "ready": 2,
+      "desired": 2,
+      "restarts": 2,
+      "node": "minikube",
+      "subtitle": "10.244.0.12",
+      "details": [
+        {
+          "label": "IP",
+          "value": "10.244.0.12",
+          "mono": true
+        },
+        {
+          "label": "QoS",
+          "value": "Burstable",
+          "mono": false
+        }
+      ],
+      "containers": [
+        {
+          "name": "app",
+          "image": "ghcr.io/example/api:1.2.3",
+          "ready": true,
+          "restarts": 2,
+          "lastRestartAt": "2026-12-25T11:55:00Z",
+          "state": "Running"
+        },
+        {
+          "name": "sidecar",
+          "image": "envoyproxy/envoy:v1.31",
+          "ready": true,
+          "restarts": 0,
+          "lastRestartAt": null,
+          "state": "Running"
+        }
+      ]
+    },
+    {
+      "id": "Service/default/api",
+      "namespace": "default",
+      "kind": "Service",
+      "name": "api",
+      "createdAt": null,
+      "state": null,
+      "ready": null,
+      "desired": null,
+      "restarts": null,
+      "node": null,
+      "subtitle": null,
+      "details": [],
+      "containers": []
+    }
+  ],
+  "edges": [
+    {
+      "from": "ReplicaSet/default/api-7d9f8c6b5",
+      "to": "Pod/default/api-7d9f8c6b5-abcde",
+      "family": "own",
+      "mechanism": "ownerReference"
+    },
+    {
+      "from": "Service/default/api",
+      "to": "Pod/default/api-7d9f8c6b5-abcde",
+      "family": "target",
+      "mechanism": "label selector"
+    },
+    {
+      "from": "Pod/default/api-7d9f8c6b5-abcde",
+      "to": "ConfigMap/default/api-config",
+      "family": "use",
+      "mechanism": "envFrom"
+    }
+  ],
+  "warnings": [
+    "Could not list Ingresses: Forbidden"
+  ]
+}

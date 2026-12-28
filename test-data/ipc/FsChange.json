@@ -1,0 +1,4 @@
+{
+  "path": "/var/log/nginx/access.log",
+  "kind": "A"
+}

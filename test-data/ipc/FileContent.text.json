@@ -1,0 +1,11 @@
+{
+  "path": "/etc/nginx/nginx.conf",
+  "kind": "file",
+  "size": 18,
+  "mode": "-rw-r--r--",
+  "mtime": 1766890100,
+  "linkTarget": null,
+  "content": "worker_processes 1;\n",
+  "binary": false,
+  "truncated": false
+}
