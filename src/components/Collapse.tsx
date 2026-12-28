@@ -1,7 +1,7 @@
 import { AnimatePresence, motion, type Transition, useReducedMotion } from "motion/react";
 import type { ReactNode } from "react";
 
-const EASE: Transition["ease"] = [0.22, 1, 0.36, 1];
+const EASE: [number, number, number, number] = [0.22, 1, 0.36, 1];
 
 /** Shared timing for every fold animation; instant when the OS asks for reduced motion. */
 export function useCollapseTransition(): Transition {

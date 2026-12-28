@@ -63,6 +63,10 @@ export interface EndpointOption {
  * bar drop-up. Both read and write the pick through `useConnectionStore`, so
  * they always show the same endpoint.
  */
+// Settings and the status bar each own a hook instance; the sequence number
+// lives in the shared store so a late reply to an older pick is ignored.
+const isLatestSwitch = (seq: number) => useConnectionStore.getState().switchSeq === seq;
+
 export function useEndpointSwitcher() {
   const queryClient = useQueryClient();
   const selection = useConnectionStore((state) => state.selection);
@@ -171,20 +175,16 @@ export function useEndpointSwitcher() {
     setSelection({ endpoint: next, name });
   };
 
-  // Settings and the status bar each own a hook instance; the sequence number
-  // lives in the shared store so a late reply to an older pick is ignored.
-  const isLatest = (seq: number) => useConnectionStore.getState().switchSeq === seq;
-
   const applyMutation = useMutation({
     mutationFn: ({ config }: { config: ConnectionConfig; seq: number }) => switchDockerEndpoint(config),
     onSuccess: (result, { seq }) => {
-      if (!isLatest(seq)) return;
+      if (!isLatestSwitch(seq)) return;
       void resetEngineQueries(queryClient);
       queryClient.setQueryData(queryKeys.status(), result);
       selectEndpoint(result.endpoint);
     },
     onError: (_err, { seq }) => {
-      if (!isLatest(seq)) return;
+      if (!isLatestSwitch(seq)) return;
       // The backend applies the pick even when its engine is down: the
       // session now targets it in standby (no engine), so every cache filled
       // from the previous engine is stale.

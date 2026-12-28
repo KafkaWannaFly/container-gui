@@ -24,9 +24,9 @@
     "test:browser": "vitest run --project browser",
     "test:watch": "vitest",
     "e2e": "playwright test --config e2e/playwright.config.ts",
-    "lint": "oxlint",
+    "lint": "oxlint --type-aware",
     "format": "oxfmt",
-    "check": "oxlint && oxfmt --check"
+    "check": "oxlint --type-aware && oxfmt --check"
   },
   "dependencies": {
     "@ant-design/plots": "^2.6.8",

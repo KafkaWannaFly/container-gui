@@ -6,14 +6,43 @@
     "unicorn",
     "oxc",
     "react",
-    "jsx-a11y"
+    "jsx-a11y",
+    "import",
+    "promise",
+    "vitest"
   ],
   "categories": {
-    "correctness": "error"
+    "correctness": "error",
+    "suspicious": "error",
+    "perf": "error"
   },
+  "rules": {
+    "react/react-in-jsx-scope": "off",
+    "react/rules-of-hooks": "error",
+    "react/exhaustive-deps": "error",
+    "react/no-unstable-nested-components": ["error", { "allowAsProps": true }],
+    "react/no-array-index-key": "off",
+    "import/no-unassigned-import": "off",
+    "oxc/no-map-spread": "off",
+    "promise/always-return": ["error", { "ignoreLastCallback": true }],
+    "typescript/consistent-return": "off",
+    "typescript/no-floating-promises": "error",
+    "typescript/no-misused-promises": "error",
+    "typescript/no-unsafe-type-assertion": "off",
+    "vitest/valid-expect": ["error", { "maxArgs": 2 }]
+  },
+  "overrides": [
+    {
+      "files": ["e2e/**"],
+      "rules": {
+        "react/rules-of-hooks": "off",
+        "eslint/no-await-in-loop": "off"
+      }
+    }
+  ],
   "options": {
     "denyWarnings": true,
-    "reportUnusedDisableDirectives": "off"
+    "reportUnusedDisableDirectives": "error"
   },
   "env": {
     "browser": true,

@@ -179,11 +179,11 @@ export default function OverviewTab({ detail, onCopy, onNavigateObject }: KubeDe
   });
 
   const labels: KvRow[] = Object.entries(asStringRecord(meta.labels))
-    .sort(([a], [b]) => a.localeCompare(b))
+    .toSorted(([a], [b]) => a.localeCompare(b))
     .map(([k, v]) => ({ key: k, k, v }));
 
   const annotations: KvRow[] = Object.entries(asStringRecord(meta.annotations))
-    .sort(([a], [b]) => a.localeCompare(b))
+    .toSorted(([a], [b]) => a.localeCompare(b))
     .map(([k, v]) => ({ key: k, k, v }));
 
   return (
@@ -206,7 +206,7 @@ export default function OverviewTab({ detail, onCopy, onNavigateObject }: KubeDe
       </div>
 
       <Section id="summary" title={`${kindLabel(detail.kind)} Summary`} {...section}>
-        <Descriptions column={1} size="small" bordered items={summaryItems} />
+        <Descriptions column={1} size="small" bordered items={summaryItems ?? []} />
       </Section>
 
       <Section

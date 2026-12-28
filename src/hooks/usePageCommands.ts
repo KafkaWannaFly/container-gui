@@ -21,6 +21,7 @@ export function usePageCommands(commands: PaletteCommand[]) {
         action: () => latestRef.current[idx]?.action(),
       })),
     );
+    // oxlint-disable-next-line react/exhaustive-effect-dependencies -- `sig` intentionally gates updates to command metadata changes
   }, [sig, setPageCommands]);
 
   useEffect(() => () => setPageCommands([]), [setPageCommands]);

@@ -18,7 +18,12 @@ function secretValues(config: ComposeProject): string[] {
   const values = new Set<string>();
   for (const svc of Object.values(config.config.services)) {
     for (const [key, value] of Object.entries(svc.environment ?? {})) {
-      const text = value == null ? "" : String(value);
+      const text =
+        typeof value === "string"
+          ? value
+          : typeof value === "number" || typeof value === "boolean"
+            ? String(value)
+            : "";
       if (text && isSecret(key, text)) values.add(text);
     }
   }
@@ -68,7 +73,7 @@ export default function ConfigTab({ config }: { config: ComposeProject }) {
     <div className="tab-stack">
       <div className="card">
         <div className="toolbar" style={{ marginBottom: 12 }}>
-          <Segmented value={file} onChange={(value) => setFile(String(value))} options={options} />
+          <Segmented value={file} onChange={(value) => setFile(value)} options={options} />
           <span
             className="dim"
             style={{ display: "inline-flex", alignItems: "center", gap: 6, fontSize: 12 }}

@@ -43,6 +43,7 @@ export function ensureIconPackLoaded(pack: IconPackId): Promise<void> {
     for (const listener of packListeners) {
       listener();
     }
+    return undefined;
   });
   loadingPromises.set(pack, promise);
   return promise;
@@ -954,9 +955,9 @@ export function FolderEntryIcon({
   style,
 }: {
   name: string;
-  open?: boolean;
-  isRoot?: boolean;
-  style?: CSSProperties;
+  open?: boolean | undefined;
+  isRoot?: boolean | undefined;
+  style?: CSSProperties | undefined;
 }) {
   const iconPackId = useAppearanceStore((state) => state.iconPackId);
   const ready = useIconPackReady(iconPackId);

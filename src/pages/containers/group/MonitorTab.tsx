@@ -29,10 +29,10 @@ export default function MonitorTab({
           // Single-replica services keep the colour they have elsewhere on the page.
           return { ctr, id: ctr.id, name, color: svcColor(service && replicas === 1 ? service : name) };
         })
-        .sort((a, b) => a.name.localeCompare(b.name)),
+        .toSorted((a, b) => a.name.localeCompare(b.name)),
     [containers, states],
   );
-  const ids = useMemo(() => live.map((ctr) => ctr.id).sort(), [live]);
+  const ids = useMemo(() => live.map((ctr) => ctr.id).toSorted(), [live]);
   const shown = useMemo(() => live.filter((ctr) => !hidden.includes(ctr.id)), [live, hidden]);
   const infoOf = useMemo(() => new Map(live.map((entry) => [entry.id, entry])), [live]);
 
@@ -59,7 +59,7 @@ export default function MonitorTab({
           size="small"
           value={minutes}
           options={METRIC_RANGES}
-          onChange={(value) => setMinutes(value as number)}
+          onChange={(value) => setMinutes(value)}
         />
       </div>
       <MetricCharts ids={ids} shown={shown} minutes={minutes} />

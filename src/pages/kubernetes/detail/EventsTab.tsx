@@ -55,7 +55,7 @@ export default function EventsTab({ detail, onNavigateObject }: KubeDetailTabPro
           isChild: true,
         }))
       : [];
-    return [...own, ...children].sort((a, b) => eventTimestamp(b) - eventTimestamp(a));
+    return [...own, ...children].toSorted((a, b) => eventTimestamp(b) - eventTimestamp(a));
   }, [detail.events, detail.childEvents, showInvolved]);
 
   const { normalCount, warningCount, filtered } = useMemo(() => {

@@ -202,7 +202,7 @@ export default function MetricCharts({
     return METRICS.map((metric) => {
       const latest = series
         .map(({ samples }) => samples[samples.length - 1])
-        .filter((sample) => sample != null && sample.ts >= freshSince)
+        .filter((sample): sample is NonNullable<typeof sample> => sample != null && sample.ts >= freshSince)
         .map((sample) => metric.value(sample))
         .filter((v): v is number => v != null);
       return {

@@ -52,7 +52,7 @@ export function CronJobHistoryTab({ detail, onNavigateObject, onAction, actionPe
 
   const jobs = useMemo(
     () =>
-      [...detail.related.jobs].sort((a, b) => {
+      [...detail.related.jobs].toSorted((a, b) => {
         const ta = a.startedAt ? new Date(a.startedAt).getTime() : 0;
         const tb = b.startedAt ? new Date(b.startedAt).getTime() : 0;
         return tb - ta || b.name.localeCompare(a.name);
@@ -133,7 +133,7 @@ export function CronJobHistoryTab({ detail, onNavigateObject, onAction, actionPe
               size="small"
               icon={<PlayCircleOutlined />}
               loading={actionPending}
-              onClick={() =>
+              onClick={() => {
                 modal.confirm({
                   title: `Trigger CronJob ${detail.name} now?`,
                   centered: true,
@@ -146,8 +146,8 @@ export function CronJobHistoryTab({ detail, onNavigateObject, onAction, actionPe
                   onOk: async () => {
                     await onAction({ kind: "trigger" });
                   },
-                })
-              }
+                });
+              }}
             >
               Trigger now
             </Button>

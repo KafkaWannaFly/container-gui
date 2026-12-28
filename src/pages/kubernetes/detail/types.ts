@@ -46,7 +46,11 @@ export function asArray(value: unknown): unknown[] {
 }
 
 export function asString(value: unknown, fallback = ""): string {
-  return typeof value === "string" ? value : value == null ? fallback : String(value);
+  if (typeof value === "string") return value;
+  if (typeof value === "number" || typeof value === "boolean" || typeof value === "bigint") {
+    return String(value);
+  }
+  return value == null ? fallback : JSON.stringify(value);
 }
 
 export function asNumber(value: unknown): number | null {
@@ -62,7 +66,8 @@ export function asStringRecord(value: unknown): Record<string, string> {
   const out: Record<string, string> = {};
   for (const [k, v] of Object.entries(rec)) {
     if (typeof v === "string") out[k] = v;
-    else if (v != null) out[k] = String(v);
+    else if (typeof v === "number" || typeof v === "boolean" || typeof v === "bigint") out[k] = String(v);
+    else if (v != null) out[k] = JSON.stringify(v);
   }
   return out;
 }

@@ -31,7 +31,7 @@ export default function MonitorTab({ ctr }: TabProps) {
           size="small"
           value={minutes}
           options={METRIC_RANGES}
-          onChange={(value) => setMinutes(value as number)}
+          onChange={(value) => setMinutes(value)}
         />
       </div>
       <MetricCharts ids={ids} shown={shown} minutes={minutes} totalLabel="now" />

@@ -94,7 +94,7 @@ function TreeCell({ children, className, ...props }: TdHTMLAttributes<HTMLTableC
   const { open, animateIn, onDone } = anim;
   return (
     <motion.td
-      {...(props as HTMLMotionProps<"td">)}
+      {...(props as unknown as HTMLMotionProps<"td">)}
       className={className ? `${className} tt-cell` : "tt-cell"}
       initial={animateIn ? { borderBottomWidth: 0 } : false}
       animate={{ borderBottomWidth: open ? 1 : 0 }}

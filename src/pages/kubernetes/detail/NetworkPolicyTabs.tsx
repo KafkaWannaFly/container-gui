@@ -83,7 +83,7 @@ function parseNpRules(rawRules: unknown[], direction: "Ingress" | "Egress"): Par
           kind: "IP Block",
           tone: "lav",
           expr: cidr,
-          except: except.length > 0 ? except : undefined,
+          ...(except.length > 0 ? { except } : {}),
         });
       }
       return parts;

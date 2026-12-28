@@ -35,7 +35,7 @@ export function RolloutTab({ detail, onNavigateObject, onAction, actionPending }
   const historyLimit = asNumber(spec.revisionHistoryLimit) ?? 10;
 
   const revisions = useMemo(
-    () => [...detail.related.replicaSets].sort((a, b) => b.revision - a.revision),
+    () => [...detail.related.replicaSets].toSorted((a, b) => b.revision - a.revision),
     [detail.related.replicaSets],
   );
 

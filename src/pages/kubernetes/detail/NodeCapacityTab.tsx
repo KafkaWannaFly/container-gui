@@ -75,7 +75,7 @@ export function NodeCapacityTab({ detail }: KubeDetailTabProps) {
       (p) => p.state !== "Succeeded" && p.state !== "Failed",
     ).length;
 
-    const allResources = [...new Set([...Object.keys(capMap), ...Object.keys(allocMap)])].sort((a, b) => {
+    const allResources = [...new Set([...Object.keys(capMap), ...Object.keys(allocMap)])].toSorted((a, b) => {
       const ai = RESOURCE_ORDER.indexOf(a);
       const bi = RESOURCE_ORDER.indexOf(b);
       if (ai !== -1 || bi !== -1) {

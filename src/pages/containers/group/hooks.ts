@@ -17,7 +17,8 @@ export function useInspects(containers: ContainerSummary[], enabled = true): Map
   return useMemo(() => {
     const map = new Map<string, ContainerInspect>();
     results.forEach((result, index) => {
-      if (result.data) map.set(containers[index].id, result.data);
+      const ctr = containers[index];
+      if (result.data && ctr) map.set(ctr.id, result.data);
     });
     return map;
   }, [results, containers]);
@@ -43,7 +44,8 @@ export function useImages(
   return useMemo(() => {
     const map = new Map<string, ImageInspect>();
     results.forEach((result, index) => {
-      if (result.data) map.set(refs[index], result.data);
+      const ref = refs[index];
+      if (result.data && ref) map.set(ref, result.data);
     });
     return map;
   }, [results, refs]);

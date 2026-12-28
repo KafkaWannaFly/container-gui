@@ -87,7 +87,7 @@ export function servicesOf(config: ComposeConfig | undefined): ServiceInfo[] {
 }
 
 export function profilesOf(services: ServiceInfo[]): string[] {
-  return [...new Set(services.flatMap((svc) => svc.profiles))].sort();
+  return [...new Set(services.flatMap((svc) => svc.profiles))].toSorted();
 }
 
 /** A profile is "on" when any of its services has a live container. */

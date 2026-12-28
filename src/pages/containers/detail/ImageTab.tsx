@@ -31,6 +31,7 @@ const BASE_LABEL = "org.opencontainers.image.base.name";
 
 const size = (n: number) => (n ? formatBytes(n) : "0 B");
 const time = (unix: number) => format(new Date(unix * 1000), "yyyy-MM-dd HH:mm");
+const rowKey = (layer: LayerHistoryItem) => `${layer.id}-${layer.created}-${layer.createdBy}`;
 
 export default function ImageTab({ ctr, image, onCopy }: TabProps) {
   const { section, allClosed, toggleAll } = useSections("image.sections", IMAGE_SECTIONS);
@@ -176,7 +177,6 @@ export default function ImageTab({ ctr, image, onCopy }: TabProps) {
         : "Oldest layer first, full CreatedBy text as docker history --no-trunc prints it.";
   const text = view === "dockerfile" ? dockerfile : raw;
   const saveName = view === "dockerfile" ? `${fileBase}.Dockerfile` : `${fileBase}-history.txt`;
-  const rowKey = (layer: LayerHistoryItem) => `${layer.id}-${layer.created}-${layer.createdBy}`;
 
   return (
     <div className="tab-stack">

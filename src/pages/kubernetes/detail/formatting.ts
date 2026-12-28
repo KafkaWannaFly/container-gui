@@ -91,7 +91,7 @@ export function formatSelector(selector: Record<string, unknown> | undefined): s
   if ("matchLabels" in selector || "matchExpressions" in selector) {
     const parts: string[] = [];
     const matchLabels = asStringRecord(selector.matchLabels);
-    for (const [key, value] of Object.entries(matchLabels).sort(([a], [b]) => a.localeCompare(b))) {
+    for (const [key, value] of Object.entries(matchLabels).toSorted(([a], [b]) => a.localeCompare(b))) {
       parts.push(`${key}=${value}`);
     }
     for (const raw of asArray(selector.matchExpressions)) {
@@ -109,7 +109,7 @@ export function formatSelector(selector: Record<string, unknown> | undefined): s
     return parts.length > 0 ? parts.join(", ") : "{}";
   }
   const flat = asStringRecord(selector);
-  const entries = Object.entries(flat).sort(([a], [b]) => a.localeCompare(b));
+  const entries = Object.entries(flat).toSorted(([a], [b]) => a.localeCompare(b));
   return entries.length > 0 ? entries.map(([k, v]) => `${k}=${v}`).join(", ") : "{}";
 }
 
@@ -178,6 +178,15 @@ export function describeCron(expr: string): string {
   const fields = trimmed.split(/\s+/);
   if (fields.length !== 5) return trimmed;
   const [min, hour, dom, month, dow] = fields;
+  if (
+    min === undefined ||
+    hour === undefined ||
+    dom === undefined ||
+    month === undefined ||
+    dow === undefined
+  ) {
+    return trimmed;
+  }
 
   if (hour === "*" && dom === "*" && month === "*" && dow === "*") {
     if (min === "*" || min === "*/1") return "Every minute";
@@ -301,7 +310,7 @@ export function extractNodeRoles(labels: Record<string, string>): string[] {
       if (role) roles.push(role);
     }
   }
-  return roles.sort();
+  return roles.toSorted();
 }
 export function sumPodRequests(spec: Record<string, unknown>): { cpuMillis: number; memBytes: number } {
   let cpuMillis = 0;

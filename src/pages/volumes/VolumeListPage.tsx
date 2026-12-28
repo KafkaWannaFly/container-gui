@@ -100,7 +100,7 @@ export default function VolumeListPage() {
   const reclaimable = orphans.reduce((sum, v) => sum + (v.sizeBytes ?? 0), 0);
   const unmeasured = orphans.filter((v) => v.sizeBytes === null).length;
 
-  const deleteVolume = (row: VolumeItem) =>
+  const deleteVolume = (row: VolumeItem) => {
     modal.confirm({
       title: "Delete volume?",
       centered: true,
@@ -115,6 +115,7 @@ export default function VolumeListPage() {
         void removeName(row.name).catch(() => undefined);
       },
     });
+  };
 
   const runPrune = () => {
     const names = new Set(orphans.map((o) => o.name));
@@ -308,7 +309,7 @@ export default function VolumeListPage() {
           <SearchInput {...search.inputProps} placeholder="Search volumes" style={{ width: 300 }} />
           <Select
             value={usage}
-            onChange={(value) => setUsage(String(value))}
+            onChange={(value) => setUsage(value)}
             style={{ width: 150 }}
             options={[
               { label: "All", value: "all" },
