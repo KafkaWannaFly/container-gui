@@ -1,0 +1,42 @@
+{
+  "stepMs": 2000,
+  "series": [
+    {
+      "id": "0123456789abcdef",
+      "samples": [
+        {
+          "ts": 1766899998000,
+          "cpuPercent": null,
+          "onlineCpus": 8,
+          "memoryUsage": 64000000,
+          "memoryLimit": 536870912,
+          "netRx": 0,
+          "netTx": 0,
+          "blockRead": 0,
+          "blockWrite": 0,
+          "pids": 1,
+          "netRxRate": null,
+          "netTxRate": null,
+          "blockReadRate": null,
+          "blockWriteRate": null
+        },
+        {
+          "ts": 1766900000000,
+          "cpuPercent": 12.5,
+          "onlineCpus": 8,
+          "memoryUsage": 67108864,
+          "memoryLimit": 536870912,
+          "netRx": 1048576,
+          "netTx": 524288,
+          "blockRead": 2097152,
+          "blockWrite": 1048576,
+          "pids": 14,
+          "netRxRate": 2048.5,
+          "netTxRate": 1024.25,
+          "blockReadRate": 4096.0,
+          "blockWriteRate": 512.0
+        }
+      ]
+    }
+  ]
+}

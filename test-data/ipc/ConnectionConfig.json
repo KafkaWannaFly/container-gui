@@ -1,0 +1,4 @@
+{
+  "kind": "npipe",
+  "value": "//./pipe/docker_engine"
+}

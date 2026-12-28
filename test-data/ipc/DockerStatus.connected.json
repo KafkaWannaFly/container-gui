@@ -1,0 +1,11 @@
+{
+  "endpoint": "npipe:////./pipe/docker_engine",
+  "kind": "npipe",
+  "state": "connected",
+  "engineVersion": "28.1.0",
+  "apiVersion": "1.49",
+  "os": "linux",
+  "arch": "amd64",
+  "pingMs": 3,
+  "message": null
+}

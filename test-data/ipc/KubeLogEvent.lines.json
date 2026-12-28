@@ -1,0 +1,17 @@
+{
+  "kind": "lines",
+  "lines": [
+    {
+      "pod": "api-7d9f8c6b5-abcde",
+      "container": "app",
+      "timestamp": "2026-12-28T10:00:00Z",
+      "text": "ready"
+    },
+    {
+      "pod": "api-7d9f8c6b5-abcde",
+      "container": "sidecar",
+      "timestamp": null,
+      "text": "proxy listening"
+    }
+  ]
+}

@@ -1,0 +1,13 @@
+{
+  "shells": [
+    "/bin/sh",
+    "/bin/bash"
+  ],
+  "users": [
+    "root",
+    "nginx"
+  ],
+  "osId": "alpine",
+  "osName": "Alpine Linux v3.21",
+  "hostname": "demo-web-1"
+}

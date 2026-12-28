@@ -1,0 +1,11 @@
+{
+  "id": "sha256:abcdef0123456789",
+  "repoTags": [
+    "nginx:1.27-alpine"
+  ],
+  "repoDigests": [
+    "nginx@sha256:1111222233334444"
+  ],
+  "size": 45000000,
+  "created": 1766800000
+}

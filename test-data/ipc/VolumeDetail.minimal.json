@@ -1,0 +1,10 @@
+{
+  "name": "unused_vol",
+  "driver": "local",
+  "mountpoint": "/var/lib/docker/volumes/unused_vol/_data",
+  "createdAt": "",
+  "scope": "local",
+  "labels": {},
+  "options": {},
+  "containers": []
+}

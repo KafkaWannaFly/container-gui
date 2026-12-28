@@ -1,0 +1,11 @@
+{
+  "endpoint": "npipe:////./pipe/docker_engine",
+  "kind": "npipe",
+  "state": "standby",
+  "engineVersion": null,
+  "apiVersion": null,
+  "os": null,
+  "arch": null,
+  "pingMs": null,
+  "message": "Engine is not running"
+}

@@ -1,0 +1,16 @@
+{
+  "id": "fedcba9876543210",
+  "names": [
+    "/standalone"
+  ],
+  "image": "alpine:3.21",
+  "imageId": "",
+  "state": "exited",
+  "status": "Exited (0) 5 minutes ago",
+  "created": 1766890000,
+  "ports": [],
+  "composeProject": null,
+  "composeService": null,
+  "composeWorkingDir": null,
+  "composeConfigFiles": null
+}

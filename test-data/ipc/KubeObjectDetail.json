@@ -1,0 +1,334 @@
+{
+  "id": "Deployment/default/api",
+  "kind": "Deployment",
+  "apiVersion": "apps/v1",
+  "namespace": "default",
+  "name": "api",
+  "object": {
+    "apiVersion": "apps/v1",
+    "kind": "Deployment",
+    "metadata": {
+      "name": "api",
+      "namespace": "default"
+    },
+    "spec": {
+      "replicas": 2
+    }
+  },
+  "events": [
+    {
+      "type": "Normal",
+      "reason": "ScalingReplicaSet",
+      "message": "Scaled up replica set api-7d9f8c6b5 to 2",
+      "source": "deployment-controller",
+      "count": 1,
+      "firstSeen": "2026-12-25T10:00:00Z",
+      "lastSeen": "2026-12-25T10:00:05Z",
+      "involvedKind": "Deployment",
+      "involvedName": "api"
+    }
+  ],
+  "childEvents": [
+    {
+      "type": "Warning",
+      "reason": "BackOff",
+      "message": "Back-off restarting failed container",
+      "source": "kubelet",
+      "count": 3,
+      "firstSeen": null,
+      "lastSeen": null,
+      "involvedKind": "Pod",
+      "involvedName": "api-7d9f8c6b5-abcde"
+    }
+  ],
+  "related": {
+    "pods": [
+      {
+        "namespace": "default",
+        "name": "api-7d9f8c6b5-abcde",
+        "state": "Running",
+        "ready": 2,
+        "total": 2,
+        "restarts": 2,
+        "node": "minikube",
+        "ip": "10.244.0.12",
+        "createdAt": "2026-12-25T10:00:00Z",
+        "index": "0",
+        "note": "matched app=api",
+        "containers": [
+          {
+            "name": "app",
+            "image": "ghcr.io/example/api:1.2.3",
+            "ready": true,
+            "restarts": 2,
+            "lastRestartAt": "2026-12-25T11:55:00Z",
+            "state": "Running"
+          },
+          {
+            "name": "sidecar",
+            "image": "envoyproxy/envoy:v1.31",
+            "ready": true,
+            "restarts": 0,
+            "lastRestartAt": null,
+            "state": "Running"
+          }
+        ]
+      },
+      {
+        "namespace": "default",
+        "name": "api-7d9f8c6b5-fghij",
+        "state": "Pending",
+        "ready": 0,
+        "total": 2,
+        "restarts": 0,
+        "node": null,
+        "ip": null,
+        "createdAt": null,
+        "index": null,
+        "note": null,
+        "containers": []
+      }
+    ],
+    "replicaSets": [
+      {
+        "name": "api-7d9f8c6b5",
+        "revision": 4,
+        "current": true,
+        "ready": 2,
+        "desired": 2,
+        "images": [
+          "ghcr.io/example/api:1.2.3"
+        ],
+        "createdAt": "2026-12-25T10:00:00Z",
+        "changeCause": "kubectl set image"
+      }
+    ],
+    "jobs": [
+      {
+        "name": "nightly-28901234",
+        "status": "Complete",
+        "succeeded": 1,
+        "desired": 1,
+        "failed": 0,
+        "active": 0,
+        "startedAt": "2026-12-25T00:00:00Z",
+        "completedAt": "2026-12-25T00:02:10Z"
+      }
+    ],
+    "endpoints": [
+      {
+        "address": "10.244.0.12",
+        "ports": [
+          "http:8080/TCP"
+        ],
+        "ready": true,
+        "serving": true,
+        "terminating": false,
+        "targetKind": "Pod",
+        "targetNamespace": "default",
+        "targetName": "api-7d9f8c6b5-abcde",
+        "node": "minikube",
+        "zone": "us-east-1a",
+        "slice": "api-abc12"
+      }
+    ],
+    "pvcs": [
+      {
+        "namespace": "default",
+        "name": "data-api-0",
+        "phase": "Bound",
+        "capacity": "10Gi",
+        "requested": "10Gi",
+        "accessModes": [
+          "ReadWriteOnce"
+        ],
+        "storageClass": "standard",
+        "volumeName": "pvc-12345"
+      }
+    ],
+    "boundPv": {
+      "apiVersion": "v1",
+      "kind": "PersistentVolume",
+      "metadata": {
+        "name": "pvc-12345"
+      }
+    },
+    "nodes": [
+      {
+        "name": "minikube",
+        "ready": true,
+        "roles": [
+          "control-plane"
+        ],
+        "osArch": "linux/amd64",
+        "podName": "daemon-xyz",
+        "podState": "Running",
+        "podReady": "1/1",
+        "note": null
+      }
+    ],
+    "roleBindings": [
+      {
+        "kind": "RoleBinding",
+        "namespace": "default",
+        "name": "api-reader",
+        "roleKind": "Role",
+        "roleName": "config-reader",
+        "subjects": [
+          {
+            "kind": "ServiceAccount",
+            "name": "api",
+            "namespace": "default"
+          }
+        ],
+        "rules": [
+          {
+            "apiGroups": [
+              ""
+            ],
+            "resources": [
+              "configmaps"
+            ],
+            "resourceNames": [
+              "api-config"
+            ],
+            "verbs": [
+              "get",
+              "watch"
+            ]
+          }
+        ]
+      }
+    ],
+    "consumers": [
+      {
+        "kind": "Pod",
+        "namespace": "default",
+        "name": "api-7d9f8c6b5-abcde",
+        "mechanism": "envFrom",
+        "container": "app",
+        "detail": "prefix=API_"
+      }
+    ],
+    "backendHealth": [
+      {
+        "serviceName": "api",
+        "exists": true,
+        "readyEndpoints": 2,
+        "totalEndpoints": 2
+      }
+    ],
+    "quotas": [
+      {
+        "metadata": {
+          "name": "compute-quota"
+        },
+        "status": {
+          "hard": {
+            "pods": "20"
+          }
+        }
+      }
+    ],
+    "limitRanges": [
+      {
+        "metadata": {
+          "name": "default-limits"
+        },
+        "spec": {
+          "limits": []
+        }
+      }
+    ],
+    "namespaceInventory": [
+      {
+        "kind": "Pod",
+        "count": 4,
+        "sampleNames": [
+          "api-7d9f8c6b5-abcde"
+        ]
+      }
+    ],
+    "graphNodes": [
+      {
+        "id": "Pod/default/api-7d9f8c6b5-abcde",
+        "namespace": "default",
+        "kind": "Pod",
+        "name": "api-7d9f8c6b5-abcde",
+        "createdAt": "2026-12-25T10:00:00Z",
+        "state": "Running",
+        "ready": 2,
+        "desired": 2,
+        "restarts": 2,
+        "node": "minikube",
+        "subtitle": "10.244.0.12",
+        "details": [
+          {
+            "label": "IP",
+            "value": "10.244.0.12",
+            "mono": true
+          },
+          {
+            "label": "QoS",
+            "value": "Burstable",
+            "mono": false
+          }
+        ],
+        "containers": [
+          {
+            "name": "app",
+            "image": "ghcr.io/example/api:1.2.3",
+            "ready": true,
+            "restarts": 2,
+            "lastRestartAt": "2026-12-25T11:55:00Z",
+            "state": "Running"
+          },
+          {
+            "name": "sidecar",
+            "image": "envoyproxy/envoy:v1.31",
+            "ready": true,
+            "restarts": 0,
+            "lastRestartAt": null,
+            "state": "Running"
+          }
+        ]
+      },
+      {
+        "id": "Service/default/api",
+        "namespace": "default",
+        "kind": "Service",
+        "name": "api",
+        "createdAt": null,
+        "state": null,
+        "ready": null,
+        "desired": null,
+        "restarts": null,
+        "node": null,
+        "subtitle": null,
+        "details": [],
+        "containers": []
+      }
+    ],
+    "graphEdges": [
+      {
+        "from": "ReplicaSet/default/api-7d9f8c6b5",
+        "to": "Pod/default/api-7d9f8c6b5-abcde",
+        "family": "own",
+        "mechanism": "ownerReference"
+      },
+      {
+        "from": "Service/default/api",
+        "to": "Pod/default/api-7d9f8c6b5-abcde",
+        "family": "target",
+        "mechanism": "label selector"
+      },
+      {
+        "from": "Pod/default/api-7d9f8c6b5-abcde",
+        "to": "ConfigMap/default/api-config",
+        "family": "use",
+        "mechanism": "envFrom"
+      }
+    ],
+    "warnings": []
+  }
+}

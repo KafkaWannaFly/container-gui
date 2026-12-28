@@ -1,0 +1,9 @@
+{
+  "id": "wsl:Ubuntu:kind-dev",
+  "name": "kind-dev",
+  "endpoint": "https://127.0.0.1:38451",
+  "source": "wsl",
+  "distro": "Ubuntu",
+  "provider": "kind",
+  "profile": null
+}

@@ -1,0 +1,34 @@
+{
+  "id": "Node//minikube",
+  "kind": "Node",
+  "apiVersion": "v1",
+  "namespace": null,
+  "name": "minikube",
+  "object": {
+    "apiVersion": "v1",
+    "kind": "Node",
+    "metadata": {
+      "name": "minikube"
+    }
+  },
+  "events": [],
+  "childEvents": [],
+  "related": {
+    "pods": [],
+    "replicaSets": [],
+    "jobs": [],
+    "endpoints": [],
+    "pvcs": [],
+    "boundPv": null,
+    "nodes": [],
+    "roleBindings": [],
+    "consumers": [],
+    "backendHealth": [],
+    "quotas": [],
+    "limitRanges": [],
+    "namespaceInventory": [],
+    "graphNodes": [],
+    "graphEdges": [],
+    "warnings": []
+  }
+}

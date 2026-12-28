@@ -1,0 +1,13 @@
+{
+  "wsl": {
+    "installed": false,
+    "defaultVersion": null,
+    "distros": [],
+    "installables": []
+  },
+  "virtualization": null,
+  "winget": null,
+  "podmanVersion": null,
+  "dockerVersion": null,
+  "podmanMachines": []
+}

@@ -1,0 +1,29 @@
+{
+  "id": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+  "names": [
+    "/demo-web-1"
+  ],
+  "image": "nginx:1.27-alpine",
+  "imageId": "sha256:abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789",
+  "state": "running",
+  "status": "Up 2 hours (healthy)",
+  "created": 1766890000,
+  "ports": [
+    {
+      "privatePort": 80,
+      "publicPort": 8080,
+      "ip": "0.0.0.0",
+      "type": "tcp"
+    },
+    {
+      "privatePort": 443,
+      "publicPort": null,
+      "ip": null,
+      "type": "tcp"
+    }
+  ],
+  "composeProject": "container-gui",
+  "composeService": "web",
+  "composeWorkingDir": "C:/Projects/demo",
+  "composeConfigFiles": "C:/Projects/demo/compose.yaml"
+}

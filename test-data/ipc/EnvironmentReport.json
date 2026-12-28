@@ -1,0 +1,29 @@
+{
+  "wsl": {
+    "installed": true,
+    "defaultVersion": 2,
+    "distros": [
+      {
+        "name": "Ubuntu",
+        "state": "Running",
+        "version": 2,
+        "hasDocker": true
+      }
+    ],
+    "installables": [
+      "Ubuntu",
+      "Debian"
+    ]
+  },
+  "virtualization": true,
+  "winget": "v1.10.340",
+  "podmanVersion": "5.4.0",
+  "dockerVersion": "28.1.0",
+  "podmanMachines": [
+    {
+      "name": "podman-machine-default",
+      "running": true,
+      "rootless": true
+    }
+  ]
+}

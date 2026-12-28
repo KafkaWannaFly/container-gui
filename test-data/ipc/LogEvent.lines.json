@@ -1,0 +1,15 @@
+{
+  "kind": "lines",
+  "lines": [
+    {
+      "stream": "stdout",
+      "ts": "2026-12-28T10:00:00.123456789Z",
+      "text": "listening on :8080"
+    },
+    {
+      "stream": "stderr",
+      "ts": "",
+      "text": "retrying upstream"
+    }
+  ]
+}

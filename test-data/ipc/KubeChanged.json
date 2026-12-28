@@ -1,0 +1,12 @@
+{
+  "resources": [
+    {
+      "kind": "Pod",
+      "namespace": "default"
+    },
+    {
+      "kind": "Node",
+      "namespace": ""
+    }
+  ]
+}
