@@ -1,7 +1,8 @@
 import { type ComponentProps, useMemo, useState } from "react";
 import { AppErrorBoundary } from "../../../components/boundaries";
 import { Mono, StateDot } from "../../../components/ui";
-import { type ServiceInfo, type ServiceState, svcColor } from "./model";
+import { useSvcColor } from "../../../hooks/useSvcColor";
+import type { ServiceInfo, ServiceState } from "./model";
 
 const W = 190;
 const H = 48;
@@ -23,6 +24,7 @@ function DependencyGraphInner({
   onPick: (name: string) => void;
 }) {
   const [hover, setHover] = useState<string | null>(null);
+  const svcColor = useSvcColor();
 
   const { nodes, edges, cols, width, height } = useMemo(() => {
     const depth: Record<string, number> = {};

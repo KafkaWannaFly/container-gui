@@ -8,10 +8,11 @@ import {
   PoweroffOutlined,
 } from "../../../../components/icons";
 import { CopyButton, Pill, StateDot, type useColumnMaxChars } from "../../../../components/ui";
+import { useSvcColor } from "../../../../hooks/useSvcColor";
 import { compactDuration } from "../../../../lib/format";
 import type { ContainerInspect, ContainerStats, ContainerSummary } from "../../../../types/docker";
 import { formatBytes, formatRate, middleEllipsis, portUrl } from "../../../../types/docker";
-import { type ServiceInfo, svcColor } from "../model";
+import type { ServiceInfo } from "../model";
 import { nameOf, publishedPorts } from "./model";
 
 /** Two stacked rates, e.g. ↓ received over ↑ sent. */
@@ -52,6 +53,7 @@ function ServiceNameCell({
   serviceCol: ReturnType<typeof useColumnMaxChars>;
   onScale: (service: string, replicas: number) => void;
 }) {
+  const svcColor = useSvcColor();
   const service = ctr.composeService ?? "";
   const info = services.find((svc) => svc.name === service);
   const isFirst = byService.get(service)?.[0]?.id === ctr.id;

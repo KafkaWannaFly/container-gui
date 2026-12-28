@@ -2,6 +2,7 @@ import { type UIEvent, useEffect, useMemo, useRef, useState } from "react";
 import { isPaneAtBottom, scrollPanesToBottom } from "../../../components/logs";
 import { resolveZone } from "../../../components/logs/logParse";
 import { useSearch } from "../../../components/ui";
+import { useSvcColor } from "../../../hooks/useSvcColor";
 import { useLogsPreferences } from "../../../stores/preferencesStore";
 import type { ContainerSummary } from "../../../types/docker";
 import { containerDisplayName, type GLine } from "./logs/groupLogModel";
@@ -9,7 +10,6 @@ import { GroupLogRow } from "./logs/GroupLogRow";
 import { GroupLogsToolbar } from "./logs/GroupLogsToolbar";
 import { GroupLogsView } from "./logs/GroupLogsView";
 import { useGroupLogStream } from "./logs/useGroupLogStream";
-import { svcColor } from "./model";
 
 export default function LogsTab({
   containers,
@@ -21,6 +21,7 @@ export default function LogsTab({
   solo: string | null;
 }) {
   const search = useSearch();
+  const svcColor = useSvcColor();
   const [level, setLevel] = useState("all");
   const [events, setEvents] = useState(true);
   const [view, setView] = useState("merged");

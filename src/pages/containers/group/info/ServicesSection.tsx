@@ -2,8 +2,9 @@ import { Button, Table } from "antd";
 import { useMemo } from "react";
 import { PlayCircleOutlined } from "../../../../components/icons";
 import { Pill, useColumnMaxChars, useRowContextMenu } from "../../../../components/ui";
+import { useSvcColor } from "../../../../hooks/useSvcColor";
 import type { ContainerInspect, ContainerStats, ContainerSummary } from "../../../../types/docker";
-import { type ServiceInfo, svcColor } from "../model";
+import type { ServiceInfo } from "../model";
 import { inactiveServices } from "./model";
 import { createServiceColumns } from "./serviceColumns";
 import { createServiceRowMenuGroups } from "./serviceMenu";
@@ -50,6 +51,7 @@ export function ServicesSection({
   });
   const rowContext = useRowContextMenu(rowMenuGroups);
   const serviceCol = useColumnMaxChars();
+  const svcColor = useSvcColor();
   const inactive = inactiveServices(services, activeProfiles);
   const svcColumns = createServiceColumns({
     services,

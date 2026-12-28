@@ -1,9 +1,9 @@
 import { Empty, Segmented } from "antd";
 import { useMemo, useState } from "react";
 import MetricCharts, { METRIC_RANGES } from "../../../components/MetricCharts";
+import { useSvcColor } from "../../../hooks/useSvcColor";
 import type { ContainerSummary } from "../../../types/docker";
 import { ContainerFilter } from "./components";
-import { svcColor } from "./model";
 
 export default function MonitorTab({
   containers,
@@ -15,6 +15,7 @@ export default function MonitorTab({
   const [minutes, setMinutes] = useState(15);
   const [hidden, setHidden] = useState<string[]>([]);
 
+  const svcColor = useSvcColor();
   const live = useMemo(
     () =>
       containers
@@ -30,7 +31,7 @@ export default function MonitorTab({
           return { ctr, id: ctr.id, name, color: svcColor(service && replicas === 1 ? service : name) };
         })
         .toSorted((a, b) => a.name.localeCompare(b.name)),
-    [containers, states],
+    [containers, states, svcColor],
   );
   const ids = useMemo(() => live.map((ctr) => ctr.id).toSorted(), [live]);
   const shown = useMemo(() => live.filter((ctr) => !hidden.includes(ctr.id)), [live, hidden]);

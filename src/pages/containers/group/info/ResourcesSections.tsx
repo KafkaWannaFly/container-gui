@@ -1,19 +1,26 @@
 import { Table } from "antd";
 import { Link } from "react-router-dom";
 import { Mono, Pill } from "../../../../components/ui";
+import { useSvcColor } from "../../../../hooks/useSvcColor";
 import type { ComposeProject } from "../../../../types/docker";
-import { svcColor } from "../model";
 import type { buildNetworkRows, buildVolumeRows } from "./model";
 
-const svcChips = (names: string[]) => (
-  <span style={{ display: "inline-flex", gap: 6, flexWrap: "wrap" }}>
-    {names.map((name) => (
-      <span key={name} className="g-svc-chip" style={{ color: svcColor(name), borderColor: svcColor(name) }}>
-        {name}
-      </span>
-    ))}
-  </span>
-);
+function SvcChips({ names }: { names: string[] }) {
+  const svcColor = useSvcColor();
+  return (
+    <span style={{ display: "inline-flex", gap: 6, flexWrap: "wrap" }}>
+      {names.map((name) => (
+        <span
+          key={name}
+          className="g-svc-chip"
+          style={{ color: svcColor(name), borderColor: svcColor(name) }}
+        >
+          {name}
+        </span>
+      ))}
+    </span>
+  );
+}
 
 export function NetworksTable({ networkRows }: { networkRows: ReturnType<typeof buildNetworkRows> }) {
   return (
@@ -33,7 +40,7 @@ export function NetworksTable({ networkRows }: { networkRows: ReturnType<typeof 
             </span>
           ),
         },
-        { title: "Attached", dataIndex: "services", render: (value: string[]) => svcChips(value) },
+        { title: "Attached", dataIndex: "services", render: (value: string[]) => <SvcChips names={value} /> },
       ]}
     />
   );
@@ -76,7 +83,7 @@ export function VolumesTable({
             </span>
           ),
         },
-        { title: "Used by", dataIndex: "service", render: (value: string) => svcChips([value]) },
+        { title: "Used by", dataIndex: "service", render: (value: string) => <SvcChips names={[value]} /> },
       ]}
     />
   );

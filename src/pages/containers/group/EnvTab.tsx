@@ -8,10 +8,10 @@ import {
   SearchOutlined,
 } from "../../../components/icons";
 import { Pill, SearchInput, StateDot, useSearch } from "../../../components/ui";
+import { useSvcColor } from "../../../hooks/useSvcColor";
 import type { ContainerInspect, ContainerSummary, ImageInspect } from "../../../types/docker";
 import { type EnvRow, envRows } from "../detail/model";
 import { Section, useSections } from "./components";
-import { svcColor } from "./model";
 
 const MASK = "••••••••••••••••";
 
@@ -40,6 +40,7 @@ export default function EnvTab({
 }) {
   const { message } = App.useApp();
   const search = useSearch();
+  const svcColor = useSvcColor();
   const [source, setSource] = useState("all");
   const [mode, setMode] = useState("list");
   const [reveal, setReveal] = useState(false);

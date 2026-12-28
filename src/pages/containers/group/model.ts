@@ -5,9 +5,12 @@ import type { ComposeConfig, ComposeServiceConfig, ContainerSummary } from "../.
 // palette, so any number of services gets a distinct colour — a fixed list
 // would start repeating once services outnumbered its entries. The hue band
 // excludes yellow/orange/red, which log warn/error lines already use.
+// The hue stays fixed per service; lightness follows the theme for contrast.
+// Hex rather than CSS variables because charts draw on canvas.
 const GOLDEN_RATIO_CONJUGATE = 0.6180339887;
 const HUE_START = 90;
 const HUE_SPAN = 240;
+const LIGHTNESS = { dark: 60, light: 32 };
 
 function hslToHex(h: number, s: number, l: number): string {
   s /= 100;
@@ -34,15 +37,15 @@ function hslToHex(h: number, s: number, l: number): string {
   return `#${toHex(r)}${toHex(g)}${toHex(b)}`;
 }
 
-const assigned = new Map<string, string>();
+const assignedHues = new Map<string, number>();
 
-export function svcColor(name: string): string {
-  const existing = assigned.get(name);
-  if (existing) return existing;
-  const hue = HUE_START + ((assigned.size * GOLDEN_RATIO_CONJUGATE) % 1) * HUE_SPAN;
-  const color = hslToHex(hue, 65, 60);
-  assigned.set(name, color);
-  return color;
+export function svcColor(name: string, mode: "dark" | "light"): string {
+  let hue = assignedHues.get(name);
+  if (hue === undefined) {
+    hue = HUE_START + ((assignedHues.size * GOLDEN_RATIO_CONJUGATE) % 1) * HUE_SPAN;
+    assignedHues.set(name, hue);
+  }
+  return hslToHex(hue, 65, LIGHTNESS[mode]);
 }
 
 export type ServiceInfo = {

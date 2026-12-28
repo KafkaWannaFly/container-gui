@@ -3,8 +3,8 @@ import type { ReactNode, RefObject, UIEvent } from "react";
 import { AnchorNotice } from "../../../../components/logs";
 import { type Stamps, zoneCities, zoneOffset } from "../../../../components/logs/logParse";
 import { StateDot } from "../../../../components/ui";
+import { useSvcColor } from "../../../../hooks/useSvcColor";
 import type { ContainerSummary } from "../../../../types/docker";
-import { svcColor } from "../model";
 import type { GLine } from "./groupLogModel";
 
 export function GroupLogsView({
@@ -38,6 +38,7 @@ export function GroupLogsView({
   onPaneScroll: (event: UIEvent<HTMLDivElement>) => void;
   renderLine: (item: GLine, withTag: boolean) => ReactNode;
 }) {
+  const svcColor = useSvcColor();
   const empty = (
     <span className="dim" style={{ padding: "0 12px" }}>
       No log lines match the current filter.

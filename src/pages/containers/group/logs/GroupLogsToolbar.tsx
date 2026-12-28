@@ -4,9 +4,9 @@ import { ClearOutlined, SearchOutlined } from "../../../../components/icons";
 import { FollowButton, type LevelCounts, LogDisplayMenu, LogLevelSelect } from "../../../../components/logs";
 import type { Stamps } from "../../../../components/logs/logParse";
 import { SearchInput } from "../../../../components/ui";
+import { useSvcColor } from "../../../../hooks/useSvcColor";
 import type { ContainerSummary } from "../../../../types/docker";
 import { ContainerFilter } from "../components";
-import { svcColor } from "../model";
 
 export function GroupLogsToolbar({
   searchInputProps,
@@ -53,6 +53,7 @@ export function GroupLogsToolbar({
   view: string;
   setView: (value: string) => void;
 }) {
+  const svcColor = useSvcColor();
   return (
     <>
       <div className="toolbar" style={{ marginBottom: 10 }}>

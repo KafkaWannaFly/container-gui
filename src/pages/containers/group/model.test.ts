@@ -30,16 +30,25 @@ function makeSummary(overrides: Partial<ContainerSummary> = {}): ContainerSummar
   };
 }
 
+const brightness = (hex: string) =>
+  [1, 3, 5].reduce((total, i) => total + parseInt(hex.slice(i, i + 2), 16), 0);
+
 describe("svcColor", () => {
   it("returns a stable hex color per service and distinct colors for different services", () => {
-    const a1 = svcColor("svc-alpha-test");
-    const a2 = svcColor("svc-alpha-test");
-    const b = svcColor("svc-beta-test");
+    const a1 = svcColor("svc-alpha-test", "dark");
+    const a2 = svcColor("svc-alpha-test", "dark");
+    const b = svcColor("svc-beta-test", "dark");
 
     expect(a1).toMatch(/^#[0-9a-f]{6}$/);
     expect(a1).toBe(a2);
     expect(b).toMatch(/^#[0-9a-f]{6}$/);
     expect(b).not.toBe(a1);
+  });
+
+  it("uses a darker shade of the same service color on light themes", () => {
+    expect(brightness(svcColor("svc-gamma-test", "light"))).toBeLessThan(
+      brightness(svcColor("svc-gamma-test", "dark")),
+    );
   });
 });
 
