@@ -1,0 +1,103 @@
+.page {
+  padding: 24px;
+  max-width: 1200px;
+  width: 100%;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+}
+
+.card {
+  background: var(--carbon);
+  border: 1px solid var(--graphite);
+  border-radius: 12px;
+  padding: 16px;
+}
+
+.card.subtle {
+  background: color-mix(in srgb, var(--paper) 2.5%, transparent);
+  border-radius: 6px;
+  padding: 8px;
+}
+
+.toolbar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.toolbar .spacer {
+  flex: 1;
+}
+
+.metrics {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(158px, 1fr));
+  gap: 12px;
+}
+
+.metric .k {
+  font-size: 12px;
+  color: var(--fog);
+  margin-bottom: 6px;
+}
+
+.metric .v {
+  font-size: 24px;
+  font-weight: 510;
+  color: var(--paper);
+  letter-spacing: -0.012em;
+}
+
+.metric .v small {
+  font-size: 13px;
+  color: var(--ash);
+  font-weight: 400;
+  margin-left: 6px;
+}
+
+.section-title {
+  font-size: 13px;
+  color: var(--fog);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  margin: 0 0 12px;
+}
+
+.label {
+  font-size: 12px;
+  color: var(--fog);
+  margin-bottom: 4px;
+}
+
+.ping-bad {
+  color: var(--coral);
+}
+
+.frame {
+  display: flex;
+  gap: 16px;
+  align-items: flex-start;
+}
+
+.grow {
+  flex: 1;
+  min-width: 0;
+}
+
+::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+
+::-webkit-scrollbar-thumb {
+  background: var(--graphite);
+  border-radius: 99px;
+  border: 3px solid var(--void);
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}

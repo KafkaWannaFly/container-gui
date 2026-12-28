@@ -1,0 +1,30 @@
+/* ---------- Genesis (prototypes/genesis.md) ---------- */
+html[data-theme="genesis"] .side,
+html[data-theme="genesis"] .topbar,
+html[data-theme="genesis"] .detail-head {
+  background: color-mix(in srgb, var(--carbon) 88%, transparent);
+  backdrop-filter: blur(12px);
+}
+
+html[data-theme="genesis"] .card {
+  border-radius: 12px;
+  box-shadow: none;
+  transition:
+    transform 0.2s ease,
+    box-shadow 0.2s ease;
+}
+
+html[data-theme="genesis"] .card:hover {
+  box-shadow: 0 8px 30px rgba(0, 0, 0, 0.06);
+}
+
+html[data-theme="genesis"] .ant-btn-primary:not(:disabled):hover {
+  transform: translateY(-1px);
+  box-shadow: 0 4px 12px color-mix(in srgb, var(--lime) 35%, transparent);
+}
+
+html[data-theme="genesis"] .nav-item.active {
+  font-weight: 500;
+  border-color: color-mix(in srgb, var(--lime) 35%, transparent);
+  background: color-mix(in srgb, var(--lime) 8%, transparent);
+}

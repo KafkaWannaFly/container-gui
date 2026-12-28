@@ -1,0 +1,33 @@
+/* ---------- Alta Performance (prototypes/Alta Performance.md) ---------- */
+html[data-theme="high-performance"] .app-shell {
+  position: relative;
+  isolation: isolate;
+}
+
+html[data-theme="high-performance"] .app-shell::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background:
+    radial-gradient(40% 35% at 88% 12%, color-mix(in srgb, var(--lime) 9%, transparent), transparent 70%),
+    radial-gradient(35% 35% at 15% 88%, color-mix(in srgb, var(--teal) 7%, transparent), transparent 70%),
+    linear-gradient(color-mix(in srgb, var(--paper) 1.8%, transparent) 1px, transparent 1px),
+    linear-gradient(90deg, color-mix(in srgb, var(--paper) 1.8%, transparent) 1px, transparent 1px);
+  background-size:
+    100% 100%,
+    100% 100%,
+    32px 32px,
+    32px 32px;
+}
+
+html[data-theme="high-performance"] .card {
+  border-radius: 8px;
+  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.28);
+}
+
+html[data-theme="high-performance"] .nav-item.active {
+  border-left: 2px solid var(--lime);
+  font-weight: 500;
+}

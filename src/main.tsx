@@ -2,7 +2,7 @@ import { attachConsole, debug, error, info, trace, warn } from "@tauri-apps/plug
 import React from "react";
 import ReactDOM from "react-dom/client";
 import "antd/dist/reset.css";
-import "./styles/global.css";
+import "./styles/index.css";
 import App from "./App";
 import { logBoundaryError, RootErrorBoundary } from "./components/boundaries";
 

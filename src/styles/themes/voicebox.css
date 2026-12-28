@@ -1,0 +1,43 @@
+/* ---------- VoiceBox (prototypes/voicebox.md) ---------- */
+html[data-theme="voicebox"] .card,
+html[data-theme="voicebox"] .card.subtle,
+html[data-theme="voicebox"] .nav-item,
+html[data-theme="voicebox"] .code-view,
+html[data-theme="voicebox"] .log-view,
+html[data-theme="voicebox"] .df-view,
+html[data-theme="voicebox"] .fs,
+html[data-theme="voicebox"] .term-host,
+html[data-theme="voicebox"] .sheet,
+html[data-theme="voicebox"] .g-col,
+html[data-theme="voicebox"] .g-dag-node {
+  border-radius: 0;
+}
+
+html[data-theme="voicebox"] .card {
+  background: var(--void);
+  border: 2px solid var(--obsidian);
+  box-shadow: none;
+}
+
+html[data-theme="voicebox"] .ant-btn-primary {
+  background: var(--lime);
+  border-color: var(--lime);
+  color: var(--void);
+  letter-spacing: 0.04em;
+}
+
+html[data-theme="voicebox"] .ant-btn-primary:not(:disabled):hover {
+  background: var(--coral);
+  border-color: var(--coral);
+  color: var(--void);
+}
+
+html[data-theme="voicebox"] .ant-btn-primary:not(:disabled):active {
+  background: var(--lav);
+  border-color: var(--lav);
+}
+
+html[data-theme="voicebox"] .nav-item.active {
+  font-weight: 700;
+  border-bottom: 3px solid var(--coral);
+}

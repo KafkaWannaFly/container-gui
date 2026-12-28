@@ -1,0 +1,27 @@
+/* ---------- Memphis (prototypes/memphis.md) ---------- */
+html[data-theme="memphis"] .app-shell {
+  position: relative;
+  isolation: isolate;
+}
+
+html[data-theme="memphis"] .app-shell::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background-image: radial-gradient(color-mix(in srgb, var(--amber) 12%, transparent) 1px, transparent 1px);
+  background-size: 20px 20px;
+}
+
+html[data-theme="memphis"] .card {
+  border-radius: 8px;
+  border-width: 1.5px;
+  box-shadow: 3px 3px 0 color-mix(in srgb, var(--violet) 35%, transparent);
+}
+
+html[data-theme="memphis"] .nav-item.active {
+  font-weight: 500;
+  border-color: var(--lime);
+  box-shadow: 2px 2px 0 color-mix(in srgb, var(--lime) 35%, transparent);
+}

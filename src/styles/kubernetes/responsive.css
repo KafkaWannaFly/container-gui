@@ -1,0 +1,47 @@
+@media (max-width: 1400px) {
+  .k8s-graph-card .k8s-hint {
+    display: none;
+  }
+}
+
+@media (max-width: 980px) {
+  .k8s-page {
+    height: auto;
+  }
+
+  .k8s-workspace {
+    flex: none;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: 40vh 52vh;
+    min-height: 0;
+  }
+
+  .k8s-splitter {
+    display: none;
+  }
+
+  .k8s-tree-card,
+  .k8s-graph-card {
+    grid-column: 1;
+    grid-row: auto;
+  }
+
+  .k8s-tree-card {
+    order: -1;
+  }
+
+  .k8s-sub {
+    display: none;
+  }
+}
+
+@media (max-width: 640px) {
+  .k8s-page {
+    padding: 12px;
+  }
+
+  .k8s-head .ant-input-affix-wrapper {
+    flex: 1 1 100%;
+    width: auto !important;
+  }
+}

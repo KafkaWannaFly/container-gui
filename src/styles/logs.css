@@ -1,0 +1,241 @@
+/* ---------- logs ---------- */
+.log-view {
+  margin: 0;
+  background: var(--void);
+  border: 1px solid var(--graphite);
+  border-radius: 8px;
+  padding: 12px;
+  height: calc(100vh - 430px);
+  min-height: 300px;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  color: var(--mist);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  line-height: 1.75;
+  letter-spacing: -0.013em;
+  white-space: pre-wrap;
+  word-break: break-word;
+  overflow-wrap: anywhere;
+}
+
+.log-view.nowrap {
+  white-space: pre;
+  word-break: normal;
+  overflow-wrap: normal;
+}
+
+.lg-list {
+  flex: 1;
+  min-height: 0;
+}
+
+.log-view:not(.nowrap) .lg-list {
+  overflow-x: hidden !important;
+}
+
+.lg-row {
+  padding-left: 8px;
+}
+
+.log-view.nowrap .lg-row {
+  width: max-content;
+  min-width: 100%;
+}
+
+.lg-ts {
+  color: var(--ash);
+}
+
+.lg-error {
+  color: var(--coral);
+}
+
+.lg-warn {
+  color: var(--amber);
+}
+
+.lg-debug {
+  color: var(--ash);
+}
+
+.lg-lvl {
+  display: inline-block;
+  width: 46px;
+}
+
+/* No stderr styling: many apps log everything there, so only the level colors a line. */
+
+.lg-tz-menu .ant-dropdown-menu-sub {
+  max-height: min(420px, 60vh);
+  overflow-y: auto;
+}
+
+.lg-menu-row {
+  display: inline-flex;
+  gap: 16px;
+  justify-content: space-between;
+  min-width: 150px;
+}
+
+/* Keeps unchecked zones aligned with the checked one. */
+.lg-nocheck {
+  display: inline-block;
+  width: 12px;
+}
+
+.lg-json {
+  display: inline;
+  list-style: none;
+  background: none;
+  border: 0;
+  padding: 0;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+  white-space: inherit;
+  word-break: inherit;
+}
+
+.lg-json::-webkit-details-marker {
+  display: none;
+}
+
+.lg-json:hover {
+  color: var(--paper);
+}
+
+.lg-field {
+  color: var(--ash);
+}
+
+.lg-pretty {
+  margin: 4px 0 6px 46px;
+  padding: 8px 10px;
+  background: var(--carbon);
+  border: 1px solid var(--graphite);
+  border-radius: 6px;
+  color: var(--mist);
+  font: inherit;
+  white-space: pre-wrap;
+}
+
+.lg-hidden {
+  margin-bottom: 8px;
+}
+
+.hl {
+  background: color-mix(in srgb, var(--lime) 22%, transparent);
+  color: var(--paper);
+  border-radius: 2px;
+}
+
+.lg-chips {
+  display: inline-flex;
+  gap: 4px;
+  padding: 2px;
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--paper) 4%, transparent);
+}
+
+.lg-chip {
+  border: 0;
+  background: transparent;
+  color: var(--fog);
+  font: inherit;
+  font-size: 12px;
+  padding: 3px 10px;
+  border-radius: 4px;
+  cursor: pointer;
+}
+
+.lg-chip:hover {
+  color: var(--paper);
+}
+
+.lg-chip.on {
+  background: var(--graphite);
+  color: var(--paper);
+}
+
+.lg-chip.warn {
+  color: var(--amber);
+}
+
+.lg-chip.error {
+  color: var(--coral);
+}
+
+.lg-chip.warn.on {
+  background: color-mix(in srgb, var(--amber) 16%, transparent);
+}
+
+.lg-chip.error.on {
+  background: color-mix(in srgb, var(--coral) 16%, transparent);
+}
+
+.lg-chip.zero {
+  opacity: 0.45;
+}
+
+.switch-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+}
+
+.link-btn {
+  background: none;
+  border: 0;
+  padding: 0;
+  font: inherit;
+  color: var(--mist);
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.port-row {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  white-space: nowrap;
+}
+
+.port-row .ant-btn {
+  opacity: 0.55;
+}
+
+.port-row .ant-btn:hover {
+  opacity: 1;
+}
+
+/* Published TCP ports: clickable, opens the browser. */
+.port-link {
+  background: none;
+  border: 0;
+  padding: 0;
+  font: inherit;
+  color: var(--teal);
+  cursor: pointer;
+}
+
+.port-link:hover {
+  text-decoration: underline;
+}
+
+.row-link {
+  color: var(--paper);
+}
+
+.row-link:hover {
+  color: var(--lime);
+}
+
+.col-ellipsis-box {
+  flex: 1;
+  min-width: 180px;
+  contain: inline-size;
+}

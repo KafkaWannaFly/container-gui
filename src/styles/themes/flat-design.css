@@ -1,0 +1,18 @@
+/* ---------- Flat Design (prototypes/Flat Design.md) ---------- */
+html[data-theme="flat-design"] .card {
+  border-radius: 4px;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.05);
+}
+
+html[data-theme="flat-design"] .nav-item,
+html[data-theme="flat-design"] .code-view,
+html[data-theme="flat-design"] .log-view,
+html[data-theme="flat-design"] .df-view,
+html[data-theme="flat-design"] .fs,
+html[data-theme="flat-design"] .term-host {
+  border-radius: 4px;
+}
+
+html[data-theme="flat-design"] .nav-item.active {
+  font-weight: 500;
+}
