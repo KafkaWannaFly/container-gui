@@ -1,30 +1,38 @@
-/* Order matters: later files override earlier ones, and themes override features. */
-@import "./base.css";
-@import "./shell.css";
-@import "./shared.css";
-@import "./detail.css";
-@import "./logs.css";
-@import "./code-views.css";
-@import "./files.css";
-@import "./exec.css";
-@import "./compose-group.css";
-@import "./command-palette.css";
-@import "./kubernetes/workspace.css";
-@import "./kubernetes/graph.css";
-@import "./kubernetes/tree.css";
-@import "./kubernetes/object-detail.css";
-@import "./kubernetes/responsive.css";
-@import "./themes/keyframes.css";
-@import "./themes/aurora.css";
-@import "./themes/high-performance.css";
-@import "./themes/continuous-commerce.css";
-@import "./themes/immersive-entertainment.css";
-@import "./themes/flat-design.css";
-@import "./themes/liquid-glass.css";
-@import "./themes/memphis.css";
-@import "./themes/swiss-minimal.css";
-@import "./themes/origami.css";
-@import "./themes/flip7.css";
-@import "./themes/genesis.css";
-@import "./themes/voicebox.css";
-@import "./engine-setup.css";
+/*
+ * Later layers win regardless of specificity: themes override features, which override shared classes, which
+ * override antd (put in `antd` by <StyleProvider layer> in App.tsx). Within a layer, later files win.
+ * Unlayered CSS beats every layer, so each import needs one.
+ */
+@layer reset, antd, base, features, themes;
+
+@import "antd/dist/reset.css" layer(reset);
+@import "./icons.css" layer(reset);
+@import "./base.css" layer(base);
+@import "./shell.css" layer(features);
+@import "./shared.css" layer(base);
+@import "./detail.css" layer(features);
+@import "./logs.css" layer(features);
+@import "./code-views.css" layer(features);
+@import "./files.css" layer(features);
+@import "./exec.css" layer(features);
+@import "./compose-group.css" layer(features);
+@import "./command-palette.css" layer(features);
+@import "./kubernetes/workspace.css" layer(features);
+@import "./kubernetes/graph.css" layer(features);
+@import "./kubernetes/tree.css" layer(features);
+@import "./kubernetes/object-detail.css" layer(features);
+@import "./kubernetes/responsive.css" layer(features);
+@import "./themes/keyframes.css" layer(themes);
+@import "./themes/aurora.css" layer(themes);
+@import "./themes/high-performance.css" layer(themes);
+@import "./themes/continuous-commerce.css" layer(themes);
+@import "./themes/immersive-entertainment.css" layer(themes);
+@import "./themes/flat-design.css" layer(themes);
+@import "./themes/liquid-glass.css" layer(themes);
+@import "./themes/memphis.css" layer(themes);
+@import "./themes/swiss-minimal.css" layer(themes);
+@import "./themes/origami.css" layer(themes);
+@import "./themes/flip7.css" layer(themes);
+@import "./themes/genesis.css" layer(themes);
+@import "./themes/voicebox.css" layer(themes);
+@import "./engine-setup.css" layer(features);

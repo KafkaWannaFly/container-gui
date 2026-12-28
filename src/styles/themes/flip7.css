@@ -9,6 +9,17 @@ html[data-theme="flip7"] .ant-btn {
   border-radius: var(--radius-pill);
 }
 
+/* Joined buttons, such as Input.Search's, keep their inner edges square. */
+html[data-theme="flip7"] .ant-btn.ant-btn-compact-item:not(.ant-btn-compact-first-item) {
+  border-start-start-radius: 0;
+  border-end-start-radius: 0;
+}
+
+html[data-theme="flip7"] .ant-btn.ant-btn-compact-item:not(.ant-btn-compact-last-item) {
+  border-start-end-radius: 0;
+  border-end-end-radius: 0;
+}
+
 html[data-theme="flip7"] .ant-btn-primary:not(:disabled):hover {
   box-shadow: 0 4px 16px color-mix(in srgb, var(--lime) 30%, transparent);
 }

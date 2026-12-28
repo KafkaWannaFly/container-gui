@@ -29,6 +29,7 @@
     "check": "oxlint --type-aware && stylelint \"src/**/*.css\" && oxfmt --check"
   },
   "dependencies": {
+    "@ant-design/cssinjs": "^2.1.2",
     "@ant-design/plots": "^2.6.8",
     "@codemirror/language": "^6.13.1",
     "@codemirror/legacy-modes": "^6.5.5",

@@ -46,9 +46,9 @@ const source = filesIn(srcDir, /(?<!\.test)\.tsx?$/)
   .join("\n");
 
 describe("stylesheets", () => {
-  it("are all imported by index.css", () => {
+  it("are all imported into a layer by index.css", () => {
     const index = readFileSync(path.join(stylesDir, "index.css"), "utf8");
-    const imported = [...index.matchAll(/@import "\.\/(.+?)";/g)].map((match) => match[1]);
+    const imported = [...index.matchAll(/@import "\.\/(.+?)" layer\(\w+\);/g)].map((match) => match[1]);
 
     expect(new Set(imported)).toEqual(new Set(stylesheets.filter((file) => file !== "index.css")));
   });

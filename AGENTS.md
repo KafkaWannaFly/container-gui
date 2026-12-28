@@ -52,7 +52,7 @@
 
 ## Styles
 
-- Plain CSS in `src/styles/`, loaded only through `src/styles/index.css`. Its import order is the cascade order, with themes after features; don't import these files from components.
+- Plain CSS in `src/styles/`, loaded only through `src/styles/index.css`. It declares the layers `reset, antd, base, features, themes` (antd joins through `<StyleProvider layer>` in `App.tsx`): a later layer wins whatever the specificity, and within a layer the later import wins. Import every stylesheet there with a `layer(...)`, never from components, because unlayered CSS beats all layers and `!important` rules rank in reverse layer order.
 - Reuse `.panel` (framed code, log, terminal and file views) and `.truncate` (one-line ellipsis), and use the `--radius-*` and `--text-*` variables from `base.css` instead of literal values.
 - `src/styles/styles.test.ts` fails on unused classes; add names built at runtime (such as `g-${level}`) to its exception list.
 - Put a rule in its feature file (`shared.css` for classes used across features, `themes/<theme-id>.css` for theme overrides). Class names are global, so keep the feature prefix (`k8s-`, `fs-`, `lg-`, `g-`, `cmd-palette-`).

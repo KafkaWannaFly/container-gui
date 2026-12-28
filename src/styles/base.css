@@ -81,30 +81,17 @@ body {
   font-size: 14px;
 }
 
-.anticon {
-  display: inline-flex;
-  align-items: center;
-  color: inherit;
-  font-style: normal;
-  line-height: 0;
-  text-align: center;
-  text-transform: none;
-  vertical-align: -0.125em;
-  text-rendering: optimizelegibility;
-  -webkit-font-smoothing: antialiased;
-}
-
-.anticon > svg {
-  display: inline-block;
-  line-height: 1;
-}
-
 .ant-btn-primary .anticon svg [stroke]:not([stroke="none"]) {
   stroke: currentcolor;
 }
 
 .ant-btn-primary .anticon svg [fill]:not([fill="none"]) {
   fill: currentcolor;
+}
+
+/* Repeats reset.css, which antd's layer outranks. */
+.ant-modal[tabindex="-1"]:focus {
+  outline: none;
 }
 
 .mono {
