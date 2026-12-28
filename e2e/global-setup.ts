@@ -4,12 +4,16 @@ import {
   APP_EXE,
   CDP_PORT,
   CDP_URL,
+  E2E_K8S,
+  E2E_TARGET_DIR,
+  type K8sRunner,
   REPO_ROOT,
   SKIP_BUILD,
   SKIP_FIXTURE,
   TAURI_E2E_CONFIG,
   writeRuntimeState,
 } from "./env.ts";
+import { applyK8sFixtures, deleteK8sFixtures, ensureK8sCluster, waitForK8sFixtures } from "./k8s.ts";
 
 const EXPECTED_RUNNING = [
   "cgui-sample-bare",
@@ -20,7 +24,11 @@ const EXPECTED_RUNNING = [
   "container-gui-api-1",
 ];
 
-function runSync(cmd: string, args: string[], opts: { ignoreError?: boolean } = {}): string {
+function runSync(
+  cmd: string,
+  args: string[],
+  opts: { ignoreError?: boolean; env?: NodeJS.ProcessEnv } = {},
+): string {
   const isWin = process.platform === "win32";
   const file = isWin && cmd === "pnpm" ? "cmd.exe" : cmd;
   const finalArgs = isWin && cmd === "pnpm" ? ["/c", "pnpm", ...args] : args;
@@ -29,6 +37,7 @@ function runSync(cmd: string, args: string[], opts: { ignoreError?: boolean } = 
       cwd: REPO_ROOT,
       stdio: opts.ignoreError ? "pipe" : "inherit",
       encoding: "utf8",
+      ...(opts.env ? { env: opts.env } : {}),
     });
   } catch (err) {
     if (opts.ignoreError) return "";
@@ -143,12 +152,20 @@ export default async function globalSetup(): Promise<void> {
     );
   }
 
-  // 2. Build debug Tauri binary with isolated E2E config (unless skipped).
+  // 1b. When E2E_K8S=1, verify Kubernetes cluster reachability before building.
+  let k8sRunner: K8sRunner | undefined;
+  if (E2E_K8S) {
+    k8sRunner = ensureK8sCluster();
+  }
+
+  // 2. Build debug Tauri binary with isolated E2E config and target dir (unless skipped).
   if (SKIP_BUILD) {
     console.log("[e2e] E2E_SKIP_BUILD=1: skipping Tauri debug build.");
   } else {
     console.log("[e2e] Building debug Tauri binary (pnpm tauri build --debug --no-bundle)...");
-    runSync("pnpm", ["tauri", "build", "--debug", "--no-bundle", "--config", TAURI_E2E_CONFIG]);
+    runSync("pnpm", ["tauri", "build", "--debug", "--no-bundle", "--config", TAURI_E2E_CONFIG], {
+      env: { ...process.env, CARGO_TARGET_DIR: E2E_TARGET_DIR },
+    });
   }
 
   if (!fs.existsSync(APP_EXE)) {
@@ -157,15 +174,32 @@ export default async function globalSetup(): Promise<void> {
 
   // 3. Reset and start the Docker fixture.
   let fixtureStarted = false;
+  let k8sFixtureStarted = false;
   if (SKIP_FIXTURE) {
     console.log("[e2e] E2E_SKIP_FIXTURE=1: reusing existing Docker fixture.");
   } else {
-    writeRuntimeState({ fixtureStarted: true });
+    writeRuntimeState({ fixtureStarted: true, ...(k8sRunner ? { k8sRunner } : {}) });
     fixtureStarted = true;
     startFixture();
   }
   await waitForFixtureContainers();
   console.log("[e2e] Fixture containers are running.");
+
+  // 3b. When E2E_K8S=1, reset/apply the Kubernetes fixtures and wait for workloads.
+  if (E2E_K8S && k8sRunner) {
+    if (SKIP_FIXTURE) {
+      console.log("[e2e] E2E_SKIP_FIXTURE=1: reusing existing Kubernetes fixtures.");
+    } else {
+      k8sFixtureStarted = true;
+      writeRuntimeState({ fixtureStarted, k8sFixtureStarted, k8sRunner });
+      console.log("[e2e] Resetting Kubernetes fixtures (k8s-down && k8s-up)...");
+      await deleteK8sFixtures(k8sRunner, true);
+      applyK8sFixtures(k8sRunner);
+    }
+    console.log("[e2e] Waiting for Kubernetes fixture workloads to be ready...");
+    waitForK8sFixtures(k8sRunner);
+    console.log("[e2e] Kubernetes fixture workloads are ready.");
+  }
 
   // 4. Launch the app binary with WebView2 remote debugging enabled.
   const browserArgs = [
@@ -189,7 +223,13 @@ export default async function globalSetup(): Promise<void> {
     throw new Error("Failed to launch container-gui.exe (no PID returned).");
   }
 
-  writeRuntimeState({ pid: child.pid, cdpUrl: CDP_URL, fixtureStarted });
+  writeRuntimeState({
+    pid: child.pid,
+    cdpUrl: CDP_URL,
+    fixtureStarted,
+    ...(k8sFixtureStarted ? { k8sFixtureStarted } : {}),
+    ...(k8sRunner ? { k8sRunner } : {}),
+  });
 
   try {
     await waitForCdp();
