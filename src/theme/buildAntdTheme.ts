@@ -6,8 +6,9 @@ export function buildAntdTheme(
   p: ThemePalette,
   opts: AntdThemeOptions = {},
 ): ThemeConfig {
-  const subtleFill = mode === "dark" ? "rgba(255,255,255,0.02)" : "rgba(0,0,0,0.02)";
-  const tagFill = mode === "dark" ? "rgba(255,255,255,0.05)" : "rgba(0,0,0,0.05)";
+  // Palette colors are 6-digit hex, so an alpha byte can be appended.
+  const subtleFill = `${p.paper}05`;
+  const tagFill = `${p.paper}0d`;
   const radius = opts.buttonRadius ?? 6;
   const radiusLG = opts.cardRadius ?? 12;
   return {

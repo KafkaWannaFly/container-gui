@@ -2966,9 +2966,9 @@ html[data-theme="aurora"] .app-shell::before {
   z-index: -1;
   pointer-events: none;
   background:
-    radial-gradient(45% 42% at 18% 14%, rgba(0, 128, 255, 0.16), transparent 70%),
-    radial-gradient(38% 36% at 84% 18%, rgba(255, 20, 147, 0.12), transparent 72%),
-    radial-gradient(42% 40% at 62% 86%, rgba(0, 255, 255, 0.11), transparent 72%);
+    radial-gradient(45% 42% at 18% 14%, color-mix(in srgb, var(--lime) 16%, transparent), transparent 70%),
+    radial-gradient(38% 36% at 84% 18%, color-mix(in srgb, var(--lav) 12%, transparent), transparent 72%),
+    radial-gradient(42% 40% at 62% 86%, color-mix(in srgb, var(--teal) 11%, transparent), transparent 72%);
   will-change: transform, opacity;
   animation: aurora-drift 10s ease-in-out infinite;
 }
@@ -2994,8 +2994,8 @@ html[data-theme="aurora"] .nav-item {
 
 html[data-theme="aurora"] .nav-item.active {
   font-weight: 500;
-  background: linear-gradient(90deg, rgba(0, 128, 255, 0.18) 0%, rgba(0, 255, 255, 0.06) 100%);
-  border-color: rgba(0, 128, 255, 0.36);
+  background: linear-gradient(90deg, color-mix(in srgb, var(--lime) 18%, transparent) 0%, color-mix(in srgb, var(--teal) 6%, transparent) 100%);
+  border-color: color-mix(in srgb, var(--lime) 36%, transparent);
 }
 
 html[data-theme="aurora"] .card {
@@ -3004,7 +3004,7 @@ html[data-theme="aurora"] .card {
 }
 
 html[data-theme="aurora"] .ant-btn-primary {
-  background: linear-gradient(135deg, #0080ff 0%, #00a6ff 100%);
+  background: linear-gradient(135deg, var(--lime) 0%, color-mix(in srgb, var(--lime) 70%, var(--teal)) 100%);
   border-color: transparent;
   transition:
     transform 0.2s cubic-bezier(0.22, 1, 0.36, 1),
@@ -3014,7 +3014,7 @@ html[data-theme="aurora"] .ant-btn-primary {
 
 html[data-theme="aurora"] .ant-btn-primary:not(:disabled):hover {
   filter: brightness(0.94);
-  box-shadow: 0 4px 14px rgba(0, 128, 255, 0.32);
+  box-shadow: 0 4px 14px color-mix(in srgb, var(--lime) 32%, transparent);
 }
 
 html[data-theme="aurora"] .ant-btn-primary:not(:disabled):active {
@@ -3034,10 +3034,10 @@ html[data-theme="high-performance"] .app-shell::before {
   z-index: -1;
   pointer-events: none;
   background:
-    radial-gradient(40% 35% at 88% 12%, rgba(237, 28, 36, 0.09), transparent 70%),
-    radial-gradient(35% 35% at 15% 88%, rgba(0, 191, 255, 0.07), transparent 70%),
-    linear-gradient(rgba(255, 255, 255, 0.018) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(255, 255, 255, 0.018) 1px, transparent 1px);
+    radial-gradient(40% 35% at 88% 12%, color-mix(in srgb, var(--lime) 9%, transparent), transparent 70%),
+    radial-gradient(35% 35% at 15% 88%, color-mix(in srgb, var(--teal) 7%, transparent), transparent 70%),
+    linear-gradient(color-mix(in srgb, var(--paper) 1.8%, transparent) 1px, transparent 1px),
+    linear-gradient(90deg, color-mix(in srgb, var(--paper) 1.8%, transparent) 1px, transparent 1px);
   background-size:
     100% 100%,
     100% 100%,
@@ -3083,8 +3083,8 @@ html[data-theme="immersive-entertainment"] .app-shell::before {
   z-index: -1;
   pointer-events: none;
   background:
-    radial-gradient(50% 45% at 50% 0%, rgba(229, 9, 20, 0.14), transparent 72%),
-    radial-gradient(40% 40% at 85% 85%, rgba(128, 0, 128, 0.12), transparent 70%);
+    radial-gradient(50% 45% at 50% 0%, color-mix(in srgb, var(--lime) 14%, transparent), transparent 72%),
+    radial-gradient(40% 40% at 85% 85%, color-mix(in srgb, var(--violet) 12%, transparent), transparent 70%);
 }
 
 html[data-theme="immersive-entertainment"] .card {
@@ -3094,8 +3094,8 @@ html[data-theme="immersive-entertainment"] .card {
 
 html[data-theme="immersive-entertainment"] .nav-item.active {
   font-weight: 500;
-  border-color: rgba(229, 9, 20, 0.45);
-  background: linear-gradient(90deg, rgba(229, 9, 20, 0.18), transparent);
+  border-color: color-mix(in srgb, var(--lime) 45%, transparent);
+  background: linear-gradient(90deg, color-mix(in srgb, var(--lime) 18%, transparent), transparent);
 }
 
 /* ---------- Flat Design (prototypes/Flat Design.md) ---------- */
@@ -3130,9 +3130,9 @@ html[data-theme="liquid-glass"] .app-shell::before {
   z-index: -1;
   pointer-events: none;
   background:
-    radial-gradient(42% 40% at 22% 18%, rgba(0, 102, 255, 0.2), transparent 70%),
-    radial-gradient(38% 38% at 82% 24%, rgba(56, 189, 248, 0.14), transparent 72%),
-    radial-gradient(40% 42% at 58% 84%, rgba(192, 132, 252, 0.13), transparent 72%);
+    radial-gradient(42% 40% at 22% 18%, color-mix(in srgb, var(--lime) 20%, transparent), transparent 70%),
+    radial-gradient(38% 38% at 82% 24%, color-mix(in srgb, var(--teal) 14%, transparent), transparent 72%),
+    radial-gradient(40% 42% at 58% 84%, color-mix(in srgb, var(--lav) 13%, transparent), transparent 72%);
   will-change: transform, opacity;
   animation: aurora-drift 11s ease-in-out infinite;
 }
@@ -3153,7 +3153,7 @@ html[data-theme="liquid-glass"] .card {
   background: color-mix(in srgb, var(--carbon) 65%, transparent);
   backdrop-filter: blur(18px) saturate(150%);
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.12),
+    inset 0 1px 0 color-mix(in srgb, var(--paper) 12%, transparent),
     0 4px 16px rgba(0, 0, 0, 0.24);
   transition:
     transform 0.4s cubic-bezier(0.22, 1, 0.36, 1),
@@ -3163,7 +3163,7 @@ html[data-theme="liquid-glass"] .card {
 html[data-theme="liquid-glass"] .nav-item.active {
   font-weight: 500;
   background: color-mix(in srgb, var(--obsidian) 78%, transparent);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14);
+  box-shadow: inset 0 1px 0 color-mix(in srgb, var(--paper) 14%, transparent);
 }
 
 /* ---------- Memphis (prototypes/memphis.md) ---------- */
@@ -3178,20 +3178,20 @@ html[data-theme="memphis"] .app-shell::before {
   inset: 0;
   z-index: -1;
   pointer-events: none;
-  background-image: radial-gradient(rgba(255, 206, 92, 0.12) 1px, transparent 1px);
+  background-image: radial-gradient(color-mix(in srgb, var(--amber) 12%, transparent) 1px, transparent 1px);
   background-size: 20px 20px;
 }
 
 html[data-theme="memphis"] .card {
   border-radius: 8px;
   border-width: 1.5px;
-  box-shadow: 3px 3px 0 rgba(106, 123, 180, 0.35);
+  box-shadow: 3px 3px 0 color-mix(in srgb, var(--violet) 35%, transparent);
 }
 
 html[data-theme="memphis"] .nav-item.active {
   font-weight: 500;
   border-color: var(--lime);
-  box-shadow: 2px 2px 0 rgba(255, 113, 206, 0.35);
+  box-shadow: 2px 2px 0 color-mix(in srgb, var(--lime) 35%, transparent);
 }
 
 /* ---------- Minimalism & Swiss Style (prototypes/Minimalism & Swiss Style.md) ---------- */
@@ -3233,9 +3233,9 @@ html[data-theme="origami"] .g-dag-node {
 
 html[data-theme="origami"] .card {
   box-shadow:
-    3px 3px 0 rgba(176, 176, 176, 0.35),
+    3px 3px 0 color-mix(in srgb, var(--smoke) 35%, transparent),
     0 2px 10px rgba(0, 0, 0, 0.04);
-  background: linear-gradient(135deg, #ffffff 0%, #fafafa 65%, #f4f2ee 100%);
+  background: linear-gradient(135deg, #ffffff 0%, var(--carbon) 65%, var(--void) 100%);
 }
 
 html[data-theme="origami"] .nav-item.active {
@@ -3246,8 +3246,8 @@ html[data-theme="origami"] .nav-item.active {
 /* ---------- Flip7 (prototypes/flip7-card-game.md) ---------- */
 html[data-theme="flip7"] .card {
   border-radius: 12px;
-  border-left: 3px solid #3cc4bd;
-  box-shadow: 0 4px 20px rgba(43, 168, 162, 0.1);
+  border-left: 3px solid var(--lime);
+  box-shadow: 0 4px 20px color-mix(in srgb, var(--lime) 10%, transparent);
 }
 
 html[data-theme="flip7"] .ant-btn {
@@ -3255,14 +3255,14 @@ html[data-theme="flip7"] .ant-btn {
 }
 
 html[data-theme="flip7"] .ant-btn-primary:not(:disabled):hover {
-  box-shadow: 0 4px 16px rgba(43, 168, 162, 0.3);
+  box-shadow: 0 4px 16px color-mix(in srgb, var(--lime) 30%, transparent);
 }
 
 html[data-theme="flip7"] .nav-item.active {
   font-weight: 600;
-  border-color: rgba(43, 168, 162, 0.45);
-  background: linear-gradient(90deg, rgba(255, 210, 63, 0.22), rgba(43, 168, 162, 0.08));
-  box-shadow: 0 2px 10px rgba(43, 168, 162, 0.14);
+  border-color: color-mix(in srgb, var(--lime) 45%, transparent);
+  background: linear-gradient(90deg, color-mix(in srgb, var(--amber) 22%, transparent), color-mix(in srgb, var(--lime) 8%, transparent));
+  box-shadow: 0 2px 10px color-mix(in srgb, var(--lime) 14%, transparent);
 }
 
 /* ---------- Genesis (prototypes/genesis.md) ---------- */
@@ -3287,13 +3287,13 @@ html[data-theme="genesis"] .card:hover {
 
 html[data-theme="genesis"] .ant-btn-primary:not(:disabled):hover {
   transform: translateY(-1px);
-  box-shadow: 0 4px 12px rgba(99, 102, 241, 0.35);
+  box-shadow: 0 4px 12px color-mix(in srgb, var(--lime) 35%, transparent);
 }
 
 html[data-theme="genesis"] .nav-item.active {
   font-weight: 500;
-  border-color: rgba(99, 102, 241, 0.35);
-  background: rgba(99, 102, 241, 0.08);
+  border-color: color-mix(in srgb, var(--lime) 35%, transparent);
+  background: color-mix(in srgb, var(--lime) 8%, transparent);
 }
 
 /* ---------- VoiceBox (prototypes/voicebox.md) ---------- */
@@ -3313,32 +3313,32 @@ html[data-theme="voicebox"] .g-dag-node {
 }
 
 html[data-theme="voicebox"] .card {
-  background: #fafafa;
-  border: 2px solid #e5e5e5;
+  background: var(--void);
+  border: 2px solid var(--obsidian);
   box-shadow: none;
 }
 
 html[data-theme="voicebox"] .ant-btn-primary {
-  background: #0a0a0a;
-  border-color: #0a0a0a;
-  color: #fafafa;
+  background: var(--lime);
+  border-color: var(--lime);
+  color: var(--void);
   letter-spacing: 0.04em;
 }
 
 html[data-theme="voicebox"] .ant-btn-primary:not(:disabled):hover {
-  background: #ef4444;
-  border-color: #ef4444;
-  color: #fafafa;
+  background: var(--coral);
+  border-color: var(--coral);
+  color: var(--void);
 }
 
 html[data-theme="voicebox"] .ant-btn-primary:not(:disabled):active {
-  background: #dc2626;
-  border-color: #dc2626;
+  background: var(--lav);
+  border-color: var(--lav);
 }
 
 html[data-theme="voicebox"] .nav-item.active {
   font-weight: 700;
-  border-bottom: 3px solid #ef4444;
+  border-bottom: 3px solid var(--coral);
 }
 
 /* ---------- engine setup wizard ---------- */

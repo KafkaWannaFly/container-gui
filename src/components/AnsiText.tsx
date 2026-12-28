@@ -31,11 +31,35 @@ export function AnsiText({ text, highlight }: { text: string; highlight?: (text:
   );
 }
 
-/** anser emits "r, g, b" triples tuned for dark backgrounds; the log view is always dark. */
+/**
+ * anser's 16 base colors (its exact "r, g, b" spelling) mapped onto the palette, matching
+ * `buildTermTheme`. 256-color and truecolor values are not listed and pass through.
+ */
+const THEME_ANSI_COLORS: Record<string, string> = {
+  "0, 0, 0": "var(--graphite)",
+  "187, 0, 0": "var(--coral)",
+  "0, 187, 0": "var(--green)",
+  "187, 187, 0": "var(--amber)",
+  "0, 0, 187": "var(--violet)",
+  "187, 0, 187": "var(--lav)",
+  "0, 187, 187": "var(--teal)",
+  "255,255,255": "var(--mist)",
+  "85, 85, 85": "var(--ash)",
+  "255, 85, 85": "var(--coral)",
+  "0, 255, 0": "var(--green)",
+  "255, 255, 85": "var(--amber)",
+  "85, 85, 255": "var(--violet)",
+  "255, 85, 255": "var(--lav)",
+  "85, 255, 255": "var(--teal)",
+  "255, 255, 255": "var(--paper)",
+};
+
+const ansiColor = (rgb: string) => THEME_ANSI_COLORS[rgb] ?? `rgb(${rgb})`;
+
 function chunkStyle(chunk: AnserJsonEntry): CSSProperties | undefined {
   const style: CSSProperties = {};
-  if (chunk.fg) style.color = `rgb(${chunk.fg})`;
-  if (chunk.bg) style.backgroundColor = `rgb(${chunk.bg})`;
+  if (chunk.fg) style.color = ansiColor(chunk.fg);
+  if (chunk.bg) style.backgroundColor = ansiColor(chunk.bg);
   for (const d of chunk.decorations) {
     if (d === "bold") style.fontWeight = "bold";
     else if (d === "dim") style.opacity = 0.5;

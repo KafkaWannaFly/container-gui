@@ -27,6 +27,8 @@ export const STATE_COLORS: Record<string, string> = {
   restarting: "var(--amber)",
 };
 
+const stateRing = (color: string) => `0 0 0 3px color-mix(in srgb, ${color} 13%, transparent)`;
+
 export function StateDot({
   state,
   size = 10,
@@ -50,7 +52,7 @@ export function StateDot({
           flex: "0 0 auto",
           borderRadius: 99,
           background: color,
-          boxShadow: `0 0 0 3px ${color}22`,
+          boxShadow: stateRing(color),
         }}
       />
     </Tooltip>
@@ -70,7 +72,7 @@ export function StateTag({ state }: { state: string }) {
           height: 7,
           borderRadius: 99,
           background: color,
-          boxShadow: `0 0 0 3px ${color}22`,
+          boxShadow: stateRing(color),
         }}
       />
       {label}
