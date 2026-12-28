@@ -54,7 +54,10 @@ function buildEnvColumns({
         const isHidden = row.secret && !revealed.includes(row.key);
         return (
           <span style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
-            <span className={`mono env-val${isHidden ? " dim" : ""}`} title={isHidden ? "Masked secret" : v}>
+            <span
+              className={`mono env-val truncate${isHidden ? " dim" : ""}`}
+              title={isHidden ? "Masked secret" : v}
+            >
               {isHidden ? MASK : v ? search.highlight(v) : <span className="dim">(empty)</span>}
             </span>
             {row.secret ? (

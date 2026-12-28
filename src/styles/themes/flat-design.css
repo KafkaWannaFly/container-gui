@@ -1,16 +1,12 @@
 /* ---------- Flat Design (prototypes/Flat Design.md) ---------- */
 html[data-theme="flat-design"] .card {
-  border-radius: 4px;
+  border-radius: var(--radius-sm);
   box-shadow: 0 2px 8px rgb(0 0 0 / 5%);
 }
 
 html[data-theme="flat-design"] .nav-item,
-html[data-theme="flat-design"] .code-view,
-html[data-theme="flat-design"] .log-view,
-html[data-theme="flat-design"] .df-view,
-html[data-theme="flat-design"] .fs,
-html[data-theme="flat-design"] .term-host {
-  border-radius: 4px;
+html[data-theme="flat-design"] .panel {
+  border-radius: var(--radius-sm);
 }
 
 html[data-theme="flat-design"] .nav-item.active {

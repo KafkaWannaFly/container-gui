@@ -17,13 +17,13 @@
   gap: 7px;
   height: 26px;
   padding: 0 10px;
-  border-radius: 9999px;
+  border-radius: var(--radius-pill);
   cursor: pointer;
   border: 1px solid var(--graphite);
   background: color-mix(in srgb, var(--paper) 3%, transparent);
   color: var(--mist);
   font-family: inherit;
-  font-size: 12px;
+  font-size: var(--text-sm);
   user-select: none;
 }
 
@@ -48,7 +48,7 @@
 .g-chip .dots i {
   width: 6px;
   height: 6px;
-  border-radius: 99px;
+  border-radius: var(--radius-pill);
 }
 
 .g-stepper {
@@ -56,7 +56,7 @@
   align-items: center;
   gap: 2px;
   border: 1px solid var(--graphite);
-  border-radius: 6px;
+  border-radius: var(--radius-md);
   padding: 0 2px;
   margin-left: 4px;
 }
@@ -78,7 +78,7 @@
   align-items: center;
   gap: 8px;
   padding: 6px 12px;
-  border-radius: 6px;
+  border-radius: var(--radius-md);
 }
 
 .g-inactive-row:hover {
@@ -87,7 +87,7 @@
 
 .g-impact {
   border: 1px solid var(--graphite);
-  border-radius: 6px;
+  border-radius: var(--radius-md);
   padding: 4px 0;
 }
 
@@ -100,7 +100,7 @@
 
 .g-svc-chip {
   font-family: var(--font-mono);
-  font-size: 12px;
+  font-size: var(--text-sm);
   border-left: 2px solid;
   padding-left: 6px;
 }
@@ -130,7 +130,7 @@
   gap: 2px;
   background: var(--obsidian);
   border: 1px solid var(--graphite);
-  border-radius: 6px;
+  border-radius: var(--radius-md);
   padding: 0 10px;
   cursor: pointer;
   font: inherit;
@@ -157,7 +157,7 @@
 
 .tag-pill-icon {
   margin-left: 4px;
-  font-size: 11px;
+  font-size: var(--text-xs);
   color: var(--ash);
   transition: color 0.12s;
 }
@@ -175,13 +175,13 @@
   align-items: center;
   gap: 8px;
   color: var(--paper);
-  font-size: 13px;
+  font-size: var(--text-md);
 }
 
 .g-dag-col-h {
   position: absolute;
   top: -2px;
-  font-size: 12px;
+  font-size: var(--text-sm);
   color: var(--ash);
   text-transform: uppercase;
   letter-spacing: 0.06em;
@@ -192,14 +192,14 @@
   margin: 0;
   background: var(--void);
   border: 1px solid var(--graphite);
-  border-radius: 8px;
+  border-radius: var(--radius-lg);
   padding: 12px 0;
   height: calc(100vh - 470px);
   min-height: 320px;
   overflow: hidden auto;
   color: var(--mist);
   font-family: var(--font-mono);
-  font-size: 12px;
+  font-size: var(--text-sm);
   line-height: 1.75;
   letter-spacing: -0.013em;
   white-space: pre-wrap;
@@ -271,9 +271,6 @@
 .g-tag {
   flex: 0 0 130px;
   cursor: pointer;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
   border-left: 2px solid;
   padding-left: 8px;
 }
@@ -328,9 +325,6 @@
   display: flex;
   flex-direction: column;
   min-width: 0;
-  background: var(--void);
-  border: 1px solid var(--graphite);
-  border-radius: 8px;
   overflow: hidden;
 }
 
@@ -340,7 +334,7 @@
   gap: 8px;
   padding: 4px 6px 4px 12px;
   border-bottom: 1px solid var(--graphite);
-  font-size: 13px;
+  font-size: var(--text-md);
   white-space: nowrap;
 }
 
@@ -355,9 +349,6 @@
 .mx-val {
   display: inline-block;
   max-width: 180px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
   vertical-align: bottom;
 }
 

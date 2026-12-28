@@ -172,7 +172,7 @@ export default function EnvTab({ ctr, image, onCopy }: TabProps) {
                 const hidden = r.secret && !revealed.includes(r.key);
                 return (
                   <span style={{ display: "inline-flex", alignItems: "center", gap: 8 }}>
-                    <span className={`mono env-val${hidden ? " dim" : ""}`} title={hidden ? "" : v}>
+                    <span className={`mono env-val truncate${hidden ? " dim" : ""}`} title={hidden ? "" : v}>
                       {hidden ? MASK : v}
                     </span>
                     {r.secret ? (
@@ -220,7 +220,7 @@ export default function EnvTab({ ctr, image, onCopy }: TabProps) {
       ) : rows.length === 0 ? (
         empty
       ) : (
-        <div className="df-view">
+        <div className="df-view panel">
           <CodeView
             value={serialize(view, rows, shown).join("\n")}
             language={view === "env" ? "properties" : view}

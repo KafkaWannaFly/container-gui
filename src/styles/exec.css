@@ -12,9 +12,6 @@
 }
 
 .term-host {
-  background: var(--void);
-  border: 1px solid var(--graphite);
-  border-radius: 8px;
   padding: 8px;
   min-height: 0;
   overflow: hidden;
@@ -30,7 +27,7 @@
   gap: 8px;
   min-height: 0;
   border: 1px solid var(--graphite);
-  border-radius: 8px;
+  border-radius: var(--radius-lg);
   padding: 8px;
   background: color-mix(in srgb, var(--paper) 1.5%, transparent);
 }
@@ -46,7 +43,7 @@
 }
 
 .sheet-title {
-  font-size: 12px;
+  font-size: var(--text-sm);
   color: var(--ash);
   text-transform: uppercase;
   letter-spacing: 0.06em;
@@ -55,7 +52,7 @@
 
 .sheet-item {
   padding: 5px 6px;
-  border-radius: 6px;
+  border-radius: var(--radius-md);
 }
 
 .sheet-item:hover {
@@ -89,7 +86,7 @@
 }
 
 .sheet-desc {
-  font-size: 12px;
+  font-size: var(--text-sm);
   color: var(--fog);
   margin-top: 1px;
 }

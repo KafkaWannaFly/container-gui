@@ -247,7 +247,7 @@ export default function VolumeDetailPage() {
           <div className="crumbs">
             <Link to="/volumes">Volumes</Link>
             <span>/</span>
-            <span className="volume-crumb" title={volume.name}>
+            <span className="volume-crumb truncate" title={volume.name}>
               {volume.name}
             </span>
           </div>

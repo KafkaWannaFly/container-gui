@@ -1,14 +1,8 @@
 /* ---------- Origami Geométrico (prototypes/Origami Geométrico.md) ---------- */
 html[data-theme="origami"] .card,
-html[data-theme="origami"] .card.subtle,
 html[data-theme="origami"] .nav-item,
-html[data-theme="origami"] .code-view,
-html[data-theme="origami"] .log-view,
-html[data-theme="origami"] .df-view,
-html[data-theme="origami"] .fs,
-html[data-theme="origami"] .term-host,
+html[data-theme="origami"] .panel,
 html[data-theme="origami"] .sheet,
-html[data-theme="origami"] .g-col,
 html[data-theme="origami"] .g-dag-node {
   border-radius: 0;
 }

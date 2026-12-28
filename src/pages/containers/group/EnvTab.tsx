@@ -92,7 +92,7 @@ export default function EnvTab({
       key: "value",
       render: (_: unknown, row: Row) => (
         <span
-          className={`mono env-val${row.secret && !reveal ? " dim" : ""}`}
+          className={`mono env-val truncate${row.secret && !reveal ? " dim" : ""}`}
           title={row.secret && !reveal ? "" : row.value}
         >
           {shown(row)}
@@ -185,7 +185,7 @@ export default function EnvTab({
         const odd = row.differs && cell.value !== row.common;
         return (
           <span
-            className={`mono mx-val${odd ? " mx-odd" : ""}${cell.secret && !reveal ? " dim" : ""}`}
+            className={`mono mx-val truncate${odd ? " mx-odd" : ""}${cell.secret && !reveal ? " dim" : ""}`}
             title={cell.secret && !reveal ? "" : cell.value}
           >
             {shown(cell)}

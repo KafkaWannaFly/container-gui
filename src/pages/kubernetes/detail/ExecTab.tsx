@@ -392,7 +392,7 @@ function ExecTabInner({ detail, cluster, onCopy, onOpenTab, initialContainer }: 
       ) : null}
 
       <div className={`exec-wrap${showSheet ? " with-sheet" : ""}`}>
-        <div className="term-host" ref={hostRef} />
+        <div className="term-host panel" ref={hostRef} />
         {showSheet ? (
           <aside className="sheet">
             <SearchInput

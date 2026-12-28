@@ -117,7 +117,7 @@ export default function LogsTab({ ctr }: TabProps) {
         />
       ) : null}
 
-      <div className={`log-view${wrap ? "" : " nowrap"}`} role="log" aria-live="off">
+      <div className={`log-view panel${wrap ? "" : " nowrap"}`} role="log" aria-live="off">
         {hidden > 0 ? (
           <div className="dim lg-hidden">
             {hidden} earlier line{hidden === 1 ? "" : "s"} hidden by Clear ·{" "}

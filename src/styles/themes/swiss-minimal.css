@@ -1,14 +1,8 @@
 /* ---------- Minimalism & Swiss Style (prototypes/Minimalism & Swiss Style.md) ---------- */
 html[data-theme="swiss-minimal"] .card,
-html[data-theme="swiss-minimal"] .card.subtle,
 html[data-theme="swiss-minimal"] .nav-item,
-html[data-theme="swiss-minimal"] .code-view,
-html[data-theme="swiss-minimal"] .log-view,
-html[data-theme="swiss-minimal"] .df-view,
-html[data-theme="swiss-minimal"] .fs,
-html[data-theme="swiss-minimal"] .term-host,
+html[data-theme="swiss-minimal"] .panel,
 html[data-theme="swiss-minimal"] .sheet,
-html[data-theme="swiss-minimal"] .g-col,
 html[data-theme="swiss-minimal"] .g-dag-node {
   border-radius: 0;
 }

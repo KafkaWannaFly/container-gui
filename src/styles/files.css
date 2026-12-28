@@ -4,9 +4,6 @@
   grid-template-columns: 280px minmax(0, 1fr);
   height: calc(100vh - 390px);
   min-height: 420px;
-  background: var(--void);
-  border: 1px solid var(--graphite);
-  border-radius: 8px;
   overflow: hidden;
 }
 
@@ -151,7 +148,7 @@
 
 .fs-crumb .seg {
   padding: 1px 3px;
-  border-radius: 4px;
+  border-radius: var(--radius-sm);
   cursor: pointer;
   color: var(--fog);
   background: none;
@@ -177,7 +174,7 @@
 .fs-dot {
   width: 6px;
   height: 6px;
-  border-radius: 99px;
+  border-radius: var(--radius-pill);
   flex: 0 0 auto;
 }
 
@@ -207,7 +204,7 @@
 
 .fs-trunc {
   padding: 6px 12px;
-  font-size: 12px;
+  font-size: var(--text-sm);
   color: var(--amber);
   background: color-mix(in srgb, var(--amber) 6%, transparent);
   border-bottom: 1px solid var(--graphite);

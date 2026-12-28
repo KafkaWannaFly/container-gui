@@ -13,7 +13,7 @@
   z-index: 4;
   padding: 4px 10px;
   border: 1px solid var(--graphite);
-  border-radius: 6px;
+  border-radius: var(--radius-md);
   background: var(--obsidian);
   color: var(--mist);
   font: inherit;
@@ -124,7 +124,7 @@
   align-content: center;
   padding: 6px 12px;
   border: 1px solid var(--graphite);
-  border-radius: 8px;
+  border-radius: var(--radius-lg);
   background: var(--obsidian);
   color: inherit;
   font: inherit;
@@ -144,7 +144,7 @@
 .k8s-frame {
   position: absolute;
   border: 1px solid var(--smoke);
-  border-radius: 12px;
+  border-radius: var(--radius-xl);
   background: color-mix(in srgb, var(--paper) 2%, transparent);
 }
 
@@ -204,9 +204,6 @@
   background: none;
   text-align: left;
   cursor: pointer;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
   color: var(--bone);
   font-size: 12.5px;
   line-height: 1.35;
@@ -240,11 +237,8 @@
   pointer-events: none;
   align-self: start;
   min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
   color: var(--ash);
-  font-size: 11px;
+  font-size: var(--text-xs);
   line-height: 1.3;
 }
 
@@ -255,7 +249,7 @@
   top: 11px;
   width: 7px;
   height: 7px;
-  border-radius: 99px;
+  border-radius: var(--radius-pill);
 }
 
 .k8s-graph-empty {
@@ -315,7 +309,7 @@
   display: inline-flex;
   align-items: center;
   gap: 12px;
-  font-size: 11px;
+  font-size: var(--text-xs);
   color: var(--ash);
   user-select: none;
 }
@@ -340,13 +334,13 @@
   align-items: center;
   gap: 4px;
   color: var(--amber);
-  font-size: 11px;
+  font-size: var(--text-xs);
 }
 
 .k8s-warn-list {
   max-height: 240px;
   overflow: auto;
-  font-size: 11px;
+  font-size: var(--text-xs);
   line-height: 1.6;
 }
 
@@ -401,13 +395,10 @@
 
 .k8s-tip-row .v {
   color: var(--mist);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 .k8s-tip-row .v.mono {
-  font-size: 11px;
+  font-size: var(--text-xs);
 }
 
 .k8s-tip-rel {
@@ -456,7 +447,7 @@
   display: flex;
   flex-direction: column;
   gap: 2px;
-  font-size: 11px;
+  font-size: var(--text-xs);
   color: var(--mist);
   overflow-wrap: anywhere;
 }
@@ -478,9 +469,6 @@
   flex: 0 1 auto;
   min-width: 0;
   color: var(--mist);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 .k8s-tip-rel .why {

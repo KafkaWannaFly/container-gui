@@ -7,7 +7,7 @@ html[data-theme="genesis"] .detail-head {
 }
 
 html[data-theme="genesis"] .card {
-  border-radius: 12px;
+  border-radius: var(--radius-xl);
   box-shadow: none;
   transition:
     transform 0.2s ease,

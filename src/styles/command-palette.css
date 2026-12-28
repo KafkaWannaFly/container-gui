@@ -25,7 +25,7 @@
 .cmd-palette-empty {
   padding: 24px 12px;
   text-align: center;
-  font-size: 13px;
+  font-size: var(--text-md);
 }
 
 .cmd-palette-group + .cmd-palette-group {
@@ -34,7 +34,7 @@
 
 .cmd-palette-group-title {
   padding: 4px 10px 2px;
-  font-size: 11px;
+  font-size: var(--text-xs);
   font-weight: 510;
   color: var(--ash);
   text-transform: uppercase;
@@ -48,11 +48,11 @@
   gap: 10px;
   padding: 8px 10px;
   border: 0;
-  border-radius: 6px;
+  border-radius: var(--radius-md);
   background: transparent;
   color: var(--mist);
   font: inherit;
-  font-size: 13px;
+  font-size: var(--text-md);
   text-align: left;
   cursor: pointer;
 }
@@ -94,7 +94,7 @@
 }
 
 .cmd-palette-badge {
-  font-size: 11px;
+  font-size: var(--text-xs);
   color: var(--ash);
 }
 
@@ -105,5 +105,5 @@
   padding: 8px 14px;
   border-top: 1px solid var(--graphite);
   background: var(--void);
-  font-size: 12px;
+  font-size: var(--text-sm);
 }

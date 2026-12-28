@@ -1,8 +1,5 @@
 /* ---------- code views (CodeMirror) ---------- */
 .df-view {
-  background: var(--void);
-  border: 1px solid var(--graphite);
-  border-radius: 8px;
   height: calc(100vh - 330px);
   min-height: 360px;
   overflow: hidden;
@@ -15,14 +12,8 @@
   max-width: 100%;
 }
 
-.ins-text {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
 .note {
-  font-size: 12px;
+  font-size: var(--text-sm);
   display: inline-flex;
   align-items: center;
   gap: 6px;

@@ -23,7 +23,7 @@ html[data-theme="high-performance"] .app-shell::before {
 }
 
 html[data-theme="high-performance"] .card {
-  border-radius: 8px;
+  border-radius: var(--radius-lg);
   box-shadow: 0 2px 12px rgb(0 0 0 / 28%);
 }
 

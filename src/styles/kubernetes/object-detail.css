@@ -29,7 +29,7 @@
   border: 0;
   color: var(--fog);
   font: inherit;
-  font-size: 13px;
+  font-size: var(--text-md);
   cursor: pointer;
   position: relative;
   white-space: nowrap;
@@ -65,19 +65,19 @@
   color: var(--amber);
   background: color-mix(in srgb, var(--amber) 15%, transparent);
   padding: 0 5px;
-  border-radius: 4px;
+  border-radius: var(--radius-sm);
 }
 
 .k8s-tab-cnt.err {
   color: var(--coral);
   background: color-mix(in srgb, var(--coral) 16%, transparent);
   padding: 0 5px;
-  border-radius: 4px;
+  border-radius: var(--radius-sm);
 }
 
 .k8s-detail-warn {
   padding: 8px 12px;
   border: 1px solid color-mix(in srgb, var(--amber) 35%, transparent);
-  border-radius: 8px;
+  border-radius: var(--radius-lg);
   background: color-mix(in srgb, var(--amber) 7%, transparent);
 }

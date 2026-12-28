@@ -1,3 +1,16 @@
+/* Framed surface shared by the code, log, terminal and file views. */
+.panel {
+  background: var(--void);
+  border: 1px solid var(--graphite);
+  border-radius: var(--radius-lg);
+}
+
+.truncate {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .page {
   padding: 24px;
   max-width: 1200px;
@@ -11,13 +24,13 @@
 .card {
   background: var(--carbon);
   border: 1px solid var(--graphite);
-  border-radius: 12px;
+  border-radius: var(--radius-xl);
   padding: 16px;
 }
 
 .card.subtle {
   background: color-mix(in srgb, var(--paper) 2.5%, transparent);
-  border-radius: 6px;
+  border-radius: var(--radius-md);
   padding: 8px;
 }
 
@@ -39,7 +52,7 @@
 }
 
 .metric .k {
-  font-size: 12px;
+  font-size: var(--text-sm);
   color: var(--fog);
   margin-bottom: 6px;
 }
@@ -52,14 +65,14 @@
 }
 
 .metric .v small {
-  font-size: 13px;
+  font-size: var(--text-md);
   color: var(--ash);
   font-weight: 400;
   margin-left: 6px;
 }
 
 .section-title {
-  font-size: 13px;
+  font-size: var(--text-md);
   color: var(--fog);
   text-transform: uppercase;
   letter-spacing: 0.06em;
@@ -67,7 +80,7 @@
 }
 
 .label {
-  font-size: 12px;
+  font-size: var(--text-sm);
   color: var(--fog);
   margin-bottom: 4px;
 }
@@ -94,7 +107,7 @@
 
 ::-webkit-scrollbar-thumb {
   background: var(--graphite);
-  border-radius: 99px;
+  border-radius: var(--radius-pill);
   border: 3px solid var(--void);
 }
 

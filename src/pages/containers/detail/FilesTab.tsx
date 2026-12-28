@@ -77,7 +77,7 @@ export default function FilesTab({ ctr, onCopy, onOpenTab }: TabProps) {
 
   return (
     <div className="card">
-      <div className="fs">
+      <div className="fs panel">
         <FileTreePane
           running={running}
           dirs={dirs}

@@ -275,7 +275,7 @@ export default function YamlTab({ detail, cluster, onCopy, onRefresh }: KubeDeta
 
       {editing ? (
         <textarea
-          className="code-view"
+          className="code-view panel"
           aria-label="Edit Kubernetes manifest"
           spellCheck={false}
           value={draft}
@@ -295,7 +295,7 @@ export default function YamlTab({ detail, cluster, onCopy, onRefresh }: KubeDeta
           }}
         />
       ) : (
-        <div className="df-view">
+        <div className="df-view panel">
           <CodeView value={text} language={fmt} wrap={wrap} />
         </div>
       )}

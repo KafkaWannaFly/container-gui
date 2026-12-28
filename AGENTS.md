@@ -53,6 +53,8 @@
 ## Styles
 
 - Plain CSS in `src/styles/`, loaded only through `src/styles/index.css`. Its import order is the cascade order, with themes after features; don't import these files from components.
+- Reuse `.panel` (framed code, log, terminal and file views) and `.truncate` (one-line ellipsis), and use the `--radius-*` and `--text-*` variables from `base.css` instead of literal values.
+- `src/styles/styles.test.ts` fails on unused classes; add names built at runtime (such as `g-${level}`) to its exception list.
 - Put a rule in its feature file (`shared.css` for classes used across features, `themes/<theme-id>.css` for theme overrides). Class names are global, so keep the feature prefix (`k8s-`, `fs-`, `lg-`, `g-`, `cmd-palette-`).
 
 ## Data, Configuration, and Release Gotchas

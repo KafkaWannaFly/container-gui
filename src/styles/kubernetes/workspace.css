@@ -29,10 +29,7 @@
 
 .k8s-sub {
   color: var(--ash);
-  font-size: 12px;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  font-size: var(--text-sm);
   max-width: 52vw;
 }
 
@@ -89,7 +86,7 @@
 .k8s-panel {
   background: var(--carbon);
   border: 1px solid var(--graphite);
-  border-radius: 12px;
+  border-radius: var(--radius-xl);
   display: flex;
   flex-direction: column;
   min-height: 0;
@@ -119,13 +116,13 @@
 
 .k8s-panel-head h2 {
   margin: 0;
-  font-size: 13px;
+  font-size: var(--text-md);
   font-weight: 600;
   color: var(--bone);
 }
 
 .k8s-hint {
-  font-size: 11px;
+  font-size: var(--text-xs);
   color: var(--ash);
   white-space: nowrap;
 }

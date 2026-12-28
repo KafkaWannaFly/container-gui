@@ -26,7 +26,7 @@
   align-items: center;
   gap: 6px;
   color: var(--ash);
-  font-size: 12px;
+  font-size: var(--text-sm);
   margin-bottom: 10px;
 }
 
@@ -73,9 +73,6 @@
 
 .volume-crumb {
   color: var(--fog);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 .volume-mounts {
@@ -123,7 +120,7 @@
 }
 
 .stat .k {
-  font-size: 12px;
+  font-size: var(--text-sm);
   color: var(--ash);
   text-transform: uppercase;
   letter-spacing: 0.06em;
@@ -139,7 +136,7 @@
 
 .stat .v small {
   display: block;
-  font-size: 12px;
+  font-size: var(--text-sm);
   color: var(--ash);
   margin-top: 2px;
 }
@@ -172,7 +169,7 @@
 }
 
 .card-head .section-title {
-  font-size: 12px;
+  font-size: var(--text-sm);
   margin: 0;
 }
 
@@ -185,7 +182,7 @@
   padding: 0;
   cursor: pointer;
   user-select: none;
-  border-radius: 4px;
+  border-radius: var(--radius-sm);
   color: inherit;
 }
 
@@ -199,7 +196,7 @@
 }
 
 .sec-chev {
-  font-size: 12px;
+  font-size: var(--text-sm);
   color: var(--ash);
   transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1);
 }
@@ -212,16 +209,13 @@
 
 .code-view {
   margin: 0;
-  background: var(--void);
-  border: 1px solid var(--graphite);
-  border-radius: 8px;
   padding: 12px;
   max-height: calc(100vh - 400px);
   min-height: 220px;
   overflow: auto;
   color: var(--mist);
   font-family: var(--font-mono);
-  font-size: 12px;
+  font-size: var(--text-sm);
   line-height: 1.75;
   letter-spacing: -0.013em;
   white-space: pre-wrap;
@@ -231,9 +225,6 @@
 .env-val {
   display: inline-block;
   max-width: 520px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
   vertical-align: bottom;
 }
 
@@ -286,12 +277,12 @@
 }
 
 .mon-now {
-  font-size: 13px;
+  font-size: var(--text-md);
   color: var(--bone);
 }
 
 .mon-now small {
-  font-size: 12px;
+  font-size: var(--text-sm);
   color: var(--ash);
   margin-left: 5px;
 }

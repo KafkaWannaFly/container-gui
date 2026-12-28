@@ -33,12 +33,12 @@ function NodeTip({
         {node.details.map((detail) => (
           <span key={detail.label} className="k8s-tip-row">
             <span className="k">{detail.label}</span>
-            <span className={detail.mono ? "v mono" : "v"}>{detail.value}</span>
+            <span className={detail.mono ? "v mono truncate" : "v truncate"}>{detail.value}</span>
           </span>
         ))}
         <span className="k8s-tip-row">
           <span className="k">Age</span>
-          <span className="v">{relativeAge(node.createdAt)}</span>
+          <span className="v truncate">{relativeAge(node.createdAt)}</span>
         </span>
       </div>
       {relations.length ? (
@@ -52,7 +52,7 @@ function NodeTip({
                 <span className={`fam ${edge.family}`}>
                   {(outgoing ? FAMILY_LABEL : FAMILY_LABEL_INCOMING)[edge.family]}
                 </span>
-                <span className="who mono">
+                <span className="who mono truncate">
                   {other.kind}/{other.name}
                 </span>
                 <span className="why">{edge.mechanism}</span>
@@ -129,13 +129,13 @@ export function KubeGraphNodeLayer({
               <KubeKindIcon kind={node.kind} size={16} color={kindColor(node.kind)} />
               <button
                 type="button"
-                className="nm mono"
+                className="nm mono truncate"
                 aria-label={`Open ${node.kind}/${node.name} details`}
                 onClick={() => onOpen(node)}
               >
                 {truncate(node.name, 28)}
               </button>
-              <span className="sub">{truncate(node.subtitle ?? kindLabel(node.kind), 34)}</span>
+              <span className="sub truncate">{truncate(node.subtitle ?? kindLabel(node.kind), 34)}</span>
               {node.kind === "Pod" ? (
                 <span
                   className="st"

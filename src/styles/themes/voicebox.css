@@ -1,14 +1,8 @@
 /* ---------- VoiceBox (prototypes/voicebox.md) ---------- */
 html[data-theme="voicebox"] .card,
-html[data-theme="voicebox"] .card.subtle,
 html[data-theme="voicebox"] .nav-item,
-html[data-theme="voicebox"] .code-view,
-html[data-theme="voicebox"] .log-view,
-html[data-theme="voicebox"] .df-view,
-html[data-theme="voicebox"] .fs,
-html[data-theme="voicebox"] .term-host,
+html[data-theme="voicebox"] .panel,
 html[data-theme="voicebox"] .sheet,
-html[data-theme="voicebox"] .g-col,
 html[data-theme="voicebox"] .g-dag-node {
   border-radius: 0;
 }

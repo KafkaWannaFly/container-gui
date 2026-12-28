@@ -38,7 +38,7 @@ export function WorkspaceHeader({
   return (
     <div className="k8s-head">
       <div className="k8s-title">
-        <span className="k8s-sub">
+        <span className="k8s-sub truncate">
           {clusterLabel}
           {podsCount ? (
             <>

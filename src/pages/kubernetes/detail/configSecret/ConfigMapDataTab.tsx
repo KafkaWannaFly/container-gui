@@ -39,7 +39,7 @@ function buildConfigMapColumns(
       title: "Value",
       dataIndex: "value",
       render: (value: string) => (
-        <span className="mono env-val muted" title={value}>
+        <span className="mono env-val truncate muted" title={value}>
           {value ? highlight(value.replace(/\r?\n/g, " ↵ ")) : <span className="dim">(empty)</span>}
         </span>
       ),

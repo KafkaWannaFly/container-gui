@@ -40,7 +40,7 @@ function KeyValueTable({
         {
           title: head[1],
           render: (_, r) => (
-            <span className="mono dim env-val" title={r[1]}>
+            <span className="mono dim env-val truncate" title={r[1]}>
               {r[1]}
             </span>
           ),
