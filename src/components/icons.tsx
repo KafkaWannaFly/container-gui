@@ -444,6 +444,15 @@ const ICON_MAP = {
     "streamline-color": "streamline-color:button-power-1-flat",
     lucide: "lucide:power",
   },
+  QuestionCircleOutlined: {
+    "vscode-icons": "codicon:question",
+    catppuccin: { icon: "lucide:circle-question-mark", color: "var(--ctp-text)" },
+    "material-icon-theme": "codicon:question",
+    "fluent-color": "fluent-color:question-circle-20",
+    "icon-park": "icon-park:help",
+    "streamline-color": "streamline-color:help-question-1-flat",
+    lucide: "lucide:circle-question-mark",
+  },
   ReloadOutlined: {
     "vscode-icons": "codicon:refresh",
     catppuccin: { icon: "lucide:rotate-cw", color: "var(--ctp-blue)" },
@@ -681,6 +690,7 @@ export const PauseCircleOutlined = createPackIcon("PauseCircleOutlined");
 export const PlayCircleOutlined = createPackIcon("PlayCircleOutlined");
 export const PlusOutlined = createPackIcon("PlusOutlined");
 export const PoweroffOutlined = createPackIcon("PoweroffOutlined");
+export const QuestionCircleOutlined = createPackIcon("QuestionCircleOutlined");
 export const ReloadOutlined = createPackIcon("ReloadOutlined");
 export const RightOutlined = createPackIcon("RightOutlined");
 export const SearchOutlined = createPackIcon("SearchOutlined");

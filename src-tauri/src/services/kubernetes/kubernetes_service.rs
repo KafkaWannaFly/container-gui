@@ -13,13 +13,15 @@ use async_trait::async_trait;
 use futures_util::future::join_all;
 use kube::config::Kubeconfig;
 
-use super::connection::{self, ConnectTarget};
+use super::connection::{self, ConnectMode, ConnectTarget};
 use super::{IKubeApi, IKubernetesService};
 use crate::error::{AppError, AppResult};
 use crate::models::dto::{
-    KubeClusterDto, KubeConnectionState, KubeLifecycleAction, KubeLifecycleEventDto,
-    KubeLifecycleRequest, KubeProbeRequest, KubeSnapshotDto, KubeSnapshotRequest, KubeSource,
-    KubeStatusDto, ProcessLineDto,
+    ExecEventDto, KubeApplyRequest, KubeClusterDto, KubeConnectionState, KubeExecStartRequest,
+    KubeLifecycleAction, KubeLifecycleEventDto, KubeLifecycleRequest, KubeLogEventDto,
+    KubeLogsRequest, KubeObjectActionRequest, KubeObjectDetailDto, KubeObjectRequest,
+    KubeProbeRequest, KubeSnapshotDto, KubeSnapshotRequest, KubeSource, KubeStatusDto,
+    ProcessLineDto,
 };
 use crate::repositories::{IKubeconfigRepository, IStreamRegistry, IWslDistroRepository};
 use crate::services::environment::is_managed_distro;
@@ -99,7 +101,7 @@ impl IKubernetesService for KubernetesService {
                 endpoint: &request.endpoint,
                 context: request.context.as_deref(),
                 distro: request.distro.as_deref(),
-                watch: false,
+                mode: ConnectMode::OneShot,
             },
         )
         .await
@@ -120,6 +122,48 @@ impl IKubernetesService for KubernetesService {
 
     async fn snapshot(&self, request: &KubeSnapshotRequest) -> AppResult<KubeSnapshotDto> {
         self.kube.snapshot(request).await
+    }
+
+    async fn object_detail(&self, request: &KubeObjectRequest) -> AppResult<KubeObjectDetailDto> {
+        self.kube.object_detail(request).await
+    }
+
+    async fn object_action(&self, request: &KubeObjectActionRequest) -> AppResult<String> {
+        self.kube.object_action(request).await
+    }
+
+    async fn apply_object(&self, request: &KubeApplyRequest) -> AppResult<serde_json::Value> {
+        self.kube.apply_object(request).await
+    }
+
+    async fn reveal_secret(&self, request: &KubeObjectRequest) -> AppResult<serde_json::Value> {
+        self.kube.reveal_secret(request).await
+    }
+
+    async fn stream_logs(
+        &self,
+        request: KubeLogsRequest,
+        stream_id: String,
+        sink: Arc<dyn IEventSink<KubeLogEventDto>>,
+    ) -> AppResult<()> {
+        self.kube.stream_logs(request, stream_id, sink).await
+    }
+
+    async fn exec_start(
+        &self,
+        request: KubeExecStartRequest,
+        stream_id: String,
+        sink: Arc<dyn IEventSink<ExecEventDto>>,
+    ) -> AppResult<()> {
+        self.kube.exec_start(request, stream_id, sink).await
+    }
+
+    async fn exec_input(&self, stream_id: &str, data: &str) -> AppResult<()> {
+        self.kube.exec_input(stream_id, data).await
+    }
+
+    async fn exec_resize(&self, stream_id: &str, cols: u16, rows: u16) -> AppResult<()> {
+        self.kube.exec_resize(stream_id, cols, rows).await
     }
 
     async fn lifecycle(
@@ -594,6 +638,70 @@ mod tests {
     #[async_trait]
     impl IKubeApi for FakeKube {
         async fn snapshot(&self, _request: &KubeSnapshotRequest) -> AppResult<KubeSnapshotDto> {
+            Err(AppError::Message(
+                "not implemented in this test".to_string(),
+            ))
+        }
+
+        async fn object_detail(
+            &self,
+            _request: &KubeObjectRequest,
+        ) -> AppResult<KubeObjectDetailDto> {
+            Err(AppError::Message(
+                "not implemented in this test".to_string(),
+            ))
+        }
+
+        async fn object_action(&self, _request: &KubeObjectActionRequest) -> AppResult<String> {
+            Err(AppError::Message(
+                "not implemented in this test".to_string(),
+            ))
+        }
+
+        async fn apply_object(&self, _request: &KubeApplyRequest) -> AppResult<serde_json::Value> {
+            Err(AppError::Message(
+                "not implemented in this test".to_string(),
+            ))
+        }
+
+        async fn reveal_secret(
+            &self,
+            _request: &KubeObjectRequest,
+        ) -> AppResult<serde_json::Value> {
+            Err(AppError::Message(
+                "not implemented in this test".to_string(),
+            ))
+        }
+
+        async fn stream_logs(
+            &self,
+            _request: KubeLogsRequest,
+            _stream_id: String,
+            _sink: Arc<dyn IEventSink<KubeLogEventDto>>,
+        ) -> AppResult<()> {
+            Err(AppError::Message(
+                "not implemented in this test".to_string(),
+            ))
+        }
+
+        async fn exec_start(
+            &self,
+            _request: KubeExecStartRequest,
+            _stream_id: String,
+            _sink: Arc<dyn IEventSink<ExecEventDto>>,
+        ) -> AppResult<()> {
+            Err(AppError::Message(
+                "not implemented in this test".to_string(),
+            ))
+        }
+
+        async fn exec_input(&self, _stream_id: &str, _data: &str) -> AppResult<()> {
+            Err(AppError::Message(
+                "not implemented in this test".to_string(),
+            ))
+        }
+
+        async fn exec_resize(&self, _stream_id: &str, _cols: u16, _rows: u16) -> AppResult<()> {
             Err(AppError::Message(
                 "not implemented in this test".to_string(),
             ))

@@ -40,6 +40,14 @@ export const queryKeys = {
   kubeProbe: (id: string) => ["kube-probe", id] as const,
   kubeSnapshot: (clusterId = "", namespaces: string[] | null = null) =>
     ["kube-snapshot", clusterId, namespaces] as const,
+  kubeObjectDetailPrefix: () => ["kube-object-detail"] as const,
+  kubeObjectDetail: (
+    clusterId = "",
+    kind = "",
+    namespace: string | null = null,
+    name = "",
+    apiVersion: string | null = null,
+  ) => ["kube-object-detail", clusterId, kind, namespace, name, apiVersion] as const,
 };
 
 // Queries whose data does not come from the connected engine.
@@ -52,6 +60,7 @@ const APP_SCOPED_ROOTS = new Set<unknown>([
   queryKeys.kubeClusters()[0],
   queryKeys.kubeProbe("")[0],
   queryKeys.kubeSnapshot()[0],
+  queryKeys.kubeObjectDetail()[0],
 ]);
 
 /**

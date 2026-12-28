@@ -72,10 +72,24 @@ export const KIND_LABELS: Record<string, string> = {
   ConfigMap: "ConfigMap",
   Secret: "Secret",
   PVC: "PersistentVolumeClaim",
+  PersistentVolumeClaim: "PersistentVolumeClaim",
+  PV: "PersistentVolume",
+  PersistentVolume: "PersistentVolume",
+  StorageClass: "StorageClass",
   HPA: "HorizontalPodAutoscaler",
+  HorizontalPodAutoscaler: "HorizontalPodAutoscaler",
+  PDB: "PodDisruptionBudget",
+  PodDisruptionBudget: "PodDisruptionBudget",
+  ResourceQuota: "ResourceQuota",
+  LimitRange: "LimitRange",
   NetworkPolicy: "NetworkPolicy",
   ServiceAccount: "ServiceAccount",
+  Role: "Role",
+  ClusterRole: "ClusterRole",
+  RoleBinding: "RoleBinding",
+  ClusterRoleBinding: "ClusterRoleBinding",
   Namespace: "Namespace",
+  Node: "Node",
   Container: "Container",
 };
 
@@ -89,26 +103,50 @@ export const KIND_COLORS: Record<string, string> = {
   CronJob: "var(--amber)",
   Job: "var(--amber)",
   HPA: "var(--amber)",
+  HorizontalPodAutoscaler: "var(--amber)",
   Pod: "var(--mist)",
   ConfigMap: "var(--teal)",
   Secret: "var(--coral)",
   PVC: "var(--amber)",
+  PersistentVolumeClaim: "var(--amber)",
+  PV: "var(--amber)",
+  PersistentVolume: "var(--amber)",
+  StorageClass: "var(--teal)",
   NetworkPolicy: "var(--coral)",
+  PDB: "var(--violet)",
+  PodDisruptionBudget: "var(--violet)",
+  ResourceQuota: "var(--violet)",
+  LimitRange: "var(--violet)",
   ServiceAccount: "var(--fog)",
+  Role: "var(--lav)",
+  ClusterRole: "var(--lav)",
+  RoleBinding: "var(--lav)",
+  ClusterRoleBinding: "var(--lav)",
   Namespace: "var(--fog)",
+  Node: "var(--teal)",
   Container: "var(--fog)",
 };
 
 export const STATE_COLORS: Record<string, string> = {
   Running: "var(--green)",
+  Healthy: "var(--green)",
+  Ready: "var(--green)",
+  Active: "var(--green)",
   Pending: "var(--amber)",
+  Degraded: "var(--amber)",
+  Progressing: "var(--amber)",
   Succeeded: "var(--teal)",
+  Complete: "var(--teal)",
   Failed: "var(--coral)",
   Terminated: "var(--coral)",
   Waiting: "var(--amber)",
   Bound: "var(--green)",
+  Available: "var(--green)",
+  Released: "var(--amber)",
   Lost: "var(--coral)",
   Suspended: "var(--fog)",
+  NotReady: "var(--coral)",
+  SchedulingDisabled: "var(--amber)",
   CrashLoopBackOff: "var(--coral)",
   Error: "var(--coral)",
   OOMKilled: "var(--coral)",
@@ -119,6 +157,57 @@ export const STATE_COLORS: Record<string, string> = {
   CreateContainerError: "var(--coral)",
   RunContainerError: "var(--coral)",
 };
+
+/** Sentinel namespace route segment for cluster-scoped kinds. */
+export const CLUSTER_SCOPE = "_cluster";
+
+const CLUSTER_SCOPED_KINDS = new Set([
+  "Namespace",
+  "Node",
+  "PV",
+  "PersistentVolume",
+  "StorageClass",
+  "ClusterRole",
+  "ClusterRoleBinding",
+]);
+
+export function isClusterScopedKind(kind: string): boolean {
+  return CLUSTER_SCOPED_KINDS.has(kind);
+}
+
+/** Normalize full Kubernetes kind names into the short workspace kind identifiers where applicable. */
+export function normalizeKubeKind(kind: string): string {
+  switch (kind) {
+    case "PersistentVolumeClaim":
+      return "PVC";
+    case "PersistentVolume":
+      return "PV";
+    case "HorizontalPodAutoscaler":
+      return "HPA";
+    case "PodDisruptionBudget":
+      return "PDB";
+    default:
+      return kind;
+  }
+}
+
+/** Build the router URL for a Kubernetes object detail page. */
+export function kubeDetailPath(
+  kind: string,
+  namespace: string | null | undefined,
+  name: string,
+  opts?: { tab?: string; apiVersion?: string | null; container?: string | null },
+): string {
+  const shortKind = normalizeKubeKind(kind);
+  const nsSegment = !namespace || isClusterScopedKind(shortKind) ? CLUSTER_SCOPE : namespace;
+  const base = `/kubernetes/${encodeURIComponent(shortKind)}/${encodeURIComponent(nsSegment)}/${encodeURIComponent(name)}`;
+  const params = new URLSearchParams();
+  if (opts?.tab) params.set("tab", opts.tab);
+  if (opts?.apiVersion) params.set("apiVersion", opts.apiVersion);
+  if (opts?.container) params.set("container", opts.container);
+  const qs = params.toString();
+  return qs ? `${base}?${qs}` : base;
+}
 
 export function kindColor(kind: string): string {
   return KIND_COLORS[kind] ?? "var(--fog)";

@@ -92,6 +92,9 @@ importers:
       strip-ansi:
         specifier: ^7.2.0
         version: 7.2.0
+      yaml:
+        specifier: ^2.9.1
+        version: 2.9.1
       zod:
         specifier: 4.6.7
         version: 4.6.7
@@ -137,7 +140,7 @@ importers:
         version: 19.3.0(@types/react@19.3.4)
       '@vitejs/plugin-react':
         specifier: ^6.3.1
-        version: 6.3.1(vite@8.4.4(@types/node@26.6.12))
+        version: 6.3.1(vite@8.4.4(@types/node@26.6.12)(yaml@2.9.1))
       oxfmt:
         specifier: ^0.83.0
         version: 0.83.0
@@ -149,7 +152,7 @@ importers:
         version: 7.0.2
       vite:
         specifier: 8.4.4
-        version: 8.4.4(@types/node@26.6.12)
+        version: 8.4.4(@types/node@26.6.12)(yaml@2.9.1)
 
 packages:
 
@@ -1874,6 +1877,11 @@ packages:
   w3c-keyname@2.2.8:
     resolution: {integrity: sha512-dpojBhNsCNN7T82Tm7k26A6G9ML3NkhDsnw9n/eoxSRlVBB4CEtIQ/KTCLI2Fwf3ataSXRhYFkQi3SlnFwPvPQ==}
 
+  yaml@2.9.1:
+    resolution: {integrity: sha512-3NxN8+78OdzbT7C/WjGsyfPAtJaN3FNDsWxv7Y7mcDsT/oOmgW8BpyQQFFBnvZE3j9Y2Sdz1ULFLezL7Eb2yFw==}
+    engines: {node: '>= 14.6'}
+    hasBin: true
+
   zod@4.6.7:
     resolution: {integrity: sha512-g8W2D2kU6a8untc053fX1uVBKzM7yqAxW/3zwk83+6RyF2+SKOuV+c0wBDhUwzV1PaGapmZH+rmcUzPf+3CGwg==}
 
@@ -2977,10 +2985,10 @@ snapshots:
       - '@codemirror/lint'
       - '@codemirror/search'
 
-  '@vitejs/plugin-react@6.3.1(vite@8.4.4(@types/node@26.6.12))':
+  '@vitejs/plugin-react@6.3.1(vite@8.4.4(@types/node@26.6.12)(yaml@2.9.1))':
     dependencies:
       '@rolldown/pluginutils': 1.1.1
-      vite: 8.4.4(@types/node@26.6.12)
+      vite: 8.4.4(@types/node@26.6.12)(yaml@2.9.1)
 
   '@xterm/addon-fit@0.11.0': {}
 
@@ -3499,7 +3507,7 @@ snapshots:
     dependencies:
       base64-arraybuffer: 1.0.2
 
-  vite@8.4.4(@types/node@26.6.12):
+  vite@8.4.4(@types/node@26.6.12)(yaml@2.9.1):
     dependencies:
       lightningcss: 1.33.0
       picomatch: 4.0.7
@@ -3510,8 +3518,11 @@ snapshots:
       '@types/node': 26.6.12
       fsevents: 2.3.3
       napi-windows-process-start-time: 0.1.0
+      yaml: 2.9.1
 
   w3c-keyname@2.2.8: {}
+
+  yaml@2.9.1: {}
 
   zod@4.6.7: {}
 

@@ -18,6 +18,7 @@ pub mod provision;
 pub mod session;
 pub mod stream;
 pub mod system;
+pub(crate) mod text;
 pub mod volume;
 pub mod workers;
 

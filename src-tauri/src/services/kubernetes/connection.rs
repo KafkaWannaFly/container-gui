@@ -19,12 +19,22 @@ const API_IO_TIMEOUT: Duration = Duration::from_secs(10);
 /// window (290s), or quiet resource types drop and reconnect constantly.
 const WATCH_READ_TIMEOUT: Duration = Duration::from_secs(295);
 
+/// How long one client is expected to live, which decides its read timeout.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(super) enum ConnectMode {
+    /// A one-off request burst (object detail, actions, probe).
+    OneShot,
+    /// A long-lived watch stream whose server side closes after ~290s.
+    Watch,
+    /// A followed Pod log stream with no server keepalive or idle end.
+    LogStream,
+}
+
 pub(super) struct ConnectTarget<'a> {
     pub endpoint: &'a str,
     pub context: Option<&'a str>,
     pub distro: Option<&'a str>,
-    /// The client carries long-lived watches rather than one-off calls.
-    pub watch: bool,
+    pub mode: ConnectMode,
 }
 
 pub(super) async fn connect(
@@ -78,11 +88,13 @@ pub(super) async fn connect(
         .await
         .map_err(|err| err.to_string())?;
     config.connect_timeout = Some(API_CONNECT_TIMEOUT);
-    config.read_timeout = Some(if target.watch {
-        WATCH_READ_TIMEOUT
-    } else {
-        API_IO_TIMEOUT
-    });
+    config.read_timeout = match target.mode {
+        ConnectMode::OneShot => Some(API_IO_TIMEOUT),
+        ConnectMode::Watch => Some(WATCH_READ_TIMEOUT),
+        // A quiet followed container can produce no bytes for minutes; any
+        // client read timeout would sever the stream and drop the follow.
+        ConnectMode::LogStream => None,
+    };
     config.write_timeout = Some(API_IO_TIMEOUT);
     Client::try_from(config).map_err(|err| err.to_string())
 }
