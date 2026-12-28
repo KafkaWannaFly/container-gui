@@ -1,5 +1,5 @@
-import { plainLogText } from "../../../lib/ansi";
-import type { LogLine } from "../../../types/docker";
+import { plainLogText } from "../../lib/ansi";
+import type { LogLine } from "../../types/docker";
 
 export type Level = "debug" | "info" | "warn" | "error";
 export const LEVEL_RANK: Record<Level, number> = { debug: 0, info: 1, warn: 2, error: 3 };
@@ -94,7 +94,7 @@ export function resolveZone(stamps: Stamps): string | null {
   if (stamps === "off") return null;
   if (stamps === "local") return LOCAL_TZ;
   try {
-    new Intl.DateTimeFormat("en", { timeZone: stamps });
+    Intl.DateTimeFormat("en", { timeZone: stamps });
     return stamps;
   } catch {
     return LOCAL_TZ; // A stored zone this runtime doesn't know.
@@ -142,7 +142,7 @@ export function zoneCities(stamps: Stamps, zone: string): string {
 
 /** `+05:30` → 330, for ordering zones by their current offset. */
 export function offsetMinutes(offset: string): number {
-  const [h, m] = offset.slice(1).split(":").map(Number);
+  const [h = 0, m = 0] = offset.slice(1).split(":").map(Number);
   return (offset.startsWith("-") ? -1 : 1) * (h * 60 + m);
 }
 

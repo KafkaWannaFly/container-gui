@@ -1,65 +1,24 @@
-import { Alert, Button, Checkbox, Dropdown, type MenuProps, Select, Tooltip } from "antd";
+import { Alert } from "antd";
 import { format } from "date-fns";
-import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Virtuoso, type VirtuosoHandle } from "react-virtuoso";
-import { AnsiText } from "../../../components/AnsiText";
 import {
-  CheckOutlined,
-  ClearOutlined,
-  DownloadOutlined,
-  DownOutlined,
-  EyeOutlined,
-  SearchOutlined,
-  VerticalAlignBottomOutlined,
-} from "../../../components/icons";
-import { SearchInput, useSearch } from "../../../components/ui";
-import { useSaveFile } from "../../../hooks/useSaveFile";
-import { saveContainerLogs, streamContainerLogs } from "../../../services/tauriApi";
-import { useLogsPreferences } from "../../../stores/preferencesStore";
-import {
-  formatStamp,
   type Level,
-  LOCAL_TZ,
-  offsetMinutes,
   type ParsedLine,
-  parseLine,
   resolveZone,
-  type Stamps,
-  stampsLabelOf,
-  TZ_PREFIX,
-  ZONES,
   zoneCities,
   zoneOffset,
-} from "./logParse";
+} from "../../../components/logs/logParse";
+import { useSearch } from "../../../components/ui";
+import { useSaveFile } from "../../../hooks/useSaveFile";
+import { saveContainerLogs } from "../../../services/tauriApi";
+import { useLogsPreferences } from "../../../stores/preferencesStore";
+import { ContainerLogRow, type ContainerRowOptions } from "./logs/ContainerLogRow";
+import { type ContainerLevelFilter, ContainerLogsToolbar } from "./logs/ContainerLogsToolbar";
+import { DROP_CHUNK, MAX_LINES, useContainerLogStream } from "./logs/useContainerLogStream";
 import { containerName, type TabProps } from "./model";
 
-/** Lines kept in memory; the oldest are dropped in chunks past this. */
-const MAX_LINES = 50_000;
-const DROP_CHUNK = 5_000;
-
-export function zoneItems(selected: Stamps): NonNullable<MenuProps["items"]> {
-  const check = (key: Stamps) => (selected === key ? <CheckOutlined /> : <span className="lg-nocheck" />);
-  const zones = ZONES.map(([tz, cities]) => ({ tz, cities, offset: zoneOffset(tz) })).sort(
-    (a, b) => offsetMinutes(a.offset) - offsetMinutes(b.offset),
-  );
-  return [
-    { key: `${TZ_PREFIX}off`, icon: check("off"), label: "Hidden" },
-    {
-      key: `${TZ_PREFIX}local`,
-      icon: check("local"),
-      label: "Local time",
-      extra: `UTC${zoneOffset(LOCAL_TZ)}`,
-    },
-    { key: `${TZ_PREFIX}UTC`, icon: check("UTC"), label: "UTC", extra: "UTC+00:00" },
-    { type: "divider" },
-    ...zones.map(({ tz, cities, offset }) => ({
-      key: `${TZ_PREFIX}${tz}`,
-      icon: check(tz),
-      label: cities,
-      extra: `UTC${offset}`,
-    })),
-  ];
-}
+export { zoneItems } from "../../../components/logs";
 
 /**
  * Clear cut-offs per container (sort key of the last hidden line), kept
@@ -67,56 +26,12 @@ export function zoneItems(selected: Stamps): NonNullable<MenuProps["items"]> {
  */
 const clearedAt = new Map<string, string>();
 
-type Filter = "all" | Level;
-type Options = { zone: string | null; pretty: boolean; highlight: (text: string) => ReactNode };
-
-function LogRow({ line, opts }: { line: ParsedLine; opts: Options }) {
-  const [open, setOpen] = useState(false);
-  const json = opts.pretty ? line.json : undefined;
-  return (
-    <div className={`lg-row lg-${line.level}`} title={line.stream === "stderr" ? "stderr" : undefined}>
-      {opts.zone && line.ts ? (
-        <span className="lg-ts" title={`${line.ts} (UTC)`}>
-          {formatStamp(line, opts.zone)}{" "}
-        </span>
-      ) : null}
-      <span className="lg-lvl">{line.level.toUpperCase()}</span>
-      {json ? (
-        <details style={{ display: "inline" }} open={open}>
-          <summary
-            className="lg-json"
-            onClick={(e) => {
-              e.preventDefault();
-              setOpen((o) => !o);
-            }}
-          >
-            {json.msg ? <AnsiText text={json.msg} highlight={opts.highlight} /> : null}
-            {json.fields.map(([k, v], i) => (
-              <span key={k} className="lg-field">
-                {json.msg || i > 0 ? " " : ""}
-                {k}=<AnsiText text={v} highlight={opts.highlight} />
-              </span>
-            ))}
-          </summary>
-          {open ? <pre className="lg-pretty">{JSON.stringify(json.raw, null, 2)}</pre> : null}
-        </details>
-      ) : (
-        <span>
-          <AnsiText text={line.text} highlight={opts.highlight} />
-        </span>
-      )}
-    </div>
-  );
-}
-
 export default function LogsTab({ ctr }: TabProps) {
   const id = ctr.Id;
   const search = useSearch();
-  const [level, setLevel] = useState<Filter>("all");
+  const [level, setLevel] = useState<ContainerLevelFilter>("all");
   const [follow, setFollow] = useState(true);
-  const { stamps: storedStamps, wrap, pretty, setLogs } = useLogsPreferences();
-  const stamps = storedStamps as Stamps;
-  const [displayOpen, setDisplayOpen] = useState(false);
+  const { stamps, wrap, pretty, setLogs } = useLogsPreferences();
   const [tail, setTail] = useState("500");
   const [cutoff, setCutoff] = useState(() => clearedAt.get(id) ?? "");
   const listRef = useRef<VirtuosoHandle>(null);
@@ -125,65 +40,20 @@ export default function LogsTab({ ctr }: TabProps) {
   // Restart the stream when the container (re)starts so new output shows up.
   const startedAt = ctr.State?.StartedAt;
   const streamKey = `${id}:${tail}:${startedAt ?? ""}`;
-  const [stream, setStream] = useState<{
-    key: string;
-    lines: ParsedLine[];
-    ended: { error: string | null } | null;
-  }>({ key: streamKey, lines: [], ended: null });
-  const lines = useMemo(
-    () => (stream.key === streamKey ? stream.lines : []),
-    [stream.key, stream.lines, streamKey],
-  );
-  const ended = stream.key === streamKey ? stream.ended : null;
-
-  useEffect(() => {
-    const buf: ParsedLine[] = [];
-    let seq = 0;
-    let frame = 0;
-    const flush = () => {
-      frame = 0;
-      setStream((prev) => ({
-        key: streamKey,
-        lines: buf.slice(),
-        ended: prev.key === streamKey ? prev.ended : null,
-      }));
-    };
-    const dispose = streamContainerLogs(
-      id,
-      { tail: tail === "all" ? null : Number(tail) },
-      {
-        onLines: (batch) => {
-          for (const line of batch) buf.push(parseLine(line, seq++));
-          if (buf.length > MAX_LINES) buf.splice(0, buf.length - MAX_LINES + DROP_CHUNK);
-          // Coalesce bursts into one render per frame.
-          if (!frame) frame = requestAnimationFrame(flush);
-        },
-        onEnd: (error) =>
-          setStream((prev) => ({
-            key: streamKey,
-            lines: prev.key === streamKey ? prev.lines : buf.slice(),
-            ended: { error },
-          })),
-      },
-    );
-    return () => {
-      dispose();
-      if (frame) cancelAnimationFrame(frame);
-    };
-  }, [id, tail, streamKey]);
+  const { lines, ended } = useContainerLogStream(id, tail, streamKey);
 
   const { rows, visible, counts } = useMemo(() => {
-    const counts: Record<Level, number> = { debug: 0, info: 0, warn: 0, error: 0 };
-    const visible: ParsedLine[] = [];
+    const levelCounts: Record<Level, number> = { debug: 0, info: 0, warn: 0, error: 0 };
+    const visibleLines: ParsedLine[] = [];
     for (const line of lines) {
       if (cutoff && line.sortKey <= cutoff) continue;
-      counts[line.level] += 1;
-      visible.push(line);
+      levelCounts[line.level] += 1;
+      visibleLines.push(line);
     }
-    const rows = visible.filter(
+    const filteredRows = visibleLines.filter(
       (line) => (level === "all" || line.level === level) && search.match(line.plain),
     );
-    return { rows, visible, counts };
+    return { rows: filteredRows, visible: visibleLines, counts: levelCounts };
   }, [lines, search, level, cutoff]);
 
   const hidden = lines.length - visible.length;
@@ -205,133 +75,35 @@ export default function LogsTab({ ctr }: TabProps) {
   };
 
   const zone = useMemo(() => resolveZone(stamps), [stamps]);
-  const opts: Options = { zone, pretty, highlight: search.highlight };
-  // Built lazily: formatting ~400 zone offsets is only worth it once the menu opens.
-  const zones = useMemo(() => (displayOpen ? zoneItems(stamps) : []), [displayOpen, stamps]);
-  const onDisplayClick: MenuProps["onClick"] = ({ key }) => {
-    if (key === "wrap") setLogs({ wrap: !wrap });
-    else if (key === "pretty") setLogs({ pretty: !pretty });
-    else if (key.startsWith(TZ_PREFIX)) {
-      setLogs({ stamps: key.slice(TZ_PREFIX.length) });
-      setDisplayOpen(false);
-    }
-  };
-  const stampsLabel = stampsLabelOf(stamps, zone);
+  const opts: ContainerRowOptions = { zone, pretty, highlight: search.highlight };
   const filtered = search.active || level !== "all";
   const running = !!ctr.State?.Running;
 
   return (
     <div className="card">
-      <div className="toolbar" style={{ marginBottom: 12 }}>
-        <SearchInput
-          {...search.inputProps}
-          placeholder="Search in logs"
-          prefix={<SearchOutlined style={{ color: "var(--ash)" }} />}
-          style={{ width: 300 }}
-        />
-        <Tooltip title="Levels are inferred from the text; Docker does not record them.">
-          <Select<Filter>
-            value={level}
-            onChange={setLevel}
-            style={{ width: 136 }}
-            options={[
-              { value: "all", label: "All levels" },
-              { value: "info", label: `Info (${counts.info})` },
-              { value: "warn", label: `Warn (${counts.warn})` },
-              { value: "error", label: `Error (${counts.error})` },
-            ]}
-          />
-        </Tooltip>
-        <Select
-          value={tail}
-          onChange={setTail}
-          style={{ width: 116 }}
-          options={[
-            { value: "100", label: "Last 100" },
-            { value: "500", label: "Last 500" },
-            { value: "5000", label: "Last 5000" },
-            { value: "all", label: "All lines" },
-          ]}
-        />
-        <span className="spacer" />
-        <Dropdown
-          trigger={["click"]}
-          placement="bottomRight"
-          open={displayOpen}
-          // Stay open while toggling options; close on outside click or the button.
-          onOpenChange={(next, info) => {
-            if (info.source === "trigger") setDisplayOpen(next);
-          }}
-          menu={{
-            onClick: onDisplayClick,
-            items: [
-              {
-                key: "timestamps",
-                label: (
-                  <span className="lg-menu-row">
-                    Timestamps <span className="dim">{stampsLabel}</span>
-                  </span>
-                ),
-                popupClassName: "lg-tz-menu",
-                children: zones,
-              },
-              { type: "divider" },
-              { key: "wrap", label: <Checkbox checked={wrap}>Wrap lines</Checkbox> },
-              {
-                key: "pretty",
-                disabled: !hasJson,
-                label: (
-                  <Tooltip
-                    placement="left"
-                    title={
-                      hasJson
-                        ? "Show JSON lines as level, message and fields. Click a line for the full object."
-                        : "No JSON lines in this log."
-                    }
-                  >
-                    <Checkbox checked={pretty && hasJson} disabled={!hasJson}>
-                      Pretty JSON
-                    </Checkbox>
-                  </Tooltip>
-                ),
-              },
-            ],
-          }}
-        >
-          <Button icon={<EyeOutlined />}>
-            Display <DownOutlined style={{ fontSize: 12 }} />
-          </Button>
-        </Dropdown>
-        <Tooltip
-          title={
-            follow
-              ? "Following: the view stays on the newest line as output arrives. Click or scroll up to pause."
-              : "Paused: click to jump to the newest line and keep up with new output."
-          }
-        >
-          <Button
-            icon={<VerticalAlignBottomOutlined />}
-            type={follow ? "primary" : "default"}
-            onClick={() => setFollow((f) => !f)}
-          >
-            Follow
-          </Button>
-        </Tooltip>
-        <Tooltip title="Clear — hides the current lines from this view. Container logs are not deleted.">
-          <Button aria-label="Clear" icon={<ClearOutlined />} onClick={clear} disabled={!visible.length} />
-        </Tooltip>
-        <Tooltip title="Save the full log (all lines, both streams).">
-          <Button
-            aria-label="Download"
-            icon={<DownloadOutlined />}
-            onClick={() =>
-              void save(`${containerName(ctr)}-${format(new Date(), "yyyyMMdd-HHmmss")}.log`, (dest) =>
-                saveContainerLogs(id, dest),
-              )
-            }
-          />
-        </Tooltip>
-      </div>
+      <ContainerLogsToolbar
+        searchInputProps={search.inputProps}
+        level={level}
+        setLevel={setLevel}
+        counts={counts}
+        tail={tail}
+        setTail={setTail}
+        stamps={stamps}
+        zone={zone}
+        wrap={wrap}
+        pretty={pretty}
+        hasJson={hasJson}
+        onUpdateLogs={setLogs}
+        follow={follow}
+        onToggleFollow={() => setFollow((f) => !f)}
+        canClear={visible.length > 0}
+        onClear={clear}
+        onDownload={() =>
+          void save(`${containerName(ctr)}-${format(new Date(), "yyyyMMdd-HHmmss")}.log`, (dest) =>
+            saveContainerLogs(id, dest),
+          )
+        }
+      />
 
       {ended?.error ? (
         <Alert
@@ -371,7 +143,7 @@ export default function LogsTab({ ctr }: TabProps) {
             initialTopMostItemIndex={rows.length - 1}
             followOutput={follow ? "auto" : false}
             atBottomStateChange={setFollow}
-            itemContent={(_, line) => <LogRow line={line} opts={opts} />}
+            itemContent={(_, line) => <ContainerLogRow line={line} opts={opts} />}
           />
         )}
       </div>
