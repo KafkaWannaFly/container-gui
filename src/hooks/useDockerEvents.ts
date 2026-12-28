@@ -44,7 +44,8 @@ export function useTauriEvent<T>(name: string, schema: z.ZodType<T>, handler: (p
 export function useDockerEvents(quiet = false) {
   const queryClient = useQueryClient();
   const { notification } = App.useApp();
-  const lastStandby = useRef<string | null>(null);
+  // `undefined` = nothing notified yet; `null` = notified for a status without a message.
+  const lastStandby = useRef<string | null | undefined>(undefined);
   const pendingResources = useRef<Set<string>>(new Set());
   const pendingInspects = useRef<Set<string>>(new Set());
 
@@ -102,7 +103,7 @@ export function useDockerEvents(quiet = false) {
         const [, , kind, namespace] = query.queryKey;
         return resources.some(
           (resource) =>
-            resource.kind.toLowerCase() === String(kind ?? "").toLowerCase() &&
+            resource.kind.toLowerCase() === (typeof kind === "string" ? kind.toLowerCase() : "") &&
             (resource.namespace || null) === (namespace ?? null),
         );
       },
@@ -112,8 +113,9 @@ export function useDockerEvents(quiet = false) {
   useTauriEvent("docker://status", DockerStatusSchema, (status) => {
     queryClient.setQueryData(queryKeys.status(), status);
     if (status.state === "standby" || status.state === "error") {
-      if (!quiet && lastStandby.current !== status.message) {
-        lastStandby.current = status.message ?? null;
+      const message = status.message ?? null;
+      if (!quiet && lastStandby.current !== message) {
+        lastStandby.current = message;
         notification.error({
           title: "Docker engine unreachable",
           description: status.message ?? "Retrying in the background…",
@@ -121,7 +123,7 @@ export function useDockerEvents(quiet = false) {
         });
       }
     } else if (status.state === "connected") {
-      lastStandby.current = null;
+      lastStandby.current = undefined;
     }
   });
 }

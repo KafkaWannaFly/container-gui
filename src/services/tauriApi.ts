@@ -88,7 +88,7 @@ import { IPC_METRICS_ENABLED, recordChannelMessage, recordParse, timedInvoke } f
 export function toError(err: unknown): Error {
   if (typeof err === "string") return new Error(err);
   if (err && typeof err === "object" && "message" in err) {
-    return new Error(String((err as { message: unknown }).message));
+    return new Error(String(err.message));
   }
   return new Error("Unexpected error");
 }
@@ -161,8 +161,9 @@ function openStream<T>(
   onError?: (err: Error) => void,
   streamId: string = crypto.randomUUID(),
 ): () => void {
-  const channel = new Channel<unknown>();
+  const channel = new Channel();
   let active = true;
+  // oxlint-disable-next-line unicorn/prefer-add-event-listener -- Tauri Channel only exposes onmessage
   channel.onmessage = (raw) => {
     recordChannelMessage(cmd, raw);
     if (!active) return;
@@ -180,7 +181,7 @@ function openStream<T>(
       const kind = typeof raw === "object" && raw !== null ? (raw as { kind?: unknown }).kind : undefined;
       if (kind === "end" || kind === "exit") {
         active = false;
-        onError?.(new Error(`Malformed ${String(kind)} event from ${cmd}`));
+        onError?.(new Error(`Malformed ${kind} event from ${cmd}`));
       }
     }
   };
@@ -270,19 +271,25 @@ export function listImages(): Promise<ImageItem[]> {
 export function pullImage(
   imageName: string,
   onProgress: (progress: ImagePullProgress) => void,
-  onEnd?: () => void,
+  onEnd?: (error?: Error) => void,
 ): () => void {
-  const channel = new Channel<unknown>();
+  const channel = new Channel();
   let active = true;
+  // oxlint-disable-next-line unicorn/prefer-add-event-listener -- Tauri Channel only exposes onmessage
   channel.onmessage = (raw) => {
     recordChannelMessage("pull_image", raw);
     if (!active) return;
     const parsed = ImagePullProgressSchema.safeParse(raw);
     if (parsed.success) onProgress(parsed.data);
   };
-  timedInvoke("pull_image", { imageName, onProgress: channel }, { stream: true })
-    .catch(() => undefined)
-    .finally(() => onEnd?.());
+  timedInvoke("pull_image", { imageName, onProgress: channel }, { stream: true }).then(
+    () => {
+      if (active) onEnd?.();
+    },
+    (err: unknown) => {
+      if (active) onEnd?.(toError(err));
+    },
+  );
   return () => {
     active = false;
     void timedInvoke("cancel_pull", { imageName }).catch(() => undefined);
