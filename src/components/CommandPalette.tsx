@@ -162,10 +162,16 @@ export default function CommandPalette() {
         </div>
       ),
       onOk: async () => {
-        const removed = await pruneImages();
+        const result = await pruneImages();
         void queryClient.invalidateQueries({ queryKey: queryKeys.images() });
         void queryClient.invalidateQueries({ queryKey: queryKeys.system() });
-        message.success(`Pruned ${removed} image(s)`);
+        if (result.errors.length > 0) {
+          message.warning(
+            `Pruned ${result.removed} image(s); ${result.errors.length} could not be removed: ${result.errors[0]}`,
+          );
+        } else {
+          message.success(`Pruned ${result.removed} image(s)`);
+        }
       },
     });
   }, [message, modal, queryClient]);
@@ -323,7 +329,7 @@ export default function CommandPalette() {
   const safeActiveIndex = useMemo(() => {
     if (!enabledIndices.length) return -1;
     if (enabledIndices.includes(activeIndex)) return activeIndex;
-    return enabledIndices[0];
+    return enabledIndices[0] ?? -1;
   }, [activeIndex, enabledIndices]);
 
   const runCommand = useCallback(
@@ -343,6 +349,7 @@ export default function CommandPalette() {
       if (!enabledIndices.length) return;
       const pos = enabledIndices.indexOf(safeActiveIndex);
       const next = enabledIndices[(pos + 1) % enabledIndices.length];
+      if (next === undefined) return;
       setActiveIndex(next);
       listRef.current
         ?.querySelector<HTMLElement>(`[data-cmd-index="${next}"]`)
@@ -352,6 +359,7 @@ export default function CommandPalette() {
       if (!enabledIndices.length) return;
       const pos = enabledIndices.indexOf(safeActiveIndex);
       const next = enabledIndices[(pos - 1 + enabledIndices.length) % enabledIndices.length];
+      if (next === undefined) return;
       setActiveIndex(next);
       listRef.current
         ?.querySelector<HTMLElement>(`[data-cmd-index="${next}"]`)

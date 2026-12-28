@@ -21,7 +21,13 @@ interface LayerState {
   percent: number;
 }
 
-const ACTIVE_STATUSES = ["Downloading", "Extracting", "Verifying Checksum", "Download complete", "Pushing"];
+const ACTIVE_STATUSES = new Set([
+  "Downloading",
+  "Extracting",
+  "Verifying Checksum",
+  "Download complete",
+  "Pushing",
+]);
 
 export default function PullImageModal({ open, onClose }: Props) {
   const { message } = App.useApp();
@@ -60,16 +66,20 @@ export default function PullImageModal({ open, onClose }: Props) {
     if (!imageName.trim()) return;
     setLayers({});
     setPulling(true);
-    disposeRef.current = pullImage(imageName.trim(), onProgress, () => {
+    disposeRef.current = pullImage(imageName.trim(), onProgress, (error) => {
       setPulling(false);
       disposeRef.current = null;
+      if (error) {
+        message.error(error.message);
+        return;
+      }
       void queryClient.invalidateQueries({ queryKey: queryKeys.images() });
       void queryClient.invalidateQueries({ queryKey: queryKeys.system() });
       message.success(`Pulled ${imageName.trim()}`);
     });
   };
 
-  const layerList = Object.values(layers).sort((a, b) => a.id.localeCompare(b.id));
+  const layerList = Object.values(layers).toSorted((a, b) => a.id.localeCompare(b.id));
   const done = layerList.filter((l) => l.status === "Pull complete" || l.percent >= 100).length;
 
   return (
@@ -115,7 +125,7 @@ export default function PullImageModal({ open, onClose }: Props) {
         ) : (
           layerList.map((layer) => {
             const complete = layer.status === "Pull complete" || layer.percent >= 100;
-            const active = pulling && ACTIVE_STATUSES.includes(layer.status) && !complete;
+            const active = pulling && ACTIVE_STATUSES.has(layer.status) && !complete;
             return (
               <div key={layer.id}>
                 <div style={{ display: "flex", justifyContent: "space-between", marginBottom: 4, gap: 12 }}>
