@@ -38,7 +38,7 @@
 - Frontend test helpers live under `src/test/`: use `src/test/render.tsx` (`renderWithProviders`, `createTestQueryClient`), `src/test/ipc.ts` (`setupIpcMock`, `createChannelDriver`), `src/test/stores.ts`, and `src/test/fixtures/` (`docker.ts`, `kube.ts`) instead of creating new per-test wrappers or fixture builders.
 - `make e2e` runs the Playwright suite in `e2e/` against a real Docker engine and a debug build of the app; `make e2e-k8s` opts in to the Kubernetes specs against a real cluster (minikube in WSL). Both are local-only (not in CI).
 - Focused checks: `pnpm build`, `pnpm test`, `pnpm lint`, `cargo test --manifest-path src-tauri/Cargo.toml --lib <test-filter>`, and `cargo clippy --manifest-path src-tauri/Cargo.toml --all-targets -- -D warnings`.
-- Run `make lint` before completing cross-stack work; it runs Oxlint plus Clippy with warnings treated as errors. Format both sides with `make fm`. `make clean` removes the Rust `target/` directory and the Vite `dist/` output.
+- Run `make lint` before completing cross-stack work; it runs Oxlint, Stylelint and Clippy with warnings treated as errors. Format both sides with `make fm`. `make clean` removes the Rust `target/` directory and the Vite `dist/` output.
 - Use `make up`, `make profiles`, `make orphan`, and `make down` only for Docker-backed manual testing. The fixture is the fixed-name `container-gui` Compose project in `test-data/compose/compose.yaml`; `make down` removes its volumes and the `cgui-edge` network.
 
 ## Frontend and IPC Contract

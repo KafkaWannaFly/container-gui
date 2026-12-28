@@ -82,7 +82,7 @@ body {
   text-align: center;
   text-transform: none;
   vertical-align: -0.125em;
-  text-rendering: optimizeLegibility;
+  text-rendering: optimizelegibility;
   -webkit-font-smoothing: antialiased;
 }
 
@@ -92,11 +92,11 @@ body {
 }
 
 .ant-btn-primary .anticon svg [stroke]:not([stroke="none"]) {
-  stroke: currentColor;
+  stroke: currentcolor;
 }
 
 .ant-btn-primary .anticon svg [fill]:not([fill="none"]) {
-  fill: currentColor;
+  fill: currentcolor;
 }
 
 .mono {
@@ -182,7 +182,7 @@ body {
   display: inline-block;
   padding: 0 1px 1px;
   line-height: 1;
-  border-bottom: 1.5px solid currentColor;
+  border-bottom: 1.5px solid currentcolor;
 }
 
 .dim {

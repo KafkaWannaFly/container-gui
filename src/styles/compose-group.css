@@ -196,8 +196,7 @@
   padding: 12px 0;
   height: calc(100vh - 470px);
   min-height: 320px;
-  overflow-x: hidden;
-  overflow-y: auto;
+  overflow: hidden auto;
   color: var(--mist);
   font-family: var(--font-mono);
   font-size: 12px;

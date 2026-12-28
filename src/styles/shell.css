@@ -120,8 +120,7 @@
 .main-body {
   flex: 1;
   min-height: 0;
-  overflow-y: auto;
-  overflow-x: hidden;
+  overflow: hidden auto;
 }
 
 .topbar {
@@ -186,5 +185,5 @@
 
 .win-btn.close.ant-btn:hover {
   background: var(--coral);
-  color: #ffffff;
+  color: #fff;
 }

@@ -53,7 +53,7 @@ html[data-theme="aurora"] .nav-item.active {
 
 html[data-theme="aurora"] .card {
   background: color-mix(in srgb, var(--carbon) 90%, transparent);
-  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.22);
+  box-shadow: 0 2px 12px rgb(0 0 0 / 22%);
 }
 
 html[data-theme="aurora"] .ant-btn-primary {

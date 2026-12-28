@@ -1,7 +1,7 @@
 /* ---------- Compra Contínua (prototypes/Compra Contínua.md) ---------- */
 html[data-theme="continuous-commerce"] .card {
   border-radius: 4px;
-  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.05);
+  box-shadow: 0 2px 12px rgb(0 0 0 / 5%);
 }
 
 html[data-theme="continuous-commerce"] .nav-item {

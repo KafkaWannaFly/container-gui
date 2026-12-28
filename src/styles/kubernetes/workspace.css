@@ -38,6 +38,7 @@
 
 .k8s-workspace {
   --k8s-tree-width: clamp(300px, 26vw, 420px);
+
   flex: 1;
   min-height: 0;
   display: grid;
