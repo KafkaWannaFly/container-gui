@@ -20,6 +20,9 @@
     "!src",
     "!src/**",
     "!vite.config.ts",
+    "!vitest.config.ts",
+    "!e2e",
+    "!e2e/**",
     "!tsconfig.json",
     "!tsconfig.node.json"
   ]

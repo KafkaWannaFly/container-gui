@@ -15,10 +15,15 @@
   },
   "scripts": {
     "dev": "vite",
-    "build": "tsc && vite build",
+    "build": "tsc -b && vite build",
     "preview": "vite preview",
     "tauri": "tauri",
     "tauri:dev": "tauri dev --config src-tauri/tauri.dev.conf.json",
+    "test": "vitest run",
+    "test:unit": "vitest run --project unit",
+    "test:browser": "vitest run --project browser",
+    "test:watch": "vitest",
+    "e2e": "playwright test --config e2e/playwright.config.ts",
     "lint": "oxlint",
     "format": "oxfmt",
     "check": "oxlint && oxfmt --check"
@@ -49,6 +54,7 @@
     "motion": "^15.0.3",
     "react": "19.3.1",
     "react-dom": "19.3.1",
+    "react-error-boundary": "^6.1.7",
     "react-router-dom": "7.18.8",
     "react-virtuoso": "^4.18.27",
     "strip-ansi": "^8.0.0",
@@ -65,14 +71,21 @@
     "@iconify-json/material-icon-theme": "^1.2.78",
     "@iconify-json/streamline-color": "^1.2.2",
     "@iconify-json/vscode-icons": "^1.2.110",
+    "@iconify/types": "^2.0.0",
+    "@playwright/test": "^1.66.1",
     "@tauri-apps/cli": "2.13.1",
     "@types/node": "^26.6.12",
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.1.6",
     "@vitejs/plugin-react": "^6.4.0",
+    "@vitest/browser-playwright": "^5.1.2",
     "oxfmt": "^0.84.0",
     "oxlint": "^1.99.0",
+    "oxlint-tsgolint": "^7.1.2000",
+    "playwright": "^1.66.1",
     "typescript": "7.1.2",
-    "vite": "8.4.6"
+    "vite": "8.4.6",
+    "vitest": "^5.1.2",
+    "vitest-browser-react": "^2.3.0"
   }
 }

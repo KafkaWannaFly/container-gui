@@ -34,6 +34,8 @@ jobs:
               - 'pnpm-lock.yaml'
               - '.node-version'
               - 'vite.config.ts'
+              - 'vitest.config.ts'
+              - 'test-data/ipc/**'
               - 'tsconfig*.json'
               - '.github/workflows/ci.yml'
             backend:
@@ -63,6 +65,12 @@ jobs:
 
       - name: Build frontend
         run: pnpm build
+
+      - name: Install Playwright Chromium
+        run: pnpm exec playwright install chromium
+
+      - name: Test frontend
+        run: pnpm test
 
       - name: Lint and format check
         run: pnpm check
