@@ -89,17 +89,6 @@
   color: var(--coral);
 }
 
-.frame {
-  display: flex;
-  gap: 16px;
-  align-items: flex-start;
-}
-
-.grow {
-  flex: 1;
-  min-width: 0;
-}
-
 ::-webkit-scrollbar {
   width: 10px;
   height: 10px;
@@ -112,5 +101,9 @@
 }
 
 ::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-corner {
   background: transparent;
 }

@@ -2,7 +2,6 @@ import { useQuery } from "@tanstack/react-query";
 import { FitAddon } from "@xterm/addon-fit";
 import { Terminal } from "@xterm/xterm";
 import { Button, Empty, Result, Select, Spin, Tooltip } from "antd";
-import "@xterm/xterm/css/xterm.css";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { AppErrorBoundary } from "../../../components/boundaries";
 import {

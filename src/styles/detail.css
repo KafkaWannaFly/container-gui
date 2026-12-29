@@ -286,7 +286,3 @@
   color: var(--ash);
   margin-left: 5px;
 }
-
-::-webkit-scrollbar-corner {
-  background: transparent;
-}

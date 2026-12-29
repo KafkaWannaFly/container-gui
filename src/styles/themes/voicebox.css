@@ -13,7 +13,7 @@ html[data-theme="voicebox"] .card {
   box-shadow: none;
 }
 
-html[data-theme="voicebox"] .ant-btn-primary {
+html[data-theme="voicebox"] .ant-btn-primary:not(:disabled, .ant-btn-disabled) {
   background: var(--lime);
   border-color: var(--lime);
   color: var(--void);

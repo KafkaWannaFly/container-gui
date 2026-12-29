@@ -115,7 +115,7 @@ fm-front:
 fm-back:
 	cargo +nightly fmt --manifest-path src-tauri/Cargo.toml
 
-## Lint frontend (Oxlint) and backend (clippy, warnings as errors) in parallel.
+## Lint frontend (Oxlint, Stylelint) and backend (clippy, warnings as errors) in parallel.
 lint:
 	@$(PAR) lint-front lint-back
 lint-front:

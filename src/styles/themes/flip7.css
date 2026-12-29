@@ -5,7 +5,7 @@ html[data-theme="flip7"] .card {
   box-shadow: 0 4px 20px color-mix(in srgb, var(--lime) 10%, transparent);
 }
 
-html[data-theme="flip7"] .ant-btn {
+html[data-theme="flip7"] .ant-btn:not(.win-btn) {
   border-radius: var(--radius-pill);
 }
 

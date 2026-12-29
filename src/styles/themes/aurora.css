@@ -56,7 +56,7 @@ html[data-theme="aurora"] .card {
   box-shadow: 0 2px 12px rgb(0 0 0 / 22%);
 }
 
-html[data-theme="aurora"] .ant-btn-primary {
+html[data-theme="aurora"] .ant-btn-primary:not(:disabled, .ant-btn-disabled) {
   background: linear-gradient(135deg, var(--lime) 0%, color-mix(in srgb, var(--lime) 70%, var(--teal)) 100%);
   border-color: transparent;
   transition:

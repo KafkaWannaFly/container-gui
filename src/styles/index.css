@@ -6,10 +6,11 @@
 @layer reset, antd, base, features, themes;
 
 @import "antd/dist/reset.css" layer(reset);
+@import "@xterm/xterm/css/xterm.css" layer(reset);
 @import "./icons.css" layer(reset);
 @import "./base.css" layer(base);
-@import "./shell.css" layer(features);
 @import "./shared.css" layer(base);
+@import "./shell.css" layer(features);
 @import "./detail.css" layer(features);
 @import "./logs.css" layer(features);
 @import "./code-views.css" layer(features);
@@ -17,6 +18,7 @@
 @import "./exec.css" layer(features);
 @import "./compose-group.css" layer(features);
 @import "./command-palette.css" layer(features);
+@import "./engine-setup.css" layer(features);
 @import "./kubernetes/workspace.css" layer(features);
 @import "./kubernetes/graph.css" layer(features);
 @import "./kubernetes/tree.css" layer(features);
@@ -35,4 +37,3 @@
 @import "./themes/flip7.css" layer(themes);
 @import "./themes/genesis.css" layer(themes);
 @import "./themes/voicebox.css" layer(themes);
-@import "./engine-setup.css" layer(features);
