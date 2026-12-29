@@ -2,6 +2,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { theme as antdThemeApi } from "antd";
 import { describe, expect, it } from "vitest";
 import {
   DEFAULT_ICON_PACK_ID,
@@ -38,6 +39,30 @@ const SYSTEM_FONTS = new Set([
 
 function splitFamilies(stack: string): string[] {
   return stack.split(",").map((part) => part.trim().replace(/^["']|["']$/g, ""));
+}
+
+function parseHex(hex: string): [number, number, number] {
+  return [
+    Number.parseInt(hex.slice(1, 3), 16),
+    Number.parseInt(hex.slice(3, 5), 16),
+    Number.parseInt(hex.slice(5, 7), 16),
+  ];
+}
+
+function channelLuminance(v: number): number {
+  const c = v / 255;
+  return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+}
+
+function relativeLuminance(hex: string): number {
+  const [r, g, b] = parseHex(hex);
+  return 0.2126 * channelLuminance(r) + 0.7152 * channelLuminance(g) + 0.0722 * channelLuminance(b);
+}
+
+function hexContrast(a: string, b: string): number {
+  const la = relativeLuminance(a);
+  const lb = relativeLuminance(b);
+  return (Math.max(la, lb) + 0.05) / (Math.min(la, lb) + 0.05);
 }
 
 describe("antdTheme", () => {
@@ -96,6 +121,20 @@ describe("antdTheme", () => {
           ).toBe(true);
         }
       }
+    }
+  });
+
+  it("produces high-contrast active/selected item tokens across all themes", () => {
+    for (const appTheme of THEMES) {
+      const tokens = antdThemeApi.getDesignToken(appTheme.antd);
+      expect(
+        hexContrast(tokens.colorText, tokens.controlItemBgActive),
+        `Theme "${appTheme.id}" colorText (${tokens.colorText}) vs controlItemBgActive (${tokens.controlItemBgActive})`,
+      ).toBeGreaterThanOrEqual(4.5);
+      expect(
+        hexContrast(tokens.colorText, tokens.controlItemBgActiveHover),
+        `Theme "${appTheme.id}" colorText (${tokens.colorText}) vs controlItemBgActiveHover (${tokens.controlItemBgActiveHover})`,
+      ).toBeGreaterThanOrEqual(4.5);
     }
   });
 });

@@ -60,10 +60,15 @@ html[data-theme="shopvibe"] .nav-item.active {
   font-weight: 600;
 }
 
-html[data-theme="shopvibe"] .ant-tooltip .ant-tooltip-inner {
+html[data-theme="shopvibe"] .ant-tooltip .ant-tooltip-container {
   background: #171717;
   color: #fff;
   border-radius: var(--radius-lg);
+}
+
+html[data-theme="shopvibe"] .ant-tooltip .kbd {
+  border-color: rgb(255 255 255 / 24%);
+  color: #fff;
 }
 
 html[data-theme="shopvibe"] .ant-tooltip .ant-tooltip-arrow::before {

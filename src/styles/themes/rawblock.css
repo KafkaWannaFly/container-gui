@@ -5,15 +5,32 @@ html[data-theme="rawblock"] .panel,
 html[data-theme="rawblock"] .sheet,
 html[data-theme="rawblock"] .g-dag-node,
 html[data-theme="rawblock"] .kbd,
+html[data-theme="rawblock"] .endpoint-dropup,
+html[data-theme="rawblock"] .cmd-palette-item,
 html[data-theme="rawblock"] .ant-btn:not(.win-btn),
 html[data-theme="rawblock"] .ant-input,
 html[data-theme="rawblock"] .ant-input-affix-wrapper,
-html[data-theme="rawblock"] .ant-select-selector,
+html[data-theme="rawblock"] .ant-input-number,
+html[data-theme="rawblock"] .ant-select,
+html[data-theme="rawblock"] .ant-select-dropdown,
+html[data-theme="rawblock"] .ant-select-item,
+html[data-theme="rawblock"] .ant-select-selection-item,
 html[data-theme="rawblock"] .ant-tag,
-html[data-theme="rawblock"] .ant-modal-content,
+html[data-theme="rawblock"] .ant-modal-container,
+html[data-theme="rawblock"] .ant-popover-container,
+html[data-theme="rawblock"] .ant-drawer-section,
 html[data-theme="rawblock"] .ant-dropdown-menu,
-html[data-theme="rawblock"] .ant-tooltip-inner,
-html[data-theme="rawblock"] .ant-checkbox-inner {
+html[data-theme="rawblock"] .ant-dropdown-menu-item,
+html[data-theme="rawblock"] .ant-dropdown-menu-submenu-title,
+html[data-theme="rawblock"] .ant-tooltip-container,
+html[data-theme="rawblock"] .ant-checkbox-inner,
+html[data-theme="rawblock"] .ant-switch-handle::before,
+html[data-theme="rawblock"] .ant-segmented,
+html[data-theme="rawblock"] .ant-segmented-item,
+html[data-theme="rawblock"] .ant-segmented-thumb,
+html[data-theme="rawblock"] .ant-alert,
+html[data-theme="rawblock"] .ant-message-notice-content,
+html[data-theme="rawblock"] .ant-notification-notice {
   border-radius: 0;
   box-shadow: none;
 }
@@ -48,14 +65,21 @@ html[data-theme="rawblock"] h2,
 html[data-theme="rawblock"] h3,
 html[data-theme="rawblock"] .ant-modal-title,
 html[data-theme="rawblock"] .ant-drawer-title,
-html[data-theme="rawblock"] .ant-result-title,
-html[data-theme="rawblock"] .ant-descriptions-title {
+html[data-theme="rawblock"] .ant-result-title {
   font-weight: 400;
 }
 
-html[data-theme="rawblock"] .section-title {
+/* Keep compact headings in Work Sans so Archivo Black never cramps or faux-bolds at small sizes. */
+html[data-theme="rawblock"] h4 {
+  font-family: var(--font-ui);
+  font-weight: 600;
+}
+
+html[data-theme="rawblock"] .section-title,
+html[data-theme="rawblock"] .ant-descriptions-title {
+  font-family: var(--font-ui);
   color: var(--paper);
-  font-weight: 400;
+  font-weight: 700;
   letter-spacing: 0.08em;
 }
 
@@ -85,43 +109,238 @@ html[data-theme="rawblock"] .ant-btn-primary.ant-btn-dangerous:not(:disabled, .a
   border-color: var(--paper);
 }
 
-html[data-theme="rawblock"] .ant-btn-default:not(.win-btn, :disabled, .ant-btn-disabled) {
+html[data-theme="rawblock"] .ant-btn-default:not(.win-btn, .ant-btn-dangerous, :disabled, .ant-btn-disabled) {
   background: var(--void);
   color: var(--paper);
   border: 2px solid var(--paper);
 }
 
-html[data-theme="rawblock"] .ant-btn-default:not(.win-btn, :disabled, .ant-btn-disabled):hover {
+html[data-theme="rawblock"]
+  .ant-btn-default:not(.win-btn, .ant-btn-dangerous, :disabled, .ant-btn-disabled):hover {
   background: var(--paper);
   color: var(--void);
   border-color: var(--paper);
 }
 
-html[data-theme="rawblock"] .ant-btn-link:not(:disabled, .ant-btn-disabled),
-html[data-theme="rawblock"] .ant-btn-text:not(.win-btn, :disabled, .ant-btn-disabled):hover {
+html[data-theme="rawblock"] .ant-btn-default.ant-btn-dangerous:not(:disabled, .ant-btn-disabled) {
+  background: var(--void);
+  color: var(--coral);
+  border: 2px solid var(--coral);
+}
+
+html[data-theme="rawblock"] .ant-btn-default.ant-btn-dangerous:not(:disabled, .ant-btn-disabled):hover {
+  background: var(--coral);
+  color: var(--void);
+  border-color: var(--coral);
+}
+
+html[data-theme="rawblock"]
+  .ant-btn:not(.win-btn, .ant-btn-text, .ant-btn-link):is(:disabled, .ant-btn-disabled) {
+  background: var(--obsidian);
+  color: var(--ash);
+  border: 2px solid var(--graphite);
+}
+
+html[data-theme="rawblock"] .ant-btn-link:not(.ant-btn-dangerous, :disabled, .ant-btn-disabled),
+html[data-theme="rawblock"]
+  .ant-btn-text:not(.win-btn, .ant-btn-dangerous, :disabled, .ant-btn-disabled):hover {
   color: var(--teal);
   background: transparent;
   text-decoration: underline;
 }
 
+html[data-theme="rawblock"] .ant-btn-text.ant-btn-dangerous:not(:disabled, .ant-btn-disabled):hover {
+  color: var(--coral);
+  background: transparent;
+  text-decoration: underline;
+}
+
 html[data-theme="rawblock"] .ant-input,
-html[data-theme="rawblock"] .ant-input-affix-wrapper {
-  background: var(--obsidian);
-  border: 2px solid var(--paper);
+html[data-theme="rawblock"] .ant-input-affix-wrapper,
+html[data-theme="rawblock"] .ant-input-number,
+html[data-theme="rawblock"] .ant-select {
   font-family: var(--font-mono);
 }
 
-html[data-theme="rawblock"] .ant-input:hover,
-html[data-theme="rawblock"] .ant-input-affix-wrapper:hover {
+html[data-theme="rawblock"] .ant-input-outlined,
+html[data-theme="rawblock"] .ant-input-number-outlined,
+html[data-theme="rawblock"] .ant-select.ant-select-outlined {
+  background: var(--obsidian);
+  border: 2px solid var(--paper);
+}
+
+html[data-theme="rawblock"] .ant-input-outlined:hover,
+html[data-theme="rawblock"] .ant-input-number-outlined:hover,
+html[data-theme="rawblock"] .ant-select.ant-select-outlined:not(.ant-select-disabled):hover {
   background: #e8e8e8;
   border-color: var(--paper);
 }
 
-html[data-theme="rawblock"] .ant-input:focus,
-html[data-theme="rawblock"] .ant-input-affix-wrapper-focused {
+html[data-theme="rawblock"] .ant-input-outlined:focus,
+html[data-theme="rawblock"] .ant-input-outlined.ant-input-affix-wrapper-focused,
+html[data-theme="rawblock"] .ant-input-number-outlined.ant-input-number-focused,
+html[data-theme="rawblock"] .ant-select.ant-select-outlined.ant-select-focused,
+html[data-theme="rawblock"] .ant-select.ant-select-outlined.ant-select-open {
   border-color: var(--paper);
   outline: 2px solid var(--paper);
   outline-offset: -2px;
+}
+
+html[data-theme="rawblock"] .ant-input-outlined.ant-input-status-error,
+html[data-theme="rawblock"] .ant-input-outlined.ant-input-status-error:hover,
+html[data-theme="rawblock"] .ant-input-outlined.ant-input-status-error:focus,
+html[data-theme="rawblock"] .ant-input-outlined.ant-input-status-error.ant-input-affix-wrapper-focused {
+  border-color: var(--coral);
+  outline-color: var(--coral);
+}
+
+/* Elevated popups, dropdowns, modals, and drawers get crisp borders instead of soft shadows. */
+html[data-theme="rawblock"] .ant-dropdown-menu,
+html[data-theme="rawblock"] .endpoint-dropup,
+html[data-theme="rawblock"] .ant-select-dropdown,
+html[data-theme="rawblock"] .ant-popover-container,
+html[data-theme="rawblock"] .ant-message-notice-content,
+html[data-theme="rawblock"] .ant-notification-notice {
+  background: var(--void);
+  border: 2px solid var(--paper);
+}
+
+html[data-theme="rawblock"] .endpoint-dropup > .ant-dropdown-menu {
+  border: 0;
+  background: transparent;
+}
+
+html[data-theme="rawblock"] .endpoint-dropup-header {
+  border-bottom: 2px solid var(--paper);
+}
+
+html[data-theme="rawblock"] .ant-modal-container {
+  background: var(--void);
+  border: 3px solid var(--paper);
+}
+
+html[data-theme="rawblock"] .ant-drawer-section {
+  background: var(--void);
+  border-left: 3px solid var(--paper);
+}
+
+html[data-theme="rawblock"] .ant-dropdown-menu-item,
+html[data-theme="rawblock"] .ant-dropdown-menu-submenu-title {
+  color: var(--paper);
+}
+
+html[data-theme="rawblock"]
+  .ant-dropdown-menu-item:not(.ant-dropdown-menu-item-disabled, .ant-dropdown-menu-item-selected):hover,
+html[data-theme="rawblock"]
+  .ant-dropdown-menu-item-active:not(.ant-dropdown-menu-item-disabled, .ant-dropdown-menu-item-selected),
+html[data-theme="rawblock"] .ant-dropdown-menu-submenu-title:hover {
+  background: var(--obsidian);
+  color: var(--paper);
+}
+
+html[data-theme="rawblock"] .ant-dropdown-menu-item-selected,
+html[data-theme="rawblock"] .ant-dropdown-menu-item-selected:hover,
+html[data-theme="rawblock"] .ant-dropdown-menu-item-selected.ant-dropdown-menu-item-active {
+  --fog: var(--obsidian);
+  --ash: var(--graphite);
+  --mist: var(--void);
+  --bone: var(--void);
+
+  background: var(--paper);
+  color: var(--void);
+  font-weight: 700;
+}
+
+html[data-theme="rawblock"] .ant-dropdown-menu-item-selected .ant-dropdown-menu-item-icon {
+  color: var(--void);
+}
+
+html[data-theme="rawblock"] .ant-dropdown-menu-item-danger:not(.ant-dropdown-menu-item-disabled) {
+  color: var(--coral);
+}
+
+html[data-theme="rawblock"] .ant-dropdown-menu-item-danger:not(.ant-dropdown-menu-item-disabled):hover,
+html[data-theme="rawblock"]
+  .ant-dropdown-menu-item-danger.ant-dropdown-menu-item-active:not(.ant-dropdown-menu-item-disabled) {
+  background: var(--coral);
+  color: var(--void);
+}
+
+html[data-theme="rawblock"] .ant-dropdown-menu-item-disabled,
+html[data-theme="rawblock"] .ant-dropdown-menu-item-disabled:hover {
+  color: var(--ash);
+  background: transparent;
+}
+
+html[data-theme="rawblock"] .ant-dropdown-menu-item-divider {
+  background: var(--paper);
+}
+
+html[data-theme="rawblock"] .ant-select-item-option:not(.ant-select-item-option-disabled) {
+  color: var(--paper);
+}
+
+html[data-theme="rawblock"]
+  .ant-select-item-option-active:not(.ant-select-item-option-disabled, .ant-select-item-option-selected) {
+  background: var(--obsidian);
+  color: var(--paper);
+}
+
+html[data-theme="rawblock"] .ant-select-item-option-selected:not(.ant-select-item-option-disabled),
+html[data-theme="rawblock"]
+  .ant-select-item-option-selected.ant-select-item-option-active:not(.ant-select-item-option-disabled) {
+  --fog: var(--obsidian);
+  --ash: var(--graphite);
+  --mist: var(--void);
+  --bone: var(--void);
+
+  background: var(--paper);
+  color: var(--void);
+  font-weight: 700;
+}
+
+html[data-theme="rawblock"]
+  .ant-select-item-option-selected:not(.ant-select-item-option-disabled)
+  .ant-select-item-option-state {
+  color: var(--void);
+}
+
+html[data-theme="rawblock"] .ant-segmented {
+  background: var(--obsidian);
+  border: 2px solid var(--paper);
+  padding: 2px;
+}
+
+html[data-theme="rawblock"] .ant-segmented-item {
+  color: var(--paper);
+}
+
+html[data-theme="rawblock"] .ant-segmented-item-selected,
+html[data-theme="rawblock"] .ant-segmented-thumb {
+  background: var(--paper);
+  color: var(--void);
+}
+
+html[data-theme="rawblock"] .ant-checkbox-inner {
+  border: 2px solid var(--paper);
+}
+
+html[data-theme="rawblock"] .ant-switch {
+  border-radius: 0;
+  box-shadow: inset 0 0 0 2px var(--paper);
+  background: var(--void);
+}
+
+html[data-theme="rawblock"] .ant-switch:not(.ant-switch-checked) .ant-switch-handle::before {
+  background: var(--paper);
+}
+
+html[data-theme="rawblock"] .ant-switch.ant-switch-checked {
+  background: var(--paper);
+}
+
+html[data-theme="rawblock"] .ant-alert {
+  border-width: 2px;
 }
 
 html[data-theme="rawblock"] .nav-item {
@@ -143,7 +362,7 @@ html[data-theme="rawblock"] .nav-item.active {
   font-weight: 700;
 }
 
-html[data-theme="rawblock"] .ant-tooltip .ant-tooltip-inner {
+html[data-theme="rawblock"] .ant-tooltip .ant-tooltip-container {
   background: var(--paper);
   color: var(--void);
   font-family: var(--font-mono);
@@ -151,4 +370,10 @@ html[data-theme="rawblock"] .ant-tooltip .ant-tooltip-inner {
 
 html[data-theme="rawblock"] .ant-tooltip .ant-tooltip-arrow::before {
   background: var(--paper);
+}
+
+html[data-theme="rawblock"] .ant-tooltip .kbd {
+  border-color: var(--smoke);
+  color: var(--void);
+  background: color-mix(in srgb, var(--void) 12%, transparent);
 }

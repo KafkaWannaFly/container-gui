@@ -331,7 +331,7 @@ const rawblockPalette: ThemePalette = {
   teal: "#0000ff",
   violet: "#0000ff",
   lav: "#ff0000",
-  amber: "#ffa500",
+  amber: "#b35900",
 };
 
 /**
