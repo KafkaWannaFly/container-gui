@@ -8,6 +8,12 @@ import { icons as lucide } from "@iconify-json/lucide";
 import { icons as materialIconTheme } from "@iconify-json/material-icon-theme";
 import { icons as streamlineColor } from "@iconify-json/streamline-color";
 import { icons as vscodeIcons } from "@iconify-json/vscode-icons";
+import { icons as withiconsAnime } from "@iconify-json/withicons-anime";
+import { icons as withiconsGlass } from "@iconify-json/withicons-glass";
+import { icons as withiconsGothic } from "@iconify-json/withicons-gothic";
+import { icons as withiconsPastel } from "@iconify-json/withicons-pastel";
+import { icons as withiconsSoft3d } from "@iconify-json/withicons-soft3d";
+import { icons as withiconsSticker } from "@iconify-json/withicons-sticker";
 import type { IconifyJSON } from "@iconify/types";
 import react from "@vitejs/plugin-react";
 import { defineConfig, type Plugin } from "vite";
@@ -26,6 +32,12 @@ const SETS: Record<string, IconifyJSON> = {
   "fluent-color": fluentColor,
   "icon-park": iconPark,
   "streamline-color": streamlineColor,
+  "withicons-soft3d": withiconsSoft3d,
+  "withicons-sticker": withiconsSticker,
+  "withicons-anime": withiconsAnime,
+  "withicons-glass": withiconsGlass,
+  "withicons-gothic": withiconsGothic,
+  "withicons-pastel": withiconsPastel,
 };
 
 const PACK_PREFIXES: Record<string, readonly string[]> = {
@@ -36,6 +48,12 @@ const PACK_PREFIXES: Record<string, readonly string[]> = {
   "icon-park": ["icon-park"],
   "streamline-color": ["streamline-color", "icon-park"],
   lucide: ["lucide"],
+  "withicons-soft3d": ["withicons-soft3d", "codicon"],
+  "withicons-sticker": ["withicons-sticker", "codicon"],
+  "withicons-anime": ["withicons-anime", "codicon"],
+  "withicons-glass": ["withicons-glass", "codicon"],
+  "withicons-gothic": ["withicons-gothic", "codicon"],
+  "withicons-pastel": ["withicons-pastel", "codicon"],
 };
 
 const CATPPUCCIN_MOCHA_COLORS: Record<string, string> = {
@@ -71,7 +89,7 @@ function iconifyOfflinePlugin(): Plugin {
       const source = fs.readFileSync("src/components/icons.tsx", "utf8");
       const byPrefix = new Map<string, Set<string>>();
       const re =
-        /\b(lucide|vscode-icons|codicon|catppuccin|material-icon-theme|fluent-color|icon-park|streamline-color):([a-z0-9-]+)\b/g;
+        /\b(lucide|vscode-icons|codicon|catppuccin|material-icon-theme|fluent-color|icon-park|streamline-color|withicons-soft3d|withicons-sticker|withicons-anime|withicons-glass|withicons-gothic|withicons-pastel):([a-z0-9-]+)\b/g;
       for (const match of source.matchAll(re)) {
         const [, prefix, name] = match;
         if (!allowedPrefixes.includes(prefix)) continue;

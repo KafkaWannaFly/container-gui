@@ -83,6 +83,12 @@ export const ICON_PACK_IDS = [
   "icon-park",
   "streamline-color",
   "lucide",
+  "withicons-soft3d",
+  "withicons-sticker",
+  "withicons-anime",
+  "withicons-glass",
+  "withicons-gothic",
+  "withicons-pastel",
 ] as const;
 export const IconPackIdSchema = z.enum(ICON_PACK_IDS);
 export type IconPackId = z.infer<typeof IconPackIdSchema>;

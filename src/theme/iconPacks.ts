@@ -44,6 +44,42 @@ export const ICON_PACKS: readonly IconPack[] = (
       description: "Clean, consistent 2px stroke vector icons",
       keywords: "lucide stroke monochrome",
     },
+    {
+      id: "withicons-soft3d",
+      name: "With Icons Soft 3D",
+      description: "Soft, inflated 3D multicolor icons",
+      keywords: "withicons soft 3d multicolor",
+    },
+    {
+      id: "withicons-sticker",
+      name: "With Icons Sticker",
+      description: "Sticker-style multicolor icons",
+      keywords: "withicons sticker multicolor",
+    },
+    {
+      id: "withicons-anime",
+      name: "With Icons Anime",
+      description: "Anime-style multicolor icons",
+      keywords: "withicons anime multicolor",
+    },
+    {
+      id: "withicons-glass",
+      name: "With Icons Glass",
+      description: "Translucent glass-style multicolor icons",
+      keywords: "withicons glass translucent multicolor",
+    },
+    {
+      id: "withicons-gothic",
+      name: "With Icons Gothic",
+      description: "Gothic-style multicolor icons",
+      keywords: "withicons gothic multicolor",
+    },
+    {
+      id: "withicons-pastel",
+      name: "With Icons Pastel",
+      description: "Soft pastel multicolor icons",
+      keywords: "withicons pastel multicolor",
+    },
   ] satisfies IconPack[]
 ).toSorted((a, b) => a.name.localeCompare(b.name));
 
