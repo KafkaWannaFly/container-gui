@@ -1,6 +1,11 @@
 import { buildAntdTheme } from "../buildAntdTheme";
 import type { AppTheme, ThemePalette } from "../types";
 
+const BE_VIETNAM_PRO = '"Be Vietnam Pro", system-ui, -apple-system, sans-serif';
+const JETBRAINS_MONO = '"JetBrains Mono", ui-monospace, monospace';
+const SPACE_MONO = '"Space Mono", ui-monospace, monospace';
+const ARCHIVO_BLACK = '"Archivo Black", Impact, "Arial Black", sans-serif';
+
 const continuousCommercePalette: ThemePalette = {
   void: "#f3f5f7",
   carbon: "#ffffff",
@@ -31,6 +36,11 @@ export const continuousCommerceTheme: AppTheme = {
   description: "Trustworthy retail workspace with warm orange & slate navy",
   mode: "light",
   palette: continuousCommercePalette,
+  fonts: {
+    display: BE_VIETNAM_PRO,
+    ui: BE_VIETNAM_PRO,
+    mono: JETBRAINS_MONO,
+  },
   swatches: ["#ff9900", "#232f3e", "#00a8e1"],
   antd: buildAntdTheme("light", continuousCommercePalette, {
     primaryText: "#232f3e",
@@ -70,6 +80,11 @@ export const flatDesignTheme: AppTheme = {
   description: "Clean corporate geometry with solid semantic colors",
   mode: "light",
   palette: flatDesignPalette,
+  fonts: {
+    display: '"Lato", system-ui, -apple-system, sans-serif',
+    ui: '"Lato", system-ui, -apple-system, sans-serif',
+    mono: JETBRAINS_MONO,
+  },
   swatches: ["#007bff", "#28a745", "#ffc107"],
   antd: buildAntdTheme("light", flatDesignPalette, {
     primaryText: "#ffffff",
@@ -109,6 +124,11 @@ export const swissMinimalTheme: AppTheme = {
   description: "Objective mathematical grid with sharp edges & warm paper",
   mode: "light",
   palette: swissMinimalPalette,
+  fonts: {
+    display: BE_VIETNAM_PRO,
+    ui: BE_VIETNAM_PRO,
+    mono: JETBRAINS_MONO,
+  },
   swatches: ["#141413", "#f5f1e8", "#b38b6d"],
   antd: buildAntdTheme("light", swissMinimalPalette, {
     primaryText: "#ffffff",
@@ -148,6 +168,11 @@ export const origamiTheme: AppTheme = {
   description: "Folded paper geometry with coral, sky fold & sage accents",
   mode: "light",
   palette: origamiPalette,
+  fonts: {
+    display: '"Poppins", system-ui, -apple-system, sans-serif',
+    ui: '"Poppins", system-ui, -apple-system, sans-serif',
+    mono: JETBRAINS_MONO,
+  },
   swatches: ["#ff6b6b", "#87ceeb", "#a8d5ba"],
   antd: buildAntdTheme("light", origamiPalette, {
     primaryText: "#ffffff",
@@ -187,6 +212,11 @@ export const flip7Theme: AppTheme = {
   description: "Retro-playful card game palette with teal, gold & coral",
   mode: "light",
   palette: flip7Palette,
+  fonts: {
+    display: BE_VIETNAM_PRO,
+    ui: BE_VIETNAM_PRO,
+    mono: '"Paper Mono", ui-monospace, monospace',
+  },
   swatches: ["#2ba8a2", "#ffd23f", "#ef6c4a"],
   antd: buildAntdTheme("light", flip7Palette, {
     primaryText: "#ffffff",
@@ -226,6 +256,11 @@ export const genesisTheme: AppTheme = {
   description: "Editorial precision gallery surfaces with indigo highlights",
   mode: "light",
   palette: genesisPalette,
+  fonts: {
+    display: '"General Sans", "DM Sans", system-ui, sans-serif',
+    ui: '"DM Sans", system-ui, -apple-system, sans-serif',
+    mono: JETBRAINS_MONO,
+  },
   swatches: ["#6366f1", "#0a0a0a", "#20970b"],
   antd: buildAntdTheme("light", genesisPalette, {
     primaryText: "#ffffff",
@@ -265,6 +300,11 @@ export const voiceboxTheme: AppTheme = {
   description: "High-contrast magazine editorial with stark black & red accents",
   mode: "light",
   palette: voiceboxPalette,
+  fonts: {
+    display: ARCHIVO_BLACK,
+    ui: '"Work Sans", -apple-system, "Segoe UI", Helvetica, sans-serif',
+    mono: '"Space Mono", "Courier New", Consolas, monospace',
+  },
   swatches: ["#0a0a0a", "#ef4444", "#fafafa"],
   antd: buildAntdTheme("light", voiceboxPalette, {
     primaryText: "#fafafa",
@@ -304,6 +344,11 @@ export const rawblockTheme: AppTheme = {
   description: "Unapologetic black-on-white brutalism with thick borders & sharp corners",
   mode: "light",
   palette: rawblockPalette,
+  fonts: {
+    display: ARCHIVO_BLACK,
+    ui: '"Work Sans", system-ui, -apple-system, sans-serif',
+    mono: SPACE_MONO,
+  },
   swatches: ["#000000", "#ffffff", "#0000ff"],
   antd: buildAntdTheme("light", rawblockPalette, {
     primaryText: "#ffffff",
@@ -343,6 +388,11 @@ export const shopvibeTheme: AppTheme = {
   description: "Energetic storefront palette with fuchsia CTAs, cyan & sunny yellow",
   mode: "light",
   palette: shopvibePalette,
+  fonts: {
+    display: '"Poppins", system-ui, -apple-system, sans-serif',
+    ui: '"Nunito", system-ui, -apple-system, sans-serif',
+    mono: SPACE_MONO,
+  },
   swatches: ["#d946ef", "#22d3ee", "#facc15"],
   antd: buildAntdTheme("light", shopvibePalette, {
     primaryText: "#ffffff",

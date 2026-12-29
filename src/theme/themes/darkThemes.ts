@@ -1,6 +1,9 @@
 import { buildAntdTheme } from "../buildAntdTheme";
 import type { AppTheme, ThemePalette } from "../types";
 
+const BE_VIETNAM_PRO = '"Be Vietnam Pro", system-ui, -apple-system, sans-serif';
+const JETBRAINS_MONO = '"JetBrains Mono", ui-monospace, monospace';
+
 const linearPalette: ThemePalette = {
   void: "#08090a",
   carbon: "#0f1011",
@@ -31,6 +34,13 @@ export const linearTheme: AppTheme = {
   description: "Midnight precision instrument",
   mode: "dark",
   palette: linearPalette,
+  fonts: {
+    display: '"Inter", system-ui, -apple-system, sans-serif',
+    ui: '"Inter", system-ui, -apple-system, sans-serif',
+    mono: JETBRAINS_MONO,
+    uiFeatures: '"cv01" 1, "ss03" 1, "zero" 1',
+    monoFeatures: '"cv01" 1, "ss03" 1',
+  },
   swatches: ["#08090a", "#e4f222", "#d0d6e0"],
   antd: buildAntdTheme("dark", linearPalette),
 };
@@ -65,6 +75,11 @@ export const auroraTheme: AppTheme = {
   description: "Northern Lights mesh gradients & electric accents",
   mode: "dark",
   palette: auroraPalette,
+  fonts: {
+    display: BE_VIETNAM_PRO,
+    ui: BE_VIETNAM_PRO,
+    mono: JETBRAINS_MONO,
+  },
   swatches: ["#0080ff", "#ff1493", "#00ffff"],
   antd: buildAntdTheme("dark", auroraPalette, {
     primaryText: "#ffffff",
@@ -104,6 +119,11 @@ export const highPerformanceTheme: AppTheme = {
   description: "Server silicon telemetry with performance red & electric blue",
   mode: "dark",
   palette: highPerformancePalette,
+  fonts: {
+    display: '"Roboto", system-ui, -apple-system, sans-serif',
+    ui: '"Roboto", system-ui, -apple-system, sans-serif',
+    mono: JETBRAINS_MONO,
+  },
   swatches: ["#ed1c24", "#00bfff", "#c0c0c0"],
   antd: buildAntdTheme("dark", highPerformancePalette, {
     primaryText: "#ffffff",
@@ -143,6 +163,11 @@ export const immersiveEntertainmentTheme: AppTheme = {
   description: "Cinematic dark theater with streaming red & gold highlights",
   mode: "dark",
   palette: immersiveEntertainmentPalette,
+  fonts: {
+    display: BE_VIETNAM_PRO,
+    ui: BE_VIETNAM_PRO,
+    mono: JETBRAINS_MONO,
+  },
   swatches: ["#e50914", "#ffd700", "#800080"],
   antd: buildAntdTheme("dark", immersiveEntertainmentPalette, {
     primaryText: "#ffffff",
@@ -182,6 +207,11 @@ export const liquidGlassTheme: AppTheme = {
   description: "Translucent refractive glass with iridescent highlights",
   mode: "dark",
   palette: liquidGlassPalette,
+  fonts: {
+    display: BE_VIETNAM_PRO,
+    ui: BE_VIETNAM_PRO,
+    mono: JETBRAINS_MONO,
+  },
   swatches: ["#0066ff", "#38bdf8", "#c084fc"],
   antd: buildAntdTheme("dark", liquidGlassPalette, {
     primaryText: "#ffffff",
@@ -221,6 +251,11 @@ export const memphisTheme: AppTheme = {
   description: "1980s postmodern geometry with bold pastel-neon contrasts",
   mode: "dark",
   palette: memphisPalette,
+  fonts: {
+    display: BE_VIETNAM_PRO,
+    ui: BE_VIETNAM_PRO,
+    mono: JETBRAINS_MONO,
+  },
   swatches: ["#ff71ce", "#ffce5c", "#86ccca"],
   antd: buildAntdTheme("dark", memphisPalette, {
     primaryText: "#18192c",
@@ -260,6 +295,11 @@ export const greenDeckTheme: AppTheme = {
   description: "Dark-first concert surfaces with electric green accents",
   mode: "dark",
   palette: greenDeckPalette,
+  fonts: {
+    display: '"DM Sans", system-ui, -apple-system, sans-serif',
+    ui: '"DM Sans", system-ui, -apple-system, sans-serif',
+    mono: JETBRAINS_MONO,
+  },
   swatches: ["#1db954", "#121212", "#ffffff"],
   antd: buildAntdTheme("dark", greenDeckPalette, {
     primaryText: "#ffffff",

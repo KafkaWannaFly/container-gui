@@ -69,3 +69,9 @@ html[data-theme="shopvibe"] .ant-tooltip .ant-tooltip-inner {
 html[data-theme="shopvibe"] .ant-tooltip .ant-tooltip-arrow::before {
   background: #171717;
 }
+
+html[data-theme="shopvibe"] .detail-title,
+html[data-theme="shopvibe"] .metric .v {
+  font-weight: 700;
+  letter-spacing: 0.01em;
+}

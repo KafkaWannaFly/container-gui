@@ -52,6 +52,7 @@ export {
   type AppTheme,
   type IconPack,
   type IconPackId,
+  type ThemeFonts,
   type ThemeId,
   type ThemePalette,
 } from "./types";

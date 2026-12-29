@@ -17,6 +17,11 @@ export default function ThemeEffects() {
     for (const [key, value] of Object.entries(theme.palette)) {
       root.style.setProperty(`--${key}`, value);
     }
+    root.style.setProperty("--font-display", theme.fonts.display);
+    root.style.setProperty("--font-ui", theme.fonts.ui);
+    root.style.setProperty("--font-mono", theme.fonts.mono);
+    root.style.setProperty("--font-ui-features", theme.fonts.uiFeatures ?? "normal");
+    root.style.setProperty("--font-mono-features", theme.fonts.monoFeatures ?? "normal");
   }, [theme]);
 
   useLayoutEffect(() => {

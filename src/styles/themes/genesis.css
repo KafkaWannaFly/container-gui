@@ -28,3 +28,9 @@ html[data-theme="genesis"] .nav-item.active {
   border-color: color-mix(in srgb, var(--lime) 35%, transparent);
   background: color-mix(in srgb, var(--lime) 8%, transparent);
 }
+
+html[data-theme="genesis"] .detail-title,
+html[data-theme="genesis"] .metric .v {
+  font-weight: 600;
+  letter-spacing: -0.03em;
+}

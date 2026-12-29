@@ -58,6 +58,7 @@
 }
 
 .metric .v {
+  font-family: var(--font-display);
   font-size: 24px;
   font-weight: 510;
   color: var(--paper);
@@ -65,6 +66,7 @@
 }
 
 .metric .v small {
+  font-family: var(--font-ui);
   font-size: var(--text-md);
   color: var(--ash);
   font-weight: 400;
@@ -72,6 +74,7 @@
 }
 
 .section-title {
+  font-family: var(--font-display);
   font-size: var(--text-md);
   color: var(--fog);
   text-transform: uppercase;

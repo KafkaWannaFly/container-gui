@@ -24,8 +24,11 @@
   --text-xs: 11px;
   --text-sm: 12px;
   --text-md: 13px;
-  --font-ui: "Be Vietnam Pro", system-ui, -apple-system, sans-serif;
-  --font-mono: "Paper Mono", ui-monospace, monospace;
+  --font-display: "Inter", system-ui, -apple-system, sans-serif;
+  --font-ui: "Inter", system-ui, -apple-system, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, monospace;
+  --font-ui-features: "cv01" 1, "ss03" 1, "zero" 1;
+  --font-mono-features: "cv01" 1, "ss03" 1;
   --ctp-text: var(--bone);
   --ctp-lavender: #b4befe;
   --ctp-blue: #89b4fa;
@@ -73,8 +76,20 @@ body {
   background: var(--void);
   color: var(--mist);
   font-family: var(--font-ui);
+  font-feature-settings: var(--font-ui-features);
   -webkit-font-smoothing: antialiased;
   font-size: 14px;
+}
+
+h1,
+h2,
+h3,
+h4,
+.ant-modal-title,
+.ant-drawer-title,
+.ant-result-title,
+.ant-descriptions-title {
+  font-family: var(--font-display);
 }
 
 .ant-btn-primary .anticon svg [stroke]:not([stroke="none"]) {
@@ -92,6 +107,7 @@ body {
 
 .mono {
   font-family: var(--font-mono);
+  font-feature-settings: var(--font-mono-features);
   font-size: var(--text-md);
   letter-spacing: -0.013em;
 }

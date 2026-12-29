@@ -49,6 +49,7 @@
   display: flex;
   align-items: center;
   gap: 10px;
+  font-family: var(--font-display);
   font-size: 20px;
   font-weight: 510;
   color: var(--paper);
@@ -131,6 +132,7 @@
   font-size: 15px;
   color: var(--bone);
   font-family: var(--font-mono);
+  font-feature-settings: var(--font-mono-features);
   letter-spacing: -0.013em;
 }
 
@@ -215,6 +217,7 @@
   overflow: auto;
   color: var(--mist);
   font-family: var(--font-mono);
+  font-feature-settings: var(--font-mono-features);
   font-size: var(--text-sm);
   line-height: 1.75;
   letter-spacing: -0.013em;

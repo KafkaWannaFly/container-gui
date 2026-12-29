@@ -35,3 +35,22 @@ html[data-theme="voicebox"] .nav-item.active {
   font-weight: 700;
   border-bottom: 3px solid var(--coral);
 }
+
+html[data-theme="voicebox"] .detail-title,
+html[data-theme="voicebox"] .metric .v,
+html[data-theme="voicebox"] h1,
+html[data-theme="voicebox"] h2,
+html[data-theme="voicebox"] h3,
+html[data-theme="voicebox"] .ant-modal-title,
+html[data-theme="voicebox"] .ant-drawer-title,
+html[data-theme="voicebox"] .ant-result-title,
+html[data-theme="voicebox"] .ant-descriptions-title {
+  font-weight: 400;
+  letter-spacing: -0.01em;
+}
+
+html[data-theme="voicebox"] .section-title {
+  font-family: var(--font-ui);
+  font-weight: 700;
+  letter-spacing: 0.1em;
+}

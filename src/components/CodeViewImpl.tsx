@@ -203,7 +203,11 @@ const MODES: Record<string, StreamParser<unknown>> = {
 
 const baseEditorStyle = {
   "&": { backgroundColor: "var(--void)", fontSize: "12px", height: "100%" },
-  ".cm-scroller": { fontFamily: "var(--font-mono)", lineHeight: "1.75" },
+  ".cm-scroller": {
+    fontFamily: "var(--font-mono)",
+    fontFeatureSettings: "var(--font-mono-features)",
+    lineHeight: "1.75",
+  },
   ".cm-gutters": { backgroundColor: "var(--void)", borderRight: "none", color: "var(--smoke)" },
   ".cm-activeLine, .cm-activeLineGutter": { backgroundColor: "transparent" },
   "&.cm-focused": { outline: "none" },

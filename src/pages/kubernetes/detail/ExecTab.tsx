@@ -78,6 +78,8 @@ function ExecTabInner({ detail, cluster, onCopy, onOpenTab, initialContainer }: 
   const theme = useAppearanceStore((state) => getTheme(state.themeId));
   const termTheme = useMemo(() => buildTermTheme(theme.palette), [theme.palette]);
   const termThemeRef = useRef(termTheme);
+  const termFont = theme.fonts.mono;
+  const termFontRef = useRef(termFont);
 
   const { cheatsheet: showSheet, setExec } = useExecPreferences();
   const search = useSearch();
@@ -87,6 +89,7 @@ function ExecTabInner({ detail, cluster, onCopy, onOpenTab, initialContainer }: 
 
   const hostRef = useRef<HTMLDivElement>(null);
   const termRef = useRef<Terminal | null>(null);
+  const fitRef = useRef<FitAddon | null>(null);
   const execRef = useRef<ExecSession | null>(null);
 
   const podInfo = useMemo(() => {
@@ -164,7 +167,7 @@ function ExecTabInner({ detail, cluster, onCopy, onOpenTab, initialContainer }: 
 
     const term = new Terminal({
       theme: termThemeRef.current,
-      fontFamily: '"Paper Mono", ui-monospace, monospace',
+      fontFamily: termFontRef.current,
       fontSize: 12,
       lineHeight: 1.25,
       cursorBlink: true,
@@ -175,6 +178,7 @@ function ExecTabInner({ detail, cluster, onCopy, onOpenTab, initialContainer }: 
     term.open(host);
     fit.fit();
     termRef.current = term;
+    fitRef.current = fit;
 
     const exec = startKubeExec(
       {
@@ -215,6 +219,7 @@ function ExecTabInner({ detail, cluster, onCopy, onOpenTab, initialContainer }: 
       exec.close();
       term.dispose();
       termRef.current = null;
+      fitRef.current = null;
       execRef.current = null;
     };
   }, [
@@ -236,6 +241,23 @@ function ExecTabInner({ detail, cluster, onCopy, onOpenTab, initialContainer }: 
       termRef.current.options.theme = termTheme;
     }
   }, [termTheme]);
+
+  useEffect(() => {
+    termFontRef.current = termFont;
+    if (!termRef.current) return;
+    let cancelled = false;
+    const apply = () => {
+      if (cancelled || !termRef.current) return;
+      termRef.current.options.fontFamily = termFont;
+      fitRef.current?.fit();
+    };
+    apply();
+    // Re-measure once the newly selected theme's webfont finishes loading.
+    void document.fonts?.load(`12px ${termFont}`).then(apply, () => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [termFont]);
 
   const disconnect = () => {
     execRef.current?.close();

@@ -31,6 +31,7 @@ export function buildAntdTheme(
       borderRadius: radius,
       borderRadiusLG: radiusLG,
       fontFamily: "var(--font-ui)",
+      fontFamilyCode: "var(--font-mono)",
       fontSize: 13,
       controlHeight: 32,
       controlHeightSM: 26,

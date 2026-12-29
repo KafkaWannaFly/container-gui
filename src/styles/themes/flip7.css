@@ -34,3 +34,9 @@ html[data-theme="flip7"] .nav-item.active {
   );
   box-shadow: 0 2px 10px color-mix(in srgb, var(--lime) 14%, transparent);
 }
+
+html[data-theme="flip7"] .detail-title,
+html[data-theme="flip7"] .metric .v {
+  font-weight: 800;
+  letter-spacing: 0.02em;
+}
