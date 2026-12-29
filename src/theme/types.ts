@@ -35,6 +35,9 @@ export const THEME_IDS = [
   "flip7",
   "genesis",
   "voicebox",
+  "green-deck",
+  "rawblock",
+  "shopvibe",
 ] as const;
 export const ThemeIdSchema = z.enum(THEME_IDS);
 export type ThemeId = z.infer<typeof ThemeIdSchema>;

@@ -1,0 +1,95 @@
+/* ---------- Green Deck (prototypes/green-deck.md) ---------- */
+html[data-theme="green-deck"] .side {
+  background: #000;
+  border-right-color: var(--obsidian);
+}
+
+html[data-theme="green-deck"] .statusbar {
+  background: var(--carbon);
+  border-top-color: var(--obsidian);
+  box-shadow: 0 -8px 24px rgb(0 0 0 / 50%);
+}
+
+html[data-theme="green-deck"] .card {
+  background: var(--carbon);
+  border-color: transparent;
+  border-radius: var(--radius-lg);
+  transition: background-color 0.2s ease;
+}
+
+html[data-theme="green-deck"] .card.metric:hover {
+  background: var(--obsidian);
+}
+
+html[data-theme="green-deck"] .ant-btn:not(.win-btn) {
+  border-radius: var(--radius-pill);
+}
+
+/* Joined buttons, such as Input.Search's, keep their inner edges square. */
+html[data-theme="green-deck"] .ant-btn.ant-btn-compact-item:not(.ant-btn-compact-first-item) {
+  border-start-start-radius: 0;
+  border-end-start-radius: 0;
+}
+
+html[data-theme="green-deck"] .ant-btn.ant-btn-compact-item:not(.ant-btn-compact-last-item) {
+  border-start-end-radius: 0;
+  border-end-end-radius: 0;
+}
+
+html[data-theme="green-deck"] .ant-btn-default:not(.win-btn, :disabled, .ant-btn-disabled) {
+  border-color: var(--ash);
+  color: var(--paper);
+}
+
+html[data-theme="green-deck"] .ant-btn-default:not(.win-btn, :disabled, .ant-btn-disabled):hover {
+  border-color: var(--paper);
+  color: var(--paper);
+}
+
+html[data-theme="green-deck"] .ant-btn-primary:not(:disabled, .ant-btn-disabled) {
+  letter-spacing: 0.04em;
+  transition:
+    transform 0.16s ease,
+    background-color 0.16s ease;
+}
+
+html[data-theme="green-deck"] .ant-btn-primary:not(:disabled, .ant-btn-disabled):hover {
+  background: #1ed760;
+  border-color: #1ed760;
+  transform: scale(1.03);
+}
+
+html[data-theme="green-deck"] .ant-input,
+html[data-theme="green-deck"] .ant-input-affix-wrapper {
+  background: var(--obsidian);
+  border-color: transparent;
+}
+
+html[data-theme="green-deck"] .ant-input:focus,
+html[data-theme="green-deck"] .ant-input-affix-wrapper-focused {
+  border-color: var(--paper);
+}
+
+html[data-theme="green-deck"] .nav-item {
+  color: var(--fog);
+  font-weight: 600;
+  border-radius: var(--radius-sm);
+}
+
+html[data-theme="green-deck"] .nav-item:hover {
+  color: var(--paper);
+  background: var(--carbon);
+}
+
+html[data-theme="green-deck"] .nav-item.active {
+  color: var(--paper);
+  background: var(--obsidian);
+  border-color: transparent;
+  border-left: 3px solid var(--lime);
+  font-weight: 700;
+}
+
+html[data-theme="green-deck"] .section-title {
+  letter-spacing: 0.1em;
+  font-weight: 700;
+}

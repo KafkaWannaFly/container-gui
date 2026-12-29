@@ -229,3 +229,42 @@ export const memphisTheme: AppTheme = {
     buttonWeight: 600,
   }),
 };
+
+const greenDeckPalette: ThemePalette = {
+  void: "#121212",
+  carbon: "#181818",
+  obsidian: "#282828",
+  graphite: "#333333",
+  smoke: "#535353",
+  ash: "#727272",
+  fog: "#a7a7a7",
+  mist: "#d9d9d9",
+  bone: "#f2f2f2",
+  paper: "#ffffff",
+  lime: "#1db954",
+  green: "#1db954",
+  coral: "#e22134",
+  teal: "#26b7d4",
+  violet: "#509bf5",
+  lav: "#b49bc8",
+  amber: "#f59b23",
+};
+
+/**
+ * Green Deck theme (prototypes/green-deck.md:
+ * Spotify Green #1DB954, Hover #1ED760, Void Black #121212, Surface #181818, pill buttons).
+ */
+export const greenDeckTheme: AppTheme = {
+  id: "green-deck",
+  name: "Green Deck",
+  description: "Dark-first concert surfaces with electric green accents",
+  mode: "dark",
+  palette: greenDeckPalette,
+  swatches: ["#1db954", "#121212", "#ffffff"],
+  antd: buildAntdTheme("dark", greenDeckPalette, {
+    primaryText: "#ffffff",
+    buttonRadius: 4,
+    cardRadius: 8,
+    buttonWeight: 700,
+  }),
+};

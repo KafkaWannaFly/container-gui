@@ -37,3 +37,6 @@
 @import "./themes/flip7.css" layer(themes);
 @import "./themes/genesis.css" layer(themes);
 @import "./themes/voicebox.css" layer(themes);
+@import "./themes/green-deck.css" layer(themes);
+@import "./themes/rawblock.css" layer(themes);
+@import "./themes/shopvibe.css" layer(themes);

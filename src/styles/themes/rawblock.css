@@ -1,0 +1,141 @@
+/* ---------- RawBlock (prototypes/rawblock.md) ---------- */
+html[data-theme="rawblock"] .card,
+html[data-theme="rawblock"] .nav-item,
+html[data-theme="rawblock"] .panel,
+html[data-theme="rawblock"] .sheet,
+html[data-theme="rawblock"] .g-dag-node,
+html[data-theme="rawblock"] .kbd,
+html[data-theme="rawblock"] .ant-btn:not(.win-btn),
+html[data-theme="rawblock"] .ant-input,
+html[data-theme="rawblock"] .ant-input-affix-wrapper,
+html[data-theme="rawblock"] .ant-select-selector,
+html[data-theme="rawblock"] .ant-tag,
+html[data-theme="rawblock"] .ant-modal-content,
+html[data-theme="rawblock"] .ant-dropdown-menu,
+html[data-theme="rawblock"] .ant-tooltip-inner,
+html[data-theme="rawblock"] .ant-checkbox-inner {
+  border-radius: 0;
+  box-shadow: none;
+}
+
+html[data-theme="rawblock"] .topbar {
+  background: var(--void);
+  backdrop-filter: none;
+  border-bottom: 3px solid var(--paper);
+}
+
+html[data-theme="rawblock"] .side {
+  border-right: 3px solid var(--paper);
+}
+
+html[data-theme="rawblock"] .statusbar {
+  border-top: 3px solid var(--paper);
+}
+
+html[data-theme="rawblock"] .card {
+  background: var(--void);
+  border: 3px solid var(--paper);
+}
+
+html[data-theme="rawblock"] .panel {
+  border: 2px solid var(--paper);
+}
+
+html[data-theme="rawblock"] .section-title {
+  color: var(--paper);
+  font-weight: 700;
+  letter-spacing: 0.08em;
+}
+
+html[data-theme="rawblock"] .ant-btn-primary:not(:disabled, .ant-btn-disabled) {
+  background: var(--paper);
+  color: var(--void);
+  border: 2px solid var(--paper);
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
+
+html[data-theme="rawblock"] .ant-btn-primary:not(:disabled, .ant-btn-disabled):hover {
+  background: var(--void);
+  color: var(--paper);
+  border-color: var(--paper);
+}
+
+html[data-theme="rawblock"] .ant-btn-primary.ant-btn-dangerous:not(:disabled, .ant-btn-disabled) {
+  background: var(--coral);
+  color: var(--void);
+  border-color: var(--paper);
+}
+
+html[data-theme="rawblock"] .ant-btn-primary.ant-btn-dangerous:not(:disabled, .ant-btn-disabled):hover {
+  background: var(--paper);
+  color: var(--coral);
+  border-color: var(--paper);
+}
+
+html[data-theme="rawblock"] .ant-btn-default:not(.win-btn, :disabled, .ant-btn-disabled) {
+  background: var(--void);
+  color: var(--paper);
+  border: 2px solid var(--paper);
+}
+
+html[data-theme="rawblock"] .ant-btn-default:not(.win-btn, :disabled, .ant-btn-disabled):hover {
+  background: var(--paper);
+  color: var(--void);
+  border-color: var(--paper);
+}
+
+html[data-theme="rawblock"] .ant-btn-link:not(:disabled, .ant-btn-disabled),
+html[data-theme="rawblock"] .ant-btn-text:not(.win-btn, :disabled, .ant-btn-disabled):hover {
+  color: var(--teal);
+  background: transparent;
+  text-decoration: underline;
+}
+
+html[data-theme="rawblock"] .ant-input,
+html[data-theme="rawblock"] .ant-input-affix-wrapper {
+  background: var(--obsidian);
+  border: 2px solid var(--paper);
+}
+
+html[data-theme="rawblock"] .ant-input:hover,
+html[data-theme="rawblock"] .ant-input-affix-wrapper:hover {
+  background: #e8e8e8;
+  border-color: var(--paper);
+}
+
+html[data-theme="rawblock"] .ant-input:focus,
+html[data-theme="rawblock"] .ant-input-affix-wrapper-focused {
+  border-color: var(--paper);
+  outline: 2px solid var(--paper);
+  outline-offset: -2px;
+}
+
+html[data-theme="rawblock"] .nav-item {
+  color: var(--paper);
+  border: 2px solid transparent;
+}
+
+html[data-theme="rawblock"] .nav-item:hover {
+  background: var(--obsidian);
+  text-decoration: underline;
+}
+
+html[data-theme="rawblock"] .nav-item.active {
+  --lime: var(--void);
+
+  background: var(--paper);
+  color: var(--void);
+  border-color: var(--paper);
+  font-weight: 700;
+}
+
+html[data-theme="rawblock"] .ant-tooltip .ant-tooltip-inner {
+  background: var(--paper);
+  color: var(--void);
+  font-family: var(--font-mono);
+}
+
+html[data-theme="rawblock"] .ant-tooltip .ant-tooltip-arrow::before {
+  background: var(--paper);
+}

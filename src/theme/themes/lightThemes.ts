@@ -273,3 +273,81 @@ export const voiceboxTheme: AppTheme = {
     buttonWeight: 700,
   }),
 };
+
+const rawblockPalette: ThemePalette = {
+  void: "#ffffff",
+  carbon: "#ffffff",
+  obsidian: "#f0f0f0",
+  graphite: "#cccccc",
+  smoke: "#888888",
+  ash: "#666666",
+  fog: "#333333",
+  mist: "#000000",
+  bone: "#000000",
+  paper: "#000000",
+  lime: "#000000",
+  green: "#008000",
+  coral: "#ff0000",
+  teal: "#0000ff",
+  violet: "#0000ff",
+  lav: "#ff0000",
+  amber: "#ffa500",
+};
+
+/**
+ * RawBlock Design System theme (prototypes/rawblock.md:
+ * Black #000000, White #FFFFFF, Hyperlink Blue #0000FF, thick borders, 0px corners).
+ */
+export const rawblockTheme: AppTheme = {
+  id: "rawblock",
+  name: "RawBlock",
+  description: "Unapologetic black-on-white brutalism with thick borders & sharp corners",
+  mode: "light",
+  palette: rawblockPalette,
+  swatches: ["#000000", "#ffffff", "#0000ff"],
+  antd: buildAntdTheme("light", rawblockPalette, {
+    primaryText: "#ffffff",
+    buttonRadius: 0,
+    cardRadius: 0,
+    buttonWeight: 700,
+  }),
+};
+
+const shopvibePalette: ThemePalette = {
+  void: "#fafafa",
+  carbon: "#ffffff",
+  obsidian: "#f5f5f5",
+  graphite: "#e5e5e5",
+  smoke: "#d4d4d4",
+  ash: "#737373",
+  fog: "#525252",
+  mist: "#171717",
+  bone: "#171717",
+  paper: "#0a0a0a",
+  lime: "#d946ef",
+  green: "#22c55e",
+  coral: "#ef4444",
+  teal: "#06b6d4",
+  violet: "#3b82f6",
+  lav: "#c026d3",
+  amber: "#f59e0b",
+};
+
+/**
+ * ShopVibe theme (prototypes/shopvibe.md:
+ * Fuchsia #D946EF, Cyan #22D3EE, Yellow #FACC15, Surface #FFFFFF, Background #FAFAFA).
+ */
+export const shopvibeTheme: AppTheme = {
+  id: "shopvibe",
+  name: "ShopVibe",
+  description: "Energetic storefront palette with fuchsia CTAs, cyan & sunny yellow",
+  mode: "light",
+  palette: shopvibePalette,
+  swatches: ["#d946ef", "#22d3ee", "#facc15"],
+  antd: buildAntdTheme("light", shopvibePalette, {
+    primaryText: "#ffffff",
+    buttonRadius: 12,
+    cardRadius: 16,
+    buttonWeight: 700,
+  }),
+};
