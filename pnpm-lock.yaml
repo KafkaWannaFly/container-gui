@@ -312,6 +312,24 @@ importers:
       '@iconify-json/vscode-icons':
         specifier: ^1.2.110
         version: 1.2.110
+      '@iconify-json/withicons-anime':
+        specifier: ^1.2.2
+        version: 1.2.2
+      '@iconify-json/withicons-glass':
+        specifier: ^1.2.1
+        version: 1.2.1
+      '@iconify-json/withicons-gothic':
+        specifier: ^1.2.2
+        version: 1.2.2
+      '@iconify-json/withicons-pastel':
+        specifier: ^1.2.1
+        version: 1.2.1
+      '@iconify-json/withicons-soft3d':
+        specifier: ^1.2.1
+        version: 1.2.1
+      '@iconify-json/withicons-sticker':
+        specifier: ^1.2.1
+        version: 1.2.1
       '@iconify/types':
         specifier: ^2.0.0
         version: 2.0.0
@@ -577,6 +595,24 @@ packages:
 
   '@iconify-json/vscode-icons@1.2.110':
     resolution: {integrity: sha512-OIrmMV61qFckgFIuJbnH+EQ3PR2+wWeiaP/2A7TDlEFccaOMl31ZPdVOJCqGsusEc8fnzAg3pSSxXkGeJp4ZCA==}
+
+  '@iconify-json/withicons-anime@1.2.2':
+    resolution: {integrity: sha512-RuUocfh+7BmzaQNG55TQGmBqXfsyqjgGFfmmtEDB7MGpb2e9xcC6len16NRICAVwbbU3Ri5UWontHML8r3ZT3A==}
+
+  '@iconify-json/withicons-glass@1.2.1':
+    resolution: {integrity: sha512-5lFGcAcgZvuln1iLzJ7FvmAlJEjIFW6MCobVu6PsiXNl/grSajqIvewAMb2zdHSI2BylJ1QeNgBiuO1/CQTUAw==}
+
+  '@iconify-json/withicons-gothic@1.2.2':
+    resolution: {integrity: sha512-FhbMhJeNAVTdu/tx8e8W9klpwOQYaWKotFxVj7V3OyRQJPWXKq8/+yQFwN9U4yoaIJ95PnHm2+Y1jAosEdrxYw==}
+
+  '@iconify-json/withicons-pastel@1.2.1':
+    resolution: {integrity: sha512-42Hz6cvoilY8MqMYRwAJtNWkr6srI5jbGkEws7wT5Z4cf+HVTTgidjomkhFNIcFgSE0hLoMEzz37h8+3Blk5eQ==}
+
+  '@iconify-json/withicons-soft3d@1.2.1':
+    resolution: {integrity: sha512-p1F+cv0Ds8wDr9UcCjRpSq1sArXu21Xgz4xCPqwA3NKGp4m/XsxU7qdygMctIqcPJkKK4gJ/m8hcqgPyrnJFww==}
+
+  '@iconify-json/withicons-sticker@1.2.1':
+    resolution: {integrity: sha512-jxYQKqldSWk6Zafrr0kvOt4vqG/e+cHenuvdt5s06+HsoA/DF79e1q8F8rif4GA0NKdcnVi/sxmOkrRslZ19Dw==}
 
   '@iconify/react@6.0.5':
     resolution: {integrity: sha512-0NVoAnrV5d+yx0uDZysI7cJp8/7WItJOz0TUZknKosgNNVsGF+WLChhWrosxyCKWa8LfWrq7eXJZSUT95LKKMA==}
@@ -2842,6 +2878,30 @@ snapshots:
       '@iconify/types': 2.0.0
 
   '@iconify-json/vscode-icons@1.2.110':
+    dependencies:
+      '@iconify/types': 2.0.0
+
+  '@iconify-json/withicons-anime@1.2.2':
+    dependencies:
+      '@iconify/types': 2.0.0
+
+  '@iconify-json/withicons-glass@1.2.1':
+    dependencies:
+      '@iconify/types': 2.0.0
+
+  '@iconify-json/withicons-gothic@1.2.2':
+    dependencies:
+      '@iconify/types': 2.0.0
+
+  '@iconify-json/withicons-pastel@1.2.1':
+    dependencies:
+      '@iconify/types': 2.0.0
+
+  '@iconify-json/withicons-soft3d@1.2.1':
+    dependencies:
+      '@iconify/types': 2.0.0
+
+  '@iconify-json/withicons-sticker@1.2.1':
     dependencies:
       '@iconify/types': 2.0.0
 

@@ -41,3 +41,39 @@ declare module "virtual:iconify-pack/lucide" {
   const collections: IconifyJSON[];
   export default collections;
 }
+
+declare module "virtual:iconify-pack/withicons-soft3d" {
+  import type { IconifyJSON } from "@iconify/types";
+  const collections: IconifyJSON[];
+  export default collections;
+}
+
+declare module "virtual:iconify-pack/withicons-sticker" {
+  import type { IconifyJSON } from "@iconify/types";
+  const collections: IconifyJSON[];
+  export default collections;
+}
+
+declare module "virtual:iconify-pack/withicons-anime" {
+  import type { IconifyJSON } from "@iconify/types";
+  const collections: IconifyJSON[];
+  export default collections;
+}
+
+declare module "virtual:iconify-pack/withicons-glass" {
+  import type { IconifyJSON } from "@iconify/types";
+  const collections: IconifyJSON[];
+  export default collections;
+}
+
+declare module "virtual:iconify-pack/withicons-gothic" {
+  import type { IconifyJSON } from "@iconify/types";
+  const collections: IconifyJSON[];
+  export default collections;
+}
+
+declare module "virtual:iconify-pack/withicons-pastel" {
+  import type { IconifyJSON } from "@iconify/types";
+  const collections: IconifyJSON[];
+  export default collections;
+}
