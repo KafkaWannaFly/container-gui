@@ -1,8 +1,8 @@
 # Container GUI
 
 A fast, native desktop app for managing Docker containers, Compose projects,
-images, and volumes. Built with [Tauri 2](https://tauri.app), React, and
-[Ant Design](https://ant.design).
+images, volumes, and Kubernetes workloads. Built with [Tauri 2](https://tauri.app),
+React, and [Ant Design](https://ant.design).
 
 ![Containers](assets/containers.png)
 
@@ -32,7 +32,7 @@ images, and volumes. Built with [Tauri 2](https://tauri.app), React, and
 - Images grouped by repository, with tag count, size, and the containers using each one.
 - A colored dot shows usage: green if a running container uses the image, amber if
   only stopped containers do, grey if unused.
-- Pull, tag, delete, view layer history, and prune dangling images.
+- Pull, tag, delete, view layer history, and prune unused images.
 
 ![Images](assets/images.png)
 
@@ -49,6 +49,19 @@ images, and volumes. Built with [Tauri 2](https://tauri.app), React, and
 
 ![Volumes](assets/volumes.png)
 
+### Kubernetes
+
+- Choose a cluster context from the status bar and a namespace from the filter to see
+  its workloads as a relationship graph: Ingress → Service → Deployment, StatefulSet,
+  DaemonSet, or Job → Pod, with ConfigMaps, Secrets, and PVCs alongside. The object tree
+  beside the graph lists the same objects.
+- Pod readiness, restart counts, and pending or failing workloads are visible at a glance.
+- Object pages have tabs for the overview, YAML, logs, events, and exec into a container.
+  You can also scale or delete an object from there.
+- The page reads your kubeconfig and lists every context it finds.
+
+![Kubernetes](assets/kubernetes.png)
+
 ## Install
 
 Download the Windows installer from the
@@ -57,7 +70,7 @@ You need a running Docker Engine, such as Docker Desktop.
 
 Once installed, the app checks GitHub Releases for a newer version at startup
 and can install it in place; you can also check manually under
-**Preferences → About**.
+**Settings → About**.
 
 ## Development
 
