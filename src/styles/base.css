@@ -1,0 +1,201 @@
+:root {
+  --void: #08090a;
+  --carbon: #0f1011;
+  --obsidian: #161718;
+  --graphite: #23252a;
+  --smoke: #383b3f;
+  --ash: #62666d;
+  --fog: #8a8f98;
+  --mist: #d0d6e0;
+  --bone: #e5e5e6;
+  --paper: #fff;
+  --lime: #e4f222;
+  --green: #27a644;
+  --coral: #eb5757;
+  --teal: #02b8cc;
+  --violet: #6366f1;
+  --lav: #8b5cf6;
+  --amber: #d9a441;
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --radius-lg: 8px;
+  --radius-xl: 12px;
+  --radius-pill: 999px;
+  --text-xs: 11px;
+  --text-sm: 12px;
+  --text-md: 13px;
+  --font-display: "Inter", system-ui, -apple-system, sans-serif;
+  --font-ui: "Inter", system-ui, -apple-system, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, monospace;
+  --font-ui-features: "cv01" 1, "ss03" 1, "zero" 1;
+  --font-mono-features: "cv01" 1, "ss03" 1;
+  --ctp-text: var(--bone);
+  --ctp-lavender: #b4befe;
+  --ctp-blue: #89b4fa;
+  --ctp-sapphire: #74c7ec;
+  --ctp-sky: #89dceb;
+  --ctp-teal: #94e2d5;
+  --ctp-green: #a6e3a1;
+  --ctp-yellow: #f9e2af;
+  --ctp-peach: #fab387;
+  --ctp-maroon: #eba0ac;
+  --ctp-red: #f38ba8;
+  --ctp-mauve: #cba6f7;
+  --ctp-pink: #f5c2e7;
+}
+
+html[style*="color-scheme: light"] {
+  --ctp-text: var(--bone);
+  --ctp-lavender: #7287fd;
+  --ctp-blue: #1e66f5;
+  --ctp-sapphire: #209fb5;
+  --ctp-sky: #04a5e5;
+  --ctp-teal: #179299;
+  --ctp-green: #40a02b;
+  --ctp-yellow: #df8e1d;
+  --ctp-peach: #fe640b;
+  --ctp-maroon: #e64553;
+  --ctp-red: #d20f39;
+  --ctp-mauve: #8839ef;
+  --ctp-pink: #ea76cb;
+}
+
+html,
+body,
+#root {
+  margin: 0;
+  height: 100%;
+  overflow: hidden;
+}
+
+html {
+  background: var(--void);
+}
+
+body {
+  background: var(--void);
+  color: var(--mist);
+  font-family: var(--font-ui);
+  font-feature-settings: var(--font-ui-features);
+  -webkit-font-smoothing: antialiased;
+  font-size: 14px;
+}
+
+h1,
+h2,
+h3,
+h4,
+.ant-modal-title,
+.ant-drawer-title,
+.ant-result-title,
+.ant-descriptions-title {
+  font-family: var(--font-display);
+}
+
+.ant-btn-primary .anticon svg [stroke]:not([stroke="none"]) {
+  stroke: currentcolor;
+}
+
+.ant-btn-primary .anticon svg [fill]:not([fill="none"]) {
+  fill: currentcolor;
+}
+
+/* Repeats reset.css, which antd's layer outranks. */
+.ant-modal[tabindex="-1"]:focus {
+  outline: none;
+}
+
+.mono {
+  font-family: var(--font-mono);
+  font-feature-settings: var(--font-mono-features);
+  font-size: var(--text-md);
+  letter-spacing: -0.013em;
+}
+
+.kbd {
+  display: inline-flex;
+  align-items: center;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--graphite);
+  background: color-mix(in srgb, var(--paper) 4%, transparent);
+  color: var(--ash);
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  line-height: 1;
+  letter-spacing: -0.02em;
+  white-space: nowrap;
+  user-select: none;
+  pointer-events: none;
+}
+
+.ant-input-affix-wrapper-focused .kbd {
+  display: none;
+}
+
+.ant-tooltip .kbd {
+  border-color: var(--smoke);
+  color: var(--bone);
+}
+
+.search-suffix {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.search-toggles {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.search-toggle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 18px;
+  min-width: 20px;
+  padding: 0 3px;
+  border-radius: 3px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--ash);
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  line-height: 1;
+  letter-spacing: -0.02em;
+  cursor: pointer;
+  user-select: none;
+  transition:
+    color 0.12s ease,
+    background-color 0.12s ease,
+    border-color 0.12s ease;
+}
+
+.search-toggle:hover {
+  color: var(--mist);
+  background: color-mix(in srgb, var(--paper) 6%, transparent);
+}
+
+.search-toggle.on {
+  color: var(--lime);
+  background: color-mix(in srgb, var(--lime) 14%, transparent);
+  border-color: color-mix(in srgb, var(--lime) 35%, transparent);
+}
+
+.search-whole-word {
+  display: inline-block;
+  padding: 0 1px 1px;
+  line-height: 1;
+  border-bottom: 1.5px solid currentcolor;
+}
+
+.dim {
+  color: var(--ash);
+}
+
+.muted {
+  color: var(--fog);
+}

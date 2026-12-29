@@ -364,8 +364,8 @@ export default function RelationshipsTab({ detail, onNavigateObject }: KubeDetai
                     onClick={() => onNavigateObject(n.peer.kind, navNamespace(n.peer), n.peer.name)}
                   >
                     <KubeKindIcon kind={n.peer.kind} size={15} color={kindColor(n.peer.kind)} />
-                    <span className="nm mono">{n.peer.name}</span>
-                    <span className="sub">
+                    <span className="nm mono truncate">{n.peer.name}</span>
+                    <span className="sub truncate">
                       {n.edge.mechanism
                         ? `${FAMILY_OUTGOING[n.edge.family]}: ${n.edge.mechanism}`
                         : kindLabel(n.peer.kind)}
@@ -385,8 +385,8 @@ export default function RelationshipsTab({ detail, onNavigateObject }: KubeDetai
                 }}
               >
                 <KubeKindIcon kind={centerPeer.kind} size={15} color={kindColor(centerPeer.kind)} />
-                <span className="nm mono">{centerPeer.name}</span>
-                <span className="sub">
+                <span className="nm mono truncate">{centerPeer.name}</span>
+                <span className="sub truncate">
                   {kindLabel(centerPeer.kind)}
                   {centerPeer.namespace ? ` · ${centerPeer.namespace}` : " · cluster"}
                 </span>
@@ -407,8 +407,8 @@ export default function RelationshipsTab({ detail, onNavigateObject }: KubeDetai
                     onClick={() => onNavigateObject(n.peer.kind, navNamespace(n.peer), n.peer.name)}
                   >
                     <KubeKindIcon kind={n.peer.kind} size={15} color={kindColor(n.peer.kind)} />
-                    <span className="nm mono">{n.peer.name}</span>
-                    <span className="sub">
+                    <span className="nm mono truncate">{n.peer.name}</span>
+                    <span className="sub truncate">
                       {n.edge.mechanism
                         ? `${FAMILY_OUTGOING[n.edge.family]}: ${n.edge.mechanism}`
                         : kindLabel(n.peer.kind)}

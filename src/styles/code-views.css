@@ -1,0 +1,20 @@
+/* ---------- code views (CodeMirror) ---------- */
+.df-view {
+  height: calc(100vh - 330px);
+  min-height: 360px;
+  overflow: hidden;
+}
+
+.ins-cell {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  max-width: 100%;
+}
+
+.note {
+  font-size: var(--text-sm);
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}

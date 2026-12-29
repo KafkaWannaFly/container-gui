@@ -1,0 +1,82 @@
+/* ---------- ShopVibe (prototypes/shopvibe.md) ---------- */
+html[data-theme="shopvibe"] .card {
+  border-radius: 16px;
+  border-color: var(--graphite);
+  box-shadow:
+    0 4px 6px rgb(0 0 0 / 7%),
+    0 2px 4px rgb(0 0 0 / 5%);
+  transition:
+    border-color 0.2s ease,
+    box-shadow 0.2s ease;
+}
+
+html[data-theme="shopvibe"] .card:hover {
+  border-color: var(--smoke);
+  box-shadow:
+    0 14px 32px color-mix(in srgb, var(--lime) 12%, transparent),
+    0 6px 12px rgb(0 0 0 / 6%);
+}
+
+html[data-theme="shopvibe"] .ant-btn:not(.win-btn) {
+  border-radius: var(--radius-pill);
+}
+
+/* Joined buttons, such as Input.Search's, keep their inner edges square. */
+html[data-theme="shopvibe"] .ant-btn.ant-btn-compact-item:not(.ant-btn-compact-first-item) {
+  border-start-start-radius: 0;
+  border-end-start-radius: 0;
+}
+
+html[data-theme="shopvibe"] .ant-btn.ant-btn-compact-item:not(.ant-btn-compact-last-item) {
+  border-start-end-radius: 0;
+  border-end-end-radius: 0;
+}
+
+html[data-theme="shopvibe"] .ant-btn-primary:not(:disabled, .ant-btn-disabled):hover {
+  background: #c026d3;
+  border-color: #c026d3;
+  box-shadow: 0 4px 14px color-mix(in srgb, var(--lime) 30%, transparent);
+}
+
+html[data-theme="shopvibe"] .ant-btn-primary:not(:disabled, .ant-btn-disabled):active {
+  background: #a21caf;
+  border-color: #a21caf;
+}
+
+html[data-theme="shopvibe"] .ant-input:focus,
+html[data-theme="shopvibe"] .ant-input-affix-wrapper-focused {
+  border-color: var(--lime);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--lime) 15%, transparent);
+}
+
+html[data-theme="shopvibe"] .nav-item {
+  border-radius: var(--radius-xl);
+}
+
+html[data-theme="shopvibe"] .nav-item.active {
+  background: #fdf4ff;
+  color: var(--lime);
+  border-color: color-mix(in srgb, var(--lime) 30%, transparent);
+  font-weight: 600;
+}
+
+html[data-theme="shopvibe"] .ant-tooltip .ant-tooltip-container {
+  background: #171717;
+  color: #fff;
+  border-radius: var(--radius-lg);
+}
+
+html[data-theme="shopvibe"] .ant-tooltip .kbd {
+  border-color: rgb(255 255 255 / 24%);
+  color: #fff;
+}
+
+html[data-theme="shopvibe"] .ant-tooltip .ant-tooltip-arrow::before {
+  background: #171717;
+}
+
+html[data-theme="shopvibe"] .detail-title,
+html[data-theme="shopvibe"] .metric .v {
+  font-weight: 700;
+  letter-spacing: 0.01em;
+}

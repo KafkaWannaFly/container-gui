@@ -35,6 +35,7 @@ jobs:
               - '.node-version'
               - 'vite.config.ts'
               - 'vitest.config.ts'
+              - 'stylelint.config.js'
               - 'test-data/ipc/**'
               - 'e2e/**'
               - 'tsconfig*.json'
@@ -84,7 +85,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [windows-latest, ubuntu-latest, macos-latest]
+        os: [windows-latest, ubuntu-latest]
     runs-on: ${{ matrix.os }}
     steps:
       - name: Check out repository

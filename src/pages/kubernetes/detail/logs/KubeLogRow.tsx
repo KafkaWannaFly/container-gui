@@ -41,7 +41,7 @@ export function KubeLogRow({
       {withTag ? (
         <button
           type="button"
-          className="g-tag"
+          className="g-tag truncate"
           style={{ color, borderColor: color }}
           title={`${line.sourceLabel} — click to show only this`}
           onClick={() => opts.onSolo(line.sourceKey)}

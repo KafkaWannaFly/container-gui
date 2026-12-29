@@ -1,0 +1,27 @@
+/* ---------- Entretenimento Imersivo (prototypes/Estilo de Entretenimento Imersivo.md) ---------- */
+html[data-theme="immersive-entertainment"] .app-shell {
+  position: relative;
+  isolation: isolate;
+}
+
+html[data-theme="immersive-entertainment"] .app-shell::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background:
+    radial-gradient(50% 45% at 50% 0%, color-mix(in srgb, var(--lime) 14%, transparent), transparent 72%),
+    radial-gradient(40% 40% at 85% 85%, color-mix(in srgb, var(--violet) 12%, transparent), transparent 70%);
+}
+
+html[data-theme="immersive-entertainment"] .card {
+  border-radius: var(--radius-lg);
+  box-shadow: 0 4px 20px rgb(0 0 0 / 40%);
+}
+
+html[data-theme="immersive-entertainment"] .nav-item.active {
+  font-weight: 500;
+  border-color: color-mix(in srgb, var(--lime) 45%, transparent);
+  background: linear-gradient(90deg, color-mix(in srgb, var(--lime) 18%, transparent), transparent);
+}

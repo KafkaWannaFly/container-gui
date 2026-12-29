@@ -1,3 +1,8 @@
+/// <reference types="node" />
+import { existsSync, readFileSync } from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import { theme as antdThemeApi } from "antd";
 import { describe, expect, it } from "vitest";
 import {
   DEFAULT_ICON_PACK_ID,
@@ -10,6 +15,55 @@ import {
   THEME_IDS,
   THEMES,
 } from "./antdTheme";
+
+const SYSTEM_FONTS = new Set([
+  "-apple-system",
+  "Arial",
+  "Arial Black",
+  "BlinkMacSystemFont",
+  "Consolas",
+  "Courier New",
+  "Geneva",
+  "Helvetica",
+  "Helvetica Neue",
+  "Impact",
+  "Microsoft YaHei",
+  "monospace",
+  "PingFang SC",
+  "sans-serif",
+  "Segoe UI",
+  "system-ui",
+  "ui-monospace",
+  "Verdana",
+]);
+
+function splitFamilies(stack: string): string[] {
+  return stack.split(",").map((part) => part.trim().replace(/^["']|["']$/g, ""));
+}
+
+function parseHex(hex: string): [number, number, number] {
+  return [
+    Number.parseInt(hex.slice(1, 3), 16),
+    Number.parseInt(hex.slice(3, 5), 16),
+    Number.parseInt(hex.slice(5, 7), 16),
+  ];
+}
+
+function channelLuminance(v: number): number {
+  const c = v / 255;
+  return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+}
+
+function relativeLuminance(hex: string): number {
+  const [r, g, b] = parseHex(hex);
+  return 0.2126 * channelLuminance(r) + 0.7152 * channelLuminance(g) + 0.0722 * channelLuminance(b);
+}
+
+function hexContrast(a: string, b: string): number {
+  const la = relativeLuminance(a);
+  const lb = relativeLuminance(b);
+  return (Math.max(la, lb) + 0.05) / (Math.min(la, lb) + 0.05);
+}
 
 describe("antdTheme", () => {
   it("registers every theme id in THEMES sorted by name", () => {
@@ -32,5 +86,55 @@ describe("antdTheme", () => {
       expect(getIconPack(id).id).toBe(id);
     }
     expect(getIconPack(DEFAULT_ICON_PACK_ID).id).toBe(DEFAULT_ICON_PACK_ID);
+  });
+
+  it("declares display, ui, and mono fonts backed by bundled webfonts", () => {
+    const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
+    const fontsDir = path.join(repoRoot, "public", "fonts");
+    const fontsCss = readFileSync(path.join(fontsDir, "fonts.css"), "utf8");
+
+    const declaredFamilies = new Set(
+      [...fontsCss.matchAll(/font-family:\s*["']([^"']+)["']/g)].map((match) => match[1] ?? ""),
+    );
+
+    for (const match of fontsCss.matchAll(/url\(([^)]+)\)/g)) {
+      const file = (match[1] ?? "").trim().replace(/^["']|["']$/g, "");
+      expect(existsSync(path.join(fontsDir, file)), `Missing font asset: ${file}`).toBe(true);
+    }
+
+    for (const theme of THEMES) {
+      expect(theme.antd.token?.fontFamily).toBe("var(--font-ui)");
+      expect(theme.antd.token?.fontFamilyCode).toBe("var(--font-mono)");
+
+      for (const role of [theme.fonts.display, theme.fonts.ui, theme.fonts.mono]) {
+        const families = splitFamilies(role);
+        expect(families.length, `Empty font stack in theme "${theme.id}"`).toBeGreaterThan(0);
+        expect(
+          declaredFamilies.has(families[0] ?? ""),
+          `Theme "${theme.id}" primary font "${families[0]}" must be declared in public/fonts/fonts.css`,
+        ).toBe(true);
+        for (const family of families) {
+          if (SYSTEM_FONTS.has(family)) continue;
+          expect(
+            declaredFamilies.has(family),
+            `Theme "${theme.id}" references "${family}" which is not declared in public/fonts/fonts.css`,
+          ).toBe(true);
+        }
+      }
+    }
+  });
+
+  it("produces high-contrast active/selected item tokens across all themes", () => {
+    for (const appTheme of THEMES) {
+      const tokens = antdThemeApi.getDesignToken(appTheme.antd);
+      expect(
+        hexContrast(tokens.colorText, tokens.controlItemBgActive),
+        `Theme "${appTheme.id}" colorText (${tokens.colorText}) vs controlItemBgActive (${tokens.controlItemBgActive})`,
+      ).toBeGreaterThanOrEqual(4.5);
+      expect(
+        hexContrast(tokens.colorText, tokens.controlItemBgActiveHover),
+        `Theme "${appTheme.id}" colorText (${tokens.colorText}) vs controlItemBgActiveHover (${tokens.controlItemBgActiveHover})`,
+      ).toBeGreaterThanOrEqual(4.5);
+    }
   });
 });

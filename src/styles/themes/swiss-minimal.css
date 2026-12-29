@@ -1,0 +1,13 @@
+/* ---------- Minimalism & Swiss Style (prototypes/Minimalism & Swiss Style.md) ---------- */
+html[data-theme="swiss-minimal"] .card,
+html[data-theme="swiss-minimal"] .nav-item,
+html[data-theme="swiss-minimal"] .panel,
+html[data-theme="swiss-minimal"] .sheet,
+html[data-theme="swiss-minimal"] .g-dag-node {
+  border-radius: 0;
+}
+
+html[data-theme="swiss-minimal"] .nav-item.active {
+  font-weight: 500;
+  border-left: 3px solid var(--paper);
+}

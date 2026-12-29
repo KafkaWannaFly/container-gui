@@ -21,6 +21,19 @@ export interface ThemePalette {
   amber: string;
 }
 
+export interface ThemeFonts {
+  /** Headings, detail titles, section headers, and display numerals. */
+  display: string;
+  /** Body copy and general UI controls. */
+  ui: string;
+  /** Code, logs, terminal, keyboard hints, and technical metadata. */
+  mono: string;
+  /** Optional OpenType feature settings for body/UI text. */
+  uiFeatures?: string;
+  /** Optional OpenType feature settings for monospace text. */
+  monoFeatures?: string;
+}
+
 export const THEME_IDS = [
   "linear",
   "aurora",
@@ -35,6 +48,9 @@ export const THEME_IDS = [
   "flip7",
   "genesis",
   "voicebox",
+  "green-deck",
+  "rawblock",
+  "shopvibe",
 ] as const;
 export const ThemeIdSchema = z.enum(THEME_IDS);
 export type ThemeId = z.infer<typeof ThemeIdSchema>;
@@ -46,6 +62,7 @@ export interface AppTheme {
   description: string;
   mode: "dark" | "light";
   palette: ThemePalette;
+  fonts: ThemeFonts;
   /** Swatch colors shown in the theme picker. */
   swatches: [string, string, string];
   antd: ThemeConfig;

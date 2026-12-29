@@ -54,7 +54,7 @@ export default function StatusBar({
           >
             <button
               type="button"
-              className="mono statusbar-endpoint statusbar-endpoint-switch"
+              className="mono truncate statusbar-endpoint statusbar-endpoint-switch"
               title="Switch endpoint"
             >
               <img
@@ -76,7 +76,7 @@ export default function StatusBar({
             </button>
           </EndpointDropUp>
         ) : (
-          <span className="mono statusbar-endpoint">
+          <span className="mono truncate statusbar-endpoint">
             <img
               src={whale}
               alt=""

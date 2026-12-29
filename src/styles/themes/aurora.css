@@ -1,0 +1,75 @@
+/* ---------- Aurora theme (prototypes/aurora.md) ---------- */
+html[data-theme="aurora"] body {
+  background-color: var(--void);
+}
+
+html[data-theme="aurora"] .app-shell {
+  position: relative;
+  isolation: isolate;
+}
+
+html[data-theme="aurora"] .app-shell::before {
+  content: "";
+  position: fixed;
+  inset: -12%;
+  z-index: -1;
+  pointer-events: none;
+  background:
+    radial-gradient(45% 42% at 18% 14%, color-mix(in srgb, var(--lime) 16%, transparent), transparent 70%),
+    radial-gradient(38% 36% at 84% 18%, color-mix(in srgb, var(--lav) 12%, transparent), transparent 72%),
+    radial-gradient(42% 40% at 62% 86%, color-mix(in srgb, var(--teal) 11%, transparent), transparent 72%);
+  will-change: transform, opacity;
+  animation: aurora-drift 10s ease-in-out infinite;
+}
+
+html[data-theme="aurora"] .side,
+html[data-theme="aurora"] .statusbar {
+  background: color-mix(in srgb, var(--carbon) 88%, transparent);
+  backdrop-filter: blur(14px);
+}
+
+html[data-theme="aurora"] .topbar,
+html[data-theme="aurora"] .detail-head {
+  background: color-mix(in srgb, var(--void) 80%, transparent);
+  backdrop-filter: blur(12px);
+}
+
+html[data-theme="aurora"] .nav-item {
+  transition:
+    background-color 0.2s ease,
+    border-color 0.2s ease,
+    color 0.2s ease;
+}
+
+html[data-theme="aurora"] .nav-item.active {
+  font-weight: 500;
+  background: linear-gradient(
+    90deg,
+    color-mix(in srgb, var(--lime) 18%, transparent) 0%,
+    color-mix(in srgb, var(--teal) 6%, transparent) 100%
+  );
+  border-color: color-mix(in srgb, var(--lime) 36%, transparent);
+}
+
+html[data-theme="aurora"] .card {
+  background: color-mix(in srgb, var(--carbon) 90%, transparent);
+  box-shadow: 0 2px 12px rgb(0 0 0 / 22%);
+}
+
+html[data-theme="aurora"] .ant-btn-primary:not(:disabled, .ant-btn-disabled) {
+  background: linear-gradient(135deg, var(--lime) 0%, color-mix(in srgb, var(--lime) 70%, var(--teal)) 100%);
+  border-color: transparent;
+  transition:
+    transform 0.2s cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 0.2s ease,
+    filter 0.2s ease;
+}
+
+html[data-theme="aurora"] .ant-btn-primary:not(:disabled):hover {
+  filter: brightness(0.94);
+  box-shadow: 0 4px 14px color-mix(in srgb, var(--lime) 32%, transparent);
+}
+
+html[data-theme="aurora"] .ant-btn-primary:not(:disabled):active {
+  transform: translateY(-1px);
+}

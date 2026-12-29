@@ -16,6 +16,9 @@ export default defineConfig((env) =>
         },
         {
           extends: true,
+          optimizeDeps: {
+            include: ["@ant-design/cssinjs"],
+          },
           test: {
             name: "browser",
             include: ["src/**/*.browser.test.tsx"],

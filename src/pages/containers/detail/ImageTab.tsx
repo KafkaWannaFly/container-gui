@@ -144,7 +144,7 @@ export default function ImageTab({ ctr, image, onCopy }: TabProps) {
       render: (_: unknown, layer: LayerHistoryItem, i: number) => (
         <span className="ins-cell">
           {i < boundary ? <Pill>base</Pill> : null}
-          <span className="mono ins-text">
+          <span className="mono truncate">
             {toInstruction(layer.createdBy).text.replace(/ \\\n\s+/g, " ")}
           </span>
         </span>
@@ -256,11 +256,11 @@ export default function ImageTab({ ctr, image, onCopy }: TabProps) {
         ) : !layers.length ? (
           <Empty description={history.error?.message ?? "No layer history available"} />
         ) : view === "dockerfile" ? (
-          <div className="df-view">
+          <div className="df-view panel">
             <CodeView value={dockerfile} language="dockerfile" wrap={wrap} />
           </div>
         ) : layersStyle === "raw" ? (
-          <div className="df-view">
+          <div className="df-view panel">
             <CodeView value={raw} language={null} lineNumbers={false} wrap={wrap} />
           </div>
         ) : (
@@ -275,7 +275,7 @@ export default function ImageTab({ ctr, image, onCopy }: TabProps) {
               expandedRowKeys: expanded,
               onExpandedRowsChange: (keys) => setExpanded(keys.map(String)),
               expandedRowRender: (layer) => (
-                <pre className="code-view" style={{ minHeight: 0 }}>
+                <pre className="code-view panel" style={{ minHeight: 0 }}>
                   {layer.createdBy}
                   {layer.comment ? `\n\n# ${layer.comment}` : ""}
                 </pre>

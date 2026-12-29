@@ -97,7 +97,7 @@ export function KubeLogsView({
             {shownSources.map((src) => {
               const mine = rows.filter((item) => item.sourceKey === src.key);
               return (
-                <div key={src.key} className="g-col">
+                <div key={src.key} className="g-col panel">
                   <div className="g-col-h" style={{ borderTop: `2px solid ${src.color}` }}>
                     <StateDot state={src.state} color={stateColor(src.state)} size={6} label={src.state} />
                     <span

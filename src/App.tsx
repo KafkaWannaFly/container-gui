@@ -1,3 +1,4 @@
+import { StyleProvider } from "@ant-design/cssinjs";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { App as AntApp, ConfigProvider } from "antd";
 import { HashRouter, Navigate, Route, Routes } from "react-router-dom";
@@ -20,29 +21,31 @@ import ThemeEffects from "./theme/ThemeEffects";
 function ThemedApp() {
   const antdTheme = useAppearanceStore((state) => getTheme(state.themeId).antd);
   return (
-    <ConfigProvider theme={antdTheme}>
-      <AntApp>
-        <QueryClientProvider client={queryClient}>
-          <HashRouter>
-            <Routes>
-              <Route element={<MainLayout />}>
-                <Route index element={<Navigate to="containers" replace />} />
-                <Route path="containers" element={<ContainerListPage />} />
-                <Route path="containers/group/:project" element={<GroupDetailPage />} />
-                <Route path="containers/:id" element={<ContainerDetailPage />} />
-                <Route path="images" element={<ImageListPage />} />
-                <Route path="images/:id" element={<ImageDetailPage />} />
-                <Route path="volumes" element={<VolumeListPage />} />
-                <Route path="volumes/:name" element={<VolumeDetailPage />} />
-                <Route path="kubernetes" element={<KubernetesWorkspacePage />} />
-                <Route path="kubernetes/:kind/:namespace/:name" element={<KubeObjectDetailPage />} />
-                <Route path="settings" element={<SettingsPage />} />
-              </Route>
-            </Routes>
-          </HashRouter>
-        </QueryClientProvider>
-      </AntApp>
-    </ConfigProvider>
+    <StyleProvider layer>
+      <ConfigProvider theme={antdTheme}>
+        <AntApp>
+          <QueryClientProvider client={queryClient}>
+            <HashRouter>
+              <Routes>
+                <Route element={<MainLayout />}>
+                  <Route index element={<Navigate to="containers" replace />} />
+                  <Route path="containers" element={<ContainerListPage />} />
+                  <Route path="containers/group/:project" element={<GroupDetailPage />} />
+                  <Route path="containers/:id" element={<ContainerDetailPage />} />
+                  <Route path="images" element={<ImageListPage />} />
+                  <Route path="images/:id" element={<ImageDetailPage />} />
+                  <Route path="volumes" element={<VolumeListPage />} />
+                  <Route path="volumes/:name" element={<VolumeDetailPage />} />
+                  <Route path="kubernetes" element={<KubernetesWorkspacePage />} />
+                  <Route path="kubernetes/:kind/:namespace/:name" element={<KubeObjectDetailPage />} />
+                  <Route path="settings" element={<SettingsPage />} />
+                </Route>
+              </Routes>
+            </HashRouter>
+          </QueryClientProvider>
+        </AntApp>
+      </ConfigProvider>
+    </StyleProvider>
   );
 }
 

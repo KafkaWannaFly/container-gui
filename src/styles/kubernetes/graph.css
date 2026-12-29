@@ -1,0 +1,478 @@
+/* graph */
+.k8s-graph-scroll {
+  position: absolute;
+  inset: 0;
+  overflow: auto;
+  cursor: grab;
+}
+
+.k8s-zoom-reset {
+  position: absolute;
+  top: 10px;
+  right: 12px;
+  z-index: 4;
+  padding: 4px 10px;
+  border: 1px solid var(--graphite);
+  border-radius: var(--radius-md);
+  background: var(--obsidian);
+  color: var(--mist);
+  font: inherit;
+  font-size: 11.5px;
+  cursor: pointer;
+}
+
+.k8s-zoom-reset:hover {
+  border-color: var(--fog);
+  color: var(--paper);
+}
+
+.k8s-graph-scroll.panning {
+  cursor: grabbing;
+  user-select: none;
+}
+
+/* While dragging, nodes stop claiming the pointer so hover tooltips do not
+   pop up mid-pan. */
+.k8s-graph-scroll.panning .k8s-gnode {
+  pointer-events: none;
+}
+
+.k8s-graph-stage {
+  position: relative;
+  margin: 0 auto;
+}
+
+.k8s-graph {
+  position: relative;
+  transform-origin: 0 0;
+  background-image: radial-gradient(color-mix(in srgb, var(--paper) 7%, transparent) 1px, transparent 1px);
+  background-size: 18px 18px;
+}
+
+.k8s-lane {
+  position: absolute;
+  top: 4px;
+  font-size: 8.5px;
+  font-weight: 600;
+  letter-spacing: 0.13em;
+  text-transform: uppercase;
+  color: var(--ash);
+  user-select: none;
+  white-space: nowrap;
+  text-align: center;
+}
+
+/* Namespace band heading when the graph shows every namespace at once. */
+.k8s-band {
+  position: absolute;
+  left: 10px;
+  right: 10px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  color: var(--mist);
+  user-select: none;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.k8s-band::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  background: var(--graphite);
+}
+
+.k8s-edge {
+  fill: none;
+  stroke-width: 1.4;
+  transition: opacity 0.15s;
+}
+
+.k8s-edge.own {
+  stroke: var(--ash);
+}
+
+.k8s-edge.target {
+  stroke: var(--teal);
+  stroke-dasharray: 4 3;
+}
+
+.k8s-edge.use {
+  stroke: var(--lav);
+  stroke-dasharray: 2 3;
+  stroke-width: 1.3;
+}
+
+.k8s-edge.fade {
+  opacity: 0.12;
+}
+
+.k8s-edge.hov {
+  opacity: 0.95;
+}
+
+.k8s-gnode {
+  position: absolute;
+  display: grid;
+  grid-template-columns: 16px minmax(0, 1fr);
+  grid-template-rows: auto auto;
+  gap: 2px 9px;
+  align-content: center;
+  padding: 6px 12px;
+  border: 1px solid var(--graphite);
+  border-radius: var(--radius-lg);
+  background: var(--obsidian);
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  overflow: hidden;
+  transition:
+    border-color 0.12s,
+    background-color 0.12s,
+    opacity 0.12s;
+}
+
+.k8s-gnode.has-st {
+  padding-right: 22px;
+}
+
+.k8s-frame {
+  position: absolute;
+  border: 1px solid var(--smoke);
+  border-radius: var(--radius-xl);
+  background: color-mix(in srgb, var(--paper) 2%, transparent);
+}
+
+/* The workload naming a frame: no card of its own until hovered or selected. */
+.k8s-gnode.head {
+  border-color: transparent;
+  background: transparent;
+}
+
+.k8s-gnode.head .nm {
+  font-weight: 600;
+}
+
+.k8s-gnode:hover {
+  border-color: var(--smoke);
+}
+
+.k8s-gnode.hov {
+  border-color: var(--fog);
+}
+
+.k8s-gnode.sel {
+  border-color: var(--lime);
+  background: color-mix(in srgb, var(--lime) 10%, var(--carbon));
+}
+
+.k8s-gnode > svg {
+  grid-row: 1 / span 2;
+  align-self: center;
+  position: relative;
+  pointer-events: none;
+}
+
+.k8s-gnode-hit {
+  position: absolute;
+  inset: 0;
+  border: 0;
+  padding: 0;
+  background: none;
+  cursor: pointer;
+}
+
+.k8s-gnode-hit:focus-visible {
+  outline: 1px solid var(--lime);
+  outline-offset: -1px;
+  border-radius: 7px;
+}
+
+.k8s-gnode .nm {
+  position: relative;
+  z-index: 1;
+  place-self: end start;
+  max-width: 100%;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  text-align: left;
+  cursor: pointer;
+  color: var(--bone);
+  font-size: 12.5px;
+  line-height: 1.35;
+  letter-spacing: -0.013em;
+}
+
+.k8s-gnode .nm:hover,
+.k8s-gnode .nm:focus-visible {
+  color: var(--paper);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  outline: none;
+}
+
+.k8s-gnode.static {
+  cursor: default;
+}
+
+.k8s-gnode.static .nm {
+  pointer-events: none;
+  cursor: default;
+}
+
+.k8s-gnode.static .nm:hover {
+  color: var(--bone);
+  text-decoration: none;
+}
+
+.k8s-gnode .sub {
+  position: relative;
+  pointer-events: none;
+  align-self: start;
+  min-width: 0;
+  color: var(--ash);
+  font-size: var(--text-xs);
+  line-height: 1.3;
+}
+
+.k8s-gnode .st {
+  position: absolute;
+  pointer-events: none;
+  right: 10px;
+  top: 11px;
+  width: 7px;
+  height: 7px;
+  border-radius: var(--radius-pill);
+}
+
+.k8s-graph-empty {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  gap: 6px;
+  padding: 24px;
+  background: var(--carbon);
+  z-index: 2;
+}
+
+/* graph view filters */
+.k8s-filter {
+  width: 150px;
+}
+
+.k8s-filter.ant-select-multiple .ant-select-content .ant-select-selection-item {
+  margin: 0;
+  padding: 0 0 0 4px;
+  border: 0;
+  background: transparent;
+}
+
+.k8s-filter-actions {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 4px;
+  padding-top: 4px;
+  border-top: 1px solid var(--graphite);
+}
+
+.k8s-filter-option {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.k8s-swatch {
+  width: 16px;
+  border-top: 1.6px solid var(--ash);
+}
+
+.k8s-swatch.target {
+  border-top: 1.6px dashed var(--teal);
+}
+
+.k8s-swatch.use {
+  border-top: 1.6px dotted var(--lav);
+}
+
+.k8s-legend {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  font-size: var(--text-xs);
+  color: var(--ash);
+  user-select: none;
+}
+
+.k8s-legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  cursor: help;
+}
+
+.k8s-edge-hit {
+  fill: none;
+  stroke: transparent;
+  stroke-width: 10;
+  pointer-events: stroke;
+  cursor: help;
+}
+
+.k8s-warn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--amber);
+  font-size: var(--text-xs);
+}
+
+.k8s-warn-list {
+  max-height: 240px;
+  overflow: auto;
+  font-size: var(--text-xs);
+  line-height: 1.6;
+}
+
+/* hover card */
+.k8s-tip {
+  min-width: 210px;
+  max-width: 320px;
+}
+
+.k8s-tip-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--ash);
+}
+
+.k8s-tip-head .sw {
+  width: 7px;
+  height: 7px;
+  border-radius: 2px;
+}
+
+.k8s-tip-name {
+  margin-top: 2px;
+  font-size: 12.5px;
+  color: var(--paper);
+  overflow-wrap: anywhere;
+}
+
+.k8s-tip-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-top: 8px;
+  font-size: 11.5px;
+}
+
+.k8s-tip-row {
+  display: grid;
+  grid-template-columns: 62px minmax(0, 1fr);
+  column-gap: 8px;
+}
+
+.k8s-tip-row .k {
+  color: var(--ash);
+  font-size: 10.5px;
+}
+
+.k8s-tip-row .v {
+  color: var(--mist);
+}
+
+.k8s-tip-row .v.mono {
+  font-size: var(--text-xs);
+}
+
+.k8s-tip-rel {
+  margin-top: 8px;
+  padding-top: 7px;
+  border-top: 1px solid var(--graphite);
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  font-size: 10.5px;
+  color: var(--ash);
+}
+
+.k8s-tip-rel .rel {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  min-width: 0;
+}
+
+.k8s-tip-rel .fam {
+  flex: 0 0 auto;
+  width: 74px;
+  font-size: 9px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.k8s-tip-rel .fam.own,
+.k8s-edge-tip .fam.own {
+  color: var(--fog);
+}
+
+.k8s-tip-rel .fam.target,
+.k8s-edge-tip .fam.target {
+  color: var(--teal);
+}
+
+.k8s-tip-rel .fam.use,
+.k8s-edge-tip .fam.use {
+  color: var(--lav);
+}
+
+.k8s-edge-tip {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: var(--text-xs);
+  color: var(--mist);
+  overflow-wrap: anywhere;
+}
+
+.k8s-edge-tip .fam {
+  font-size: 9px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.k8s-edge-tip .why {
+  margin-top: 4px;
+  color: var(--ash);
+  font-size: 10.5px;
+}
+
+.k8s-tip-rel .who {
+  flex: 0 1 auto;
+  min-width: 0;
+  color: var(--mist);
+}
+
+.k8s-tip-rel .why {
+  flex: 0 0 auto;
+  color: var(--ash);
+  font-size: 9.5px;
+}

@@ -1,0 +1,42 @@
+/* ---------- Flip7 (prototypes/flip7-card-game.md) ---------- */
+html[data-theme="flip7"] .card {
+  border-radius: var(--radius-xl);
+  border-left: 3px solid var(--lime);
+  box-shadow: 0 4px 20px color-mix(in srgb, var(--lime) 10%, transparent);
+}
+
+html[data-theme="flip7"] .ant-btn:not(.win-btn) {
+  border-radius: var(--radius-pill);
+}
+
+/* Joined buttons, such as Input.Search's, keep their inner edges square. */
+html[data-theme="flip7"] .ant-btn.ant-btn-compact-item:not(.ant-btn-compact-first-item) {
+  border-start-start-radius: 0;
+  border-end-start-radius: 0;
+}
+
+html[data-theme="flip7"] .ant-btn.ant-btn-compact-item:not(.ant-btn-compact-last-item) {
+  border-start-end-radius: 0;
+  border-end-end-radius: 0;
+}
+
+html[data-theme="flip7"] .ant-btn-primary:not(:disabled):hover {
+  box-shadow: 0 4px 16px color-mix(in srgb, var(--lime) 30%, transparent);
+}
+
+html[data-theme="flip7"] .nav-item.active {
+  font-weight: 600;
+  border-color: color-mix(in srgb, var(--lime) 45%, transparent);
+  background: linear-gradient(
+    90deg,
+    color-mix(in srgb, var(--amber) 22%, transparent),
+    color-mix(in srgb, var(--lime) 8%, transparent)
+  );
+  box-shadow: 0 2px 10px color-mix(in srgb, var(--lime) 14%, transparent);
+}
+
+html[data-theme="flip7"] .detail-title,
+html[data-theme="flip7"] .metric .v {
+  font-weight: 800;
+  letter-spacing: 0.02em;
+}

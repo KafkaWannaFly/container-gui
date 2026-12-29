@@ -106,7 +106,7 @@ export default function ConfigTab({ config }: { config: ComposeProject }) {
             Copy
           </Button>
         </div>
-        <div className="df-view">
+        <div className="df-view panel">
           <CodeView value={text} language={language} />
         </div>
         <div className="toolbar" style={{ marginTop: 10 }}>

@@ -150,6 +150,7 @@ export function RootErrorFallback({ error, resetErrorBoundary }: FallbackProps) 
             <h1
               style={{
                 margin: 0,
+                fontFamily: "var(--font-display, var(--font-ui, system-ui, -apple-system, sans-serif))",
                 fontSize: 16,
                 fontWeight: 600,
                 color: "var(--paper, #ffffff)",

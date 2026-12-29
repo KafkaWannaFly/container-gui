@@ -44,7 +44,7 @@ export function GroupLogRow({
       {withTag ? (
         <button
           type="button"
-          className="g-tag"
+          className="g-tag truncate"
           style={{ color, borderColor: color }}
           title={`${name} — click to show only this`}
           onClick={() => onOnly(item.id)}

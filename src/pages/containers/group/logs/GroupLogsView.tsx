@@ -60,7 +60,7 @@ export function GroupLogsView({
               const mine = rows.filter((item) => item.id === ctr.id);
               const color = svcColor(ctr.composeService ?? "");
               return (
-                <div key={ctr.id} className="g-col">
+                <div key={ctr.id} className="g-col panel">
                   <div className="g-col-h" style={{ borderTop: `2px solid ${color}` }}>
                     <StateDot state={states.get(ctr.id) ?? ctr.state} size={6} />
                     <span style={{ color: "var(--paper)" }}>{nameOf.get(ctr.id)}</span>

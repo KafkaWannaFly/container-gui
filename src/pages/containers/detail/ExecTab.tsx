@@ -2,7 +2,6 @@ import { useQuery } from "@tanstack/react-query";
 import { FitAddon } from "@xterm/addon-fit";
 import { Terminal } from "@xterm/xterm";
 import { Button, Empty, Result, Select, Spin, Tooltip } from "antd";
-import "@xterm/xterm/css/xterm.css";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { AppErrorBoundary } from "../../../components/boundaries";
 import {
@@ -30,6 +29,8 @@ function ExecTabInner({ ctr, onCopy }: TabProps) {
   const theme = useAppearanceStore((state) => getTheme(state.themeId));
   const termTheme = useMemo(() => buildTermTheme(theme.palette), [theme.palette]);
   const termThemeRef = useRef(termTheme);
+  const termFont = theme.fonts.mono;
+  const termFontRef = useRef(termFont);
   const id = ctr.Id;
   const running = !!ctr.State?.Running && !ctr.State.Paused;
   const [shell, setShell] = useState<string | null>(null);
@@ -40,6 +41,7 @@ function ExecTabInner({ ctr, onCopy }: TabProps) {
   const [session, setSession] = useState(0);
   const hostRef = useRef<HTMLDivElement>(null);
   const termRef = useRef<Terminal | null>(null);
+  const fitRef = useRef<FitAddon | null>(null);
   const execRef = useRef<ExecSession | null>(null);
 
   const probe = useQuery({
@@ -62,7 +64,7 @@ function ExecTabInner({ ctr, onCopy }: TabProps) {
     if (!host || !running || !activeShell) return;
     const term = new Terminal({
       theme: termThemeRef.current,
-      fontFamily: '"Paper Mono", ui-monospace, monospace',
+      fontFamily: termFontRef.current,
       fontSize: 12,
       lineHeight: 1.25,
       cursorBlink: true,
@@ -73,6 +75,7 @@ function ExecTabInner({ ctr, onCopy }: TabProps) {
     term.open(host);
     fit.fit();
     termRef.current = term;
+    fitRef.current = fit;
 
     const exec = startExec(
       id,
@@ -111,6 +114,7 @@ function ExecTabInner({ ctr, onCopy }: TabProps) {
       exec.close();
       term.dispose();
       termRef.current = null;
+      fitRef.current = null;
       execRef.current = null;
     };
     // oxlint-disable-next-line react/exhaustive-effect-dependencies -- `session` counter intentionally triggers reconnect
@@ -122,6 +126,23 @@ function ExecTabInner({ ctr, onCopy }: TabProps) {
       termRef.current.options.theme = termTheme;
     }
   }, [termTheme]);
+
+  useEffect(() => {
+    termFontRef.current = termFont;
+    if (!termRef.current) return;
+    let cancelled = false;
+    const apply = () => {
+      if (cancelled || !termRef.current) return;
+      termRef.current.options.fontFamily = termFont;
+      fitRef.current?.fit();
+    };
+    apply();
+    // Re-measure once the newly selected theme's webfont finishes loading.
+    void document.fonts?.load(`12px ${termFont}`).then(apply, () => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [termFont]);
 
   const disconnect = () => {
     execRef.current?.close();
@@ -232,7 +253,7 @@ function ExecTabInner({ ctr, onCopy }: TabProps) {
       </div>
 
       <div className={`exec-wrap${showSheet ? " with-sheet" : ""}`}>
-        <div className="term-host" ref={hostRef} />
+        <div className="term-host panel" ref={hostRef} />
         {showSheet ? (
           <aside className="sheet">
             <SearchInput

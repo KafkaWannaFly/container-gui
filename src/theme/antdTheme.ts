@@ -1,6 +1,7 @@
 import type { ThemeConfig } from "antd";
 import {
   auroraTheme,
+  greenDeckTheme,
   highPerformanceTheme,
   immersiveEntertainmentTheme,
   linearTheme,
@@ -13,6 +14,8 @@ import {
   flip7Theme,
   genesisTheme,
   origamiTheme,
+  rawblockTheme,
+  shopvibeTheme,
   swissMinimalTheme,
   voiceboxTheme,
 } from "./themes/lightThemes";
@@ -21,6 +24,7 @@ import type { AppTheme, ThemeId } from "./types";
 export { ICON_PACKS, getIconPack } from "./iconPacks";
 export {
   auroraTheme,
+  greenDeckTheme,
   highPerformanceTheme,
   immersiveEntertainmentTheme,
   linearTheme,
@@ -33,6 +37,8 @@ export {
   flip7Theme,
   genesisTheme,
   origamiTheme,
+  rawblockTheme,
+  shopvibeTheme,
   swissMinimalTheme,
   voiceboxTheme,
 } from "./themes/lightThemes";
@@ -46,6 +52,7 @@ export {
   type AppTheme,
   type IconPack,
   type IconPackId,
+  type ThemeFonts,
   type ThemeId,
   type ThemePalette,
 } from "./types";
@@ -58,11 +65,14 @@ export const THEMES: readonly AppTheme[] = [
   flatDesignTheme,
   flip7Theme,
   genesisTheme,
+  greenDeckTheme,
   linearTheme,
   liquidGlassTheme,
   memphisTheme,
   swissMinimalTheme,
   origamiTheme,
+  rawblockTheme,
+  shopvibeTheme,
   voiceboxTheme,
 ].toSorted((a, b) => a.name.localeCompare(b.name));
 

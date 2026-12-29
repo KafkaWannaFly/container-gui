@@ -114,7 +114,7 @@ export default function ClusterDropUp() {
       >
         <button
           type="button"
-          className="mono statusbar-endpoint statusbar-endpoint-switch"
+          className="mono truncate statusbar-endpoint statusbar-endpoint-switch"
           title="Switch Kubernetes cluster"
         >
           {busy ? (

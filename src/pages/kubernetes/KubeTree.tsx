@@ -257,7 +257,7 @@ export default function KubeTree({
               <Indents depth={row.depth} />
               <Chevron open={open} onClick={toggleNamespace} />
               <KubeKindIcon kind="Namespace" color="var(--fog)" />
-              <span className="k8s-tname mono">{row.namespace}</span>
+              <span className="k8s-tname mono truncate">{row.namespace}</span>
               <span className="k8s-tag">
                 {row.count} workload{row.count === 1 ? "" : "s"}
                 {row.pods ? ` · ${row.pods} pod${row.pods === 1 ? "" : "s"}` : ""}
@@ -301,8 +301,8 @@ export default function KubeTree({
               <Indents depth={row.depth} />
               <Chevron open={row.open} onClick={() => onToggle(`w:${node.id}`)} />
               <KubeKindIcon kind={node.kind} color={kindColor(node.kind)} />
-              <span className="k8s-tname">{node.name}</span>
-              <span className="k8s-tmode">{node.kind}</span>
+              <span className="k8s-tname truncate">{node.name}</span>
+              <span className="k8s-tmode truncate">{node.kind}</span>
               <span className="k8s-tright">
                 {desired > 0 ? (
                   <Badge
@@ -361,7 +361,7 @@ export default function KubeTree({
                 style={{ background: stateColor(pod.state) }}
                 aria-label={pod.state ?? "Unknown"}
               />
-              <span className="k8s-tname mono">{pod.name}</span>
+              <span className="k8s-tname mono truncate">{pod.name}</span>
               <span className="k8s-tright">
                 {restarts > 0 ? (
                   <Badge
@@ -425,9 +425,9 @@ export default function KubeTree({
               size={13}
               color={row.container.ready ? "var(--fog)" : "var(--amber)"}
             />
-            <span className="k8s-tname mono">{row.container.name}</span>
+            <span className="k8s-tname mono truncate">{row.container.name}</span>
             <Tooltip title={row.container.image}>
-              <span className="k8s-tmode mono k8s-timage">{row.container.image}</span>
+              <span className="k8s-tmode mono k8s-timage truncate">{row.container.image}</span>
             </Tooltip>
             <span className="k8s-tright">
               {row.container.restarts > 0 ? (
