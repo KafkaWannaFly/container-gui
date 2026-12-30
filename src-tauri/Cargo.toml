@@ -13,27 +13,27 @@ crate-type = ["staticlib", "cdylib", "rlib"]
 tauri-build = { version = "2", features = [] }
 
 [dependencies]
-tauri = { version = "2.12", features = ["tray-icon", "image-png", "image-ico"] }
+tauri = { version = "2.13", features = ["tray-icon", "image-png", "image-ico"] }
 tauri-plugin-opener = "2"
 tauri-plugin-dialog = "2"
 tauri-plugin-os = "2"
-tauri-plugin-pilot = "0.8.1"
+tauri-plugin-pilot = "0.8.2"
 tauri-plugin-log = "2"
 log = "0.4"
-tokio = { version = "1.54", features = ["full"] }
+tokio = { version = "1.55", features = ["full"] }
 bollard = { version = "0.22", features = ["pipe", "ssl", "chrono"] }
 serde = { version = "1.0", features = ["derive"] }
 serde_json = "1.0"
 thiserror = "2.0"
 sha2 = "0.11"
-bon = "3.10"
+bon = "3.11"
 tap = "1.0"
 variantly = "0.4"
 futures-util = "0.3"
 astral-tokio-tar = "0.7.1"
 tokio-util = { version = "0.7.20", features = ["io"] }
 sqlx = { version = "0.9.1", default-features = false, features = ["sqlite-bundled", "runtime-tokio", "macros", "migrate"] }
-async-trait = "0.1.92"
+async-trait = "0.1.95"
 bytes = "1.12.2"
 reqwest = { version = "0.13", default-features = false, features = ["stream", "rustls"] }
 json-patch = "6.0.0"
@@ -44,7 +44,7 @@ kube = { version = "5.3", default-features = false, features = ["client", "confi
 k8s-openapi = { version = "0.29", features = ["latest"] }
 
 [dev-dependencies]
-tokio = { version = "1.54", features = ["full", "test-util"] }
+tokio = { version = "1.55", features = ["full", "test-util"] }
 
 # Keep line tables so panic/backtrace frames still name our source lines, but
 # skip full debug info. Dependency `.pdb` files are the bulk of `target/` on
