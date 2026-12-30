@@ -2,6 +2,7 @@ import { clearMocks } from "@tauri-apps/api/mocks";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup } from "vitest-browser-react";
 import { page, userEvent } from "vitest/browser";
+import { getPageCommand } from "../../test/commands";
 import { makeUnmeasuredVolume, makeVolume } from "../../test/fixtures/docker";
 import { setupIpcMock } from "../../test/ipc";
 import { renderWithProviders } from "../../test/render";
@@ -215,6 +216,30 @@ describe("VolumeListPage", () => {
     await expect.element(page.getByRole("link", { name: "cache-vol" })).not.toBeInTheDocument();
     await expect.element(page.getByRole("link", { name: "orphan-vol" })).not.toBeInTheDocument();
     await expect.element(page.getByRole("link", { name: "app-data" })).toBeVisible();
+  });
+
+  it("registers context-aware commands for prune and refresh sizes", async () => {
+    const ipc = setupVolumeListIpc();
+
+    await renderWithProviders(<VolumeListPage />, { initialEntries: ["/volumes"] });
+    await expect.element(page.getByRole("link", { name: "app-data" })).toBeVisible();
+
+    await expect.poll(() => ipc.callsFor("refresh_volume_sizes")).toHaveLength(1);
+    await expect.poll(() => getPageCommand("volumes.refresh-sizes").disabled).toBe(false);
+    void getPageCommand("volumes.refresh-sizes").action();
+    await expect.poll(() => ipc.callsFor("refresh_volume_sizes")).toHaveLength(2);
+
+    const prune = getPageCommand("volumes.prune-unused");
+    expect(prune.disabled).toBe(false);
+    expect(prune.badge).toBe("2 unused");
+    void prune.action();
+    await expect
+      .element(page.getByRole("dialog").filter({ hasText: "Prune 2 unused volume(s)?" }))
+      .toBeVisible();
+    await page.getByRole("button", { name: "Prune", exact: true }).click();
+
+    await expect.poll(() => ipc.callsFor("prune_volumes")).toHaveLength(1);
+    await expect.element(page.getByText("Reclaimed 5.0 MB")).toBeVisible();
   });
 
   it("shows an error toast when remove_volume fails and supports right-click context menu", async () => {

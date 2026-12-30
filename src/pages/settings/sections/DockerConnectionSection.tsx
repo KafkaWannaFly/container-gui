@@ -8,6 +8,7 @@ import {
   ReloadOutlined,
 } from "../../../components/icons";
 import type { useEndpointSwitcher } from "../../../hooks/useEndpointSwitcher";
+import { usePageCommands } from "../../../hooks/usePageCommands";
 import { hostPlatform, hostPlatformName } from "../../../lib/platform";
 import { useConnectionStore } from "../../../stores/connectionStore";
 
@@ -171,6 +172,39 @@ export default function DockerConnectionSection({ switcher, onOpenSetup }: Docke
     resetProbes();
     void contexts.refetch();
   };
+
+  const engineUnavailable =
+    status.isError || status.data?.state === "standby" || status.data?.state === "error";
+
+  usePageCommands([
+    {
+      id: "settings.engine-setup",
+      group: "Settings",
+      label: "Set up container engine",
+      keywords: "install setup engine docker podman wizard",
+      icon: <CloudDownloadOutlined />,
+      badge: engineUnavailable ? "disconnected" : undefined,
+      action: onOpenSetup,
+    },
+    {
+      id: "settings.engine-install-extra",
+      group: "Settings",
+      label: "Install extra Docker engines",
+      keywords: "install extra engine docker podman wsl",
+      icon: <CloudDownloadOutlined />,
+      action: onOpenSetup,
+    },
+    {
+      id: "settings.docker-scan",
+      group: "Settings",
+      label: "Scan Docker contexts",
+      keywords: "scan refresh docker contexts endpoints",
+      icon: <ReloadOutlined />,
+      badge: contexts.isFetching ? "scanning" : undefined,
+      disabled: contexts.isFetching,
+      action: handleScanContexts,
+    },
+  ]);
 
   return (
     <>

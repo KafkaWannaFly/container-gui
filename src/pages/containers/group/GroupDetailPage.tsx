@@ -1,9 +1,28 @@
-import { Button, Result, Spin } from "antd";
+import { App, Button, Result, Spin } from "antd";
 import { useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
+import {
+  ApartmentOutlined,
+  ArrowLeftOutlined,
+  BuildOutlined,
+  CloudDownloadOutlined,
+  CopyOutlined,
+  DeleteOutlined,
+  DisconnectOutlined,
+  FileTextOutlined,
+  InfoCircleOutlined,
+  LineChartOutlined,
+  PlayCircleOutlined,
+  PoweroffOutlined,
+  ReloadOutlined,
+  SettingOutlined,
+  SyncOutlined,
+} from "../../../components/icons";
 import TabTransition from "../../../components/TabTransition";
+import { usePageCommands } from "../../../hooks/usePageCommands";
 import ConfigTab from "./ConfigTab";
 import { GroupHeader } from "./detail/GroupHeader";
+import { hasOrphanContainers } from "./detail/model";
 import { useGroupActions } from "./detail/useGroupActions";
 import { useGroupData } from "./detail/useGroupData";
 import EnvTab from "./EnvTab";
@@ -14,6 +33,7 @@ import MonitorTab from "./MonitorTab";
 export default function GroupDetailPage() {
   const { project = "" } = useParams();
   const navigate = useNavigate();
+  const { message } = App.useApp();
   const [tab, setTab] = useState("logs");
   const [logSolo, setLogSolo] = useState<string | null>(null);
 
@@ -26,6 +46,164 @@ export default function GroupDetailPage() {
     activeProfiles: data.activeProfiles,
     states: data.states,
   });
+
+  const running = data.containers.filter((ctr) => ctr.state === "running").length;
+  const total = data.containers.length;
+  const active = data.containers.some((ctr) => ctr.state !== "exited");
+  const allUp = total > 0 && running === total;
+  const hasOrphans = hasOrphanContainers(data.containers, data.services);
+  const canRun = Boolean(data.workdir) && !actions.pending;
+  const changeTab = (key: string) => {
+    if (key === "logs") setLogSolo(null);
+    setTab(key);
+  };
+  const tabMeta = [
+    { key: "logs", icon: <FileTextOutlined />, label: "Logs" },
+    { key: "info", icon: <InfoCircleOutlined />, label: "Info" },
+    { key: "env", icon: <SettingOutlined />, label: "Environment" },
+    { key: "monitor", icon: <LineChartOutlined />, label: "Monitor" },
+    { key: "config", icon: <ApartmentOutlined />, label: "Config" },
+  ];
+
+  usePageCommands([
+    {
+      id: "group.back",
+      group: "Group",
+      label: "Back to containers",
+      keywords: "back containers compose group",
+      icon: <ArrowLeftOutlined />,
+      action: () => void navigate("/containers"),
+    },
+    {
+      id: "group.up",
+      group: "Group",
+      label: running === 0 ? "Start compose project" : "Start stopped compose services",
+      keywords: "start up compose project group services",
+      icon: <PlayCircleOutlined />,
+      badge: `${running}/${total} running`,
+      disabled: !canRun || allUp,
+      action: () => actions.run("up", { label: "docker compose up -d" }),
+    },
+    {
+      id: "group.restart",
+      group: "Group",
+      label: "Restart compose project",
+      keywords: "restart reload compose project group",
+      icon: <ReloadOutlined />,
+      disabled: !canRun || !active,
+      action: () => actions.run("restart", { label: "docker compose restart" }),
+    },
+    {
+      id: "group.stop",
+      group: "Group",
+      label: "Stop compose project",
+      keywords: "stop compose project group services",
+      icon: <PoweroffOutlined />,
+      danger: true,
+      disabled: !canRun || !active,
+      action: () => actions.run("stop", { label: "docker compose stop" }),
+    },
+    {
+      id: "group.pull",
+      group: "Group",
+      label: "Pull compose images",
+      keywords: "pull images compose group",
+      icon: <CloudDownloadOutlined />,
+      disabled: !canRun,
+      action: () => actions.run("pull", { label: "docker compose pull" }),
+    },
+    {
+      id: "group.build",
+      group: "Group",
+      label: "Build compose services",
+      keywords: "build compose group services",
+      icon: <BuildOutlined />,
+      disabled: !canRun,
+      action: () => actions.run("build", { label: "docker compose build" }),
+    },
+    {
+      id: "group.recreate",
+      group: "Group",
+      label: "Recreate outdated compose services",
+      keywords: "recreate up outdated compose group",
+      icon: <SyncOutlined />,
+      disabled: !canRun,
+      action: () => actions.run("up", { label: "docker compose up -d" }),
+    },
+    {
+      id: "group.force-recreate",
+      group: "Group",
+      label: "Force recreate all compose services",
+      keywords: "force recreate compose group services",
+      icon: <SyncOutlined />,
+      disabled: !canRun,
+      action: () => actions.run("force-recreate", { label: "docker compose up -d --force-recreate" }),
+    },
+    {
+      id: "group.copy-name",
+      group: "Group",
+      label: "Copy compose project name",
+      keywords: "copy project name compose group",
+      icon: <CopyOutlined />,
+      action: () => {
+        void navigator.clipboard
+          .writeText(data.config?.config.name ?? project)
+          .then(() => message.success("Project name copied"));
+      },
+    },
+    {
+      id: "group.copy-config",
+      group: "Group",
+      label: "Copy resolved compose config",
+      keywords: "copy resolved config compose group",
+      icon: <CopyOutlined />,
+      disabled: !data.config,
+      action: () => {
+        if (!data.config) return;
+        void navigator.clipboard
+          .writeText(data.config.resolved)
+          .then(() => message.success("Resolved config copied"));
+      },
+    },
+    {
+      id: "group.remove-orphans",
+      group: "Group",
+      label: "Remove orphan containers",
+      keywords: "remove orphans compose group",
+      icon: <DisconnectOutlined />,
+      disabled: !canRun || !hasOrphans,
+      action: actions.removeOrphans,
+    },
+    {
+      id: "group.down",
+      group: "Group",
+      label: "Take compose project down",
+      keywords: "down stop remove compose project group",
+      icon: <DeleteOutlined />,
+      danger: true,
+      disabled: !canRun,
+      action: () => actions.down(false),
+    },
+    {
+      id: "group.down-volumes",
+      group: "Group",
+      label: "Take compose project down and delete volumes",
+      keywords: "down remove delete volumes compose project group",
+      icon: <DeleteOutlined />,
+      danger: true,
+      disabled: !canRun,
+      action: () => actions.down(true),
+    },
+    ...tabMeta.map((item) => ({
+      id: `group.tab.${item.key}`,
+      group: "Tabs",
+      label: `Show ${item.label} tab`,
+      keywords: `tab ${item.label} compose group`,
+      icon: item.icon,
+      badge: tab === item.key ? "current" : undefined,
+      action: () => changeTab(item.key),
+    })),
+  ]);
 
   if (data.containersQuery.isLoading) {
     return (
@@ -124,10 +302,7 @@ export default function GroupDetailPage() {
         pending={actions.pending}
         tab={tab}
         onBack={() => void navigate(-1)}
-        onTabChange={(key) => {
-          if (key === "logs") setLogSolo(null);
-          setTab(key);
-        }}
+        onTabChange={changeTab}
         run={actions.run}
         removeOrphans={actions.removeOrphans}
         down={actions.down}

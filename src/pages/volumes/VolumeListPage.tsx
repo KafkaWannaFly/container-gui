@@ -14,7 +14,7 @@ import {
 } from "antd";
 import { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
-import { ClearOutlined, CopyOutlined, DeleteOutlined } from "../../components/icons";
+import { ClearOutlined, CopyOutlined, DeleteOutlined, SyncOutlined } from "../../components/icons";
 import {
   MetricCard,
   Mono,
@@ -143,6 +143,36 @@ export default function VolumeListPage() {
   };
 
   usePageCommands([
+    {
+      id: "volumes.refresh-sizes",
+      group: "Volumes",
+      label: "Refresh volume sizes",
+      keywords: "refresh reload measure volume sizes",
+      icon: <SyncOutlined />,
+      badge: refresh.isPending ? "measuring" : undefined,
+      disabled: refresh.isPending,
+      action: () => refresh.mutate(),
+    },
+    {
+      id: "volumes.prune-unused",
+      group: "Prune",
+      label: "Prune unused volumes",
+      keywords: "prune clean unused orphan volumes",
+      icon: <ClearOutlined />,
+      danger: true,
+      badge: `${orphans.length} unused`,
+      disabled: !orphans.length || pruneMutation.isPending,
+      action: () => {
+        modal.confirm({
+          title: `Prune ${orphans.length} unused volume(s)?`,
+          centered: true,
+          okText: "Prune",
+          okType: "danger",
+          content: "All data in the unused volumes will be permanently lost.",
+          onOk: runPrune,
+        });
+      },
+    },
     {
       id: "volumes.delete-selected",
       group: "Selected",

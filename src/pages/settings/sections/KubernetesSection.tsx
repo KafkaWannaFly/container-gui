@@ -10,6 +10,7 @@ import {
   StopOutlined,
 } from "../../../components/icons";
 import { useClusterSwitcher } from "../../../hooks/useClusterSwitcher";
+import { usePageCommands } from "../../../hooks/usePageCommands";
 import { hostPlatformName } from "../../../lib/platform";
 import { useClusterLifecycleStore } from "../../../stores/clusterLifecycleStore";
 import { useKubernetesStore } from "../../../stores/kubernetesStore";
@@ -252,6 +253,53 @@ export default function KubernetesSection() {
     resetRemovedIds();
     rescan();
   };
+
+  usePageCommands([
+    {
+      id: "settings.kube-scan",
+      group: "Settings",
+      label: "Scan Kubernetes clusters",
+      keywords: "scan refresh kubernetes clusters contexts",
+      icon: <ReloadOutlined />,
+      badge: clusters.isFetching ? "scanning" : undefined,
+      disabled: clusters.isFetching,
+      action: handleScan,
+    },
+    {
+      id: "settings.kube-start",
+      group: "Settings",
+      label: "Start Kubernetes cluster",
+      keywords: "start kubernetes cluster",
+      icon: <PlayCircleOutlined />,
+      badge: cluster?.name,
+      disabled: !cluster?.profile || reachable || status.isLoading || pending !== null,
+      action: () => {
+        if (cluster) run(cluster, "start");
+      },
+    },
+    {
+      id: "settings.kube-stop",
+      group: "Settings",
+      label: "Stop Kubernetes cluster",
+      keywords: "stop kubernetes cluster",
+      icon: <PauseCircleOutlined />,
+      danger: true,
+      badge: cluster?.name,
+      disabled: !cluster?.profile || !reachable || pending !== null,
+      action: () => {
+        if (cluster) run(cluster, "stop");
+      },
+    },
+    {
+      id: "settings.kube-cancel",
+      group: "Settings",
+      label: "Cancel Kubernetes cluster action",
+      keywords: "cancel stop kubernetes cluster lifecycle",
+      icon: <StopOutlined />,
+      disabled: !busy,
+      action: cancel,
+    },
+  ]);
 
   return (
     <div className="card">

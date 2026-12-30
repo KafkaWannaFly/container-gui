@@ -2,9 +2,17 @@ import { Empty } from "antd";
 import { format } from "date-fns";
 import { type UIEvent, useEffect, useMemo, useRef, useState } from "react";
 import type { VirtuosoHandle } from "react-virtuoso";
+import {
+  ClearOutlined,
+  DownloadOutlined,
+  PauseCircleOutlined,
+  PlayCircleOutlined,
+  SyncOutlined,
+} from "../../../components/icons";
 import { isPaneAtBottom, scrollPanesToBottom } from "../../../components/logs";
 import { resolveZone } from "../../../components/logs/logParse";
 import { useSearch } from "../../../components/ui";
+import { usePageCommands } from "../../../hooks/usePageCommands";
 import { useSaveFile } from "../../../hooks/useSaveFile";
 import { saveTextToFile } from "../../../services/tauriApi";
 import { useLogsPreferences } from "../../../stores/preferencesStore";
@@ -93,6 +101,86 @@ export function LogsTab({ detail, cluster, initialContainer }: KubeDetailTabProp
     const parsed = Date.parse(anchor);
     return Number.isFinite(parsed) ? parsed : null;
   }, [anchor]);
+
+  const clearLogs = () => {
+    const last = lines[lines.length - 1];
+    if (last) setCleared({ key: streamKey, seq: last.seq });
+  };
+  const saveLogs = () => {
+    const filename = `${detail.name}-${format(new Date(), "yyyyMMdd-HHmmss")}.log`;
+    const showSourceTag = src.sources.length > 1 || !src.isPod;
+    void save(filename, (dest) => saveTextToFile(dest, formatSavedLogs(rows, zone, showSourceTag)));
+  };
+
+  usePageCommands([
+    {
+      id: "kube.logs.toggle-follow",
+      group: "Logs",
+      label: follow ? "Pause log following" : "Resume log following",
+      keywords: "follow pause resume scroll logs kubernetes",
+      icon: follow ? <PauseCircleOutlined /> : <PlayCircleOutlined />,
+      badge: follow ? "following" : "paused",
+      action: () => setFollow((prev) => !prev),
+    },
+    {
+      id: "kube.logs.clear",
+      group: "Logs",
+      label: "Clear log view",
+      keywords: "clear hide logs view kubernetes",
+      icon: <ClearOutlined />,
+      disabled: visible.length === 0,
+      action: clearLogs,
+    },
+    {
+      id: "kube.logs.show-cleared",
+      group: "Logs",
+      label: "Show cleared log lines",
+      keywords: "show restore cleared logs kubernetes",
+      icon: <ClearOutlined />,
+      badge: clearedCount > 0 ? `${clearedCount} hidden` : undefined,
+      disabled: clearedCount <= 0,
+      action: () => setCleared({ key: streamKey, seq: -1 }),
+    },
+    {
+      id: "kube.logs.save",
+      group: "Logs",
+      label: "Save visible logs",
+      keywords: "download save export logs kubernetes",
+      icon: <DownloadOutlined />,
+      disabled: rows.length === 0,
+      action: saveLogs,
+    },
+    {
+      id: "kube.logs.previous",
+      group: "Logs",
+      label: previous ? "Hide previous container logs" : "Show previous container logs",
+      keywords: "previous terminated container logs kubernetes",
+      icon: <SyncOutlined />,
+      badge: previous ? "on" : "off",
+      disabled: !src.isPod,
+      action: () => setPrevious((prev) => !prev),
+    },
+    {
+      id: "kube.logs.view-merged",
+      group: "Logs",
+      label: "Show merged log view",
+      keywords: "merge merged log view layout kubernetes",
+      icon: <SyncOutlined />,
+      badge: activeView === "merged" ? "current" : undefined,
+      disabled: src.sources.length <= 1 || activeView === "merged",
+      action: () => setView("merged"),
+    },
+    {
+      id: "kube.logs.view-split",
+      group: "Logs",
+      label: "Show side-by-side log view",
+      keywords: "split side by side log view layout kubernetes",
+      icon: <SyncOutlined />,
+      badge: activeView === "split" ? "current" : undefined,
+      disabled: src.sources.length <= 1 || activeView === "split",
+      action: () => setView("split"),
+    },
+  ]);
 
   if (src.sources.length === 0) {
     return <KubeLogsEmpty unscheduledPending={src.unscheduledPending} kind={detail.kind} />;

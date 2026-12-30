@@ -8,7 +8,9 @@ import {
   CodeOutlined,
   CopyOutlined,
   DownloadOutlined,
+  LockOutlined,
 } from "../../../components/icons";
+import { usePageCommands } from "../../../hooks/usePageCommands";
 import { useSaveFile } from "../../../hooks/useSaveFile";
 import { applyKubeObject, revealKubeSecret, saveTextToFile, toError } from "../../../services/tauriApi";
 import { formatManifest } from "./model";
@@ -129,6 +131,93 @@ export default function YamlTab({ detail, cluster, onCopy, onRefresh }: KubeDeta
       setApplying(false);
     }
   };
+
+  usePageCommands([
+    {
+      id: "kube.yaml.copy",
+      group: "Manifest",
+      label: `Copy ${fmt.toUpperCase()} manifest`,
+      keywords: `copy ${fmt} manifest kubernetes`,
+      icon: <CopyOutlined />,
+      disabled: isSecret && !secretRevealed,
+      action: () => onCopy(activeText, `${fmt.toUpperCase()} manifest`),
+    },
+    {
+      id: "kube.yaml.save",
+      group: "Manifest",
+      label: `Save ${saveName}`,
+      keywords: `save download export ${fmt} manifest kubernetes`,
+      icon: <DownloadOutlined />,
+      disabled: isSecret && !secretRevealed,
+      action: () => void save(saveName, (dest) => saveTextToFile(dest, activeText)),
+    },
+    {
+      id: "kube.yaml.edit",
+      group: "Manifest",
+      label: editing ? "Editing manifest" : "Edit manifest",
+      keywords: "edit manifest yaml json kubernetes",
+      icon: <CodeOutlined />,
+      badge: editing ? "editing" : undefined,
+      disabled: (isSecret && !secretRevealed) || editing,
+      action: startEdit,
+    },
+    {
+      id: "kube.yaml.apply",
+      group: "Manifest",
+      label: "Apply manifest changes",
+      keywords: "apply save manifest yaml json kubernetes",
+      icon: <CheckOutlined />,
+      disabled: !editing || applying,
+      action: () => handleApply(),
+    },
+    {
+      id: "kube.yaml.cancel",
+      group: "Manifest",
+      label: "Discard manifest edits",
+      keywords: "cancel discard manifest yaml json kubernetes",
+      icon: <CloseOutlined />,
+      disabled: !editing || applying,
+      action: cancelEdit,
+    },
+    {
+      id: "kube.yaml.reveal-secret",
+      group: "Manifest",
+      label: "Reveal Secret values",
+      keywords: "reveal secret values manifest kubernetes",
+      icon: <LockOutlined />,
+      disabled: !isSecret || secretRevealed || revealing,
+      action: () => void revealValues(),
+    },
+    {
+      id: "kube.yaml.hide-secret",
+      group: "Manifest",
+      label: "Hide Secret values",
+      keywords: "hide secret values manifest kubernetes",
+      icon: <LockOutlined />,
+      disabled: !isSecret || !secretRevealed,
+      action: hideValues,
+    },
+    {
+      id: "kube.yaml.toggle-status",
+      group: "Manifest",
+      label: hideStatus ? "Show status in manifest" : "Hide status from manifest",
+      keywords: "status manifest yaml json kubernetes",
+      icon: <CodeOutlined />,
+      badge: hideStatus ? "hidden" : "shown",
+      disabled: editing,
+      action: () => setHideStatus((value) => !value),
+    },
+    {
+      id: "kube.yaml.toggle-managed",
+      group: "Manifest",
+      label: hideManaged ? "Show managedFields in manifest" : "Hide managedFields from manifest",
+      keywords: "managedfields manifest yaml json kubernetes",
+      icon: <CodeOutlined />,
+      badge: hideManaged ? "hidden" : "shown",
+      disabled: editing,
+      action: () => setHideManaged((value) => !value),
+    },
+  ]);
 
   return (
     <div className="card">

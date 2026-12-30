@@ -24,6 +24,7 @@ import {
 } from "../../../components/icons";
 import TabTransition from "../../../components/TabTransition";
 import { Mono, Pill, StateDot } from "../../../components/ui";
+import { usePageCommands } from "../../../hooks/usePageCommands";
 import { compactDuration, isZeroTime } from "../../../lib/format";
 import { queryKeys } from "../../../lib/queryClient";
 import {
@@ -191,6 +192,7 @@ export default function ContainerDetailPage() {
 
   const running = !!ctr?.State?.Running && !ctr.State.Paused;
   const paused = !!ctr?.State?.Paused;
+  const live = running || paused;
   const stats = useLiveStats(id, running);
 
   const action = useMutation({
@@ -210,6 +212,163 @@ export default function ContainerDetailPage() {
       () => message.error("Clipboard unavailable"),
     );
   };
+
+  const name = ctr ? containerName(ctr) : "";
+  const compose = ctr ? composeOf(ctr) : null;
+  const health = ctr?.State?.Health?.Status;
+  const state = paused ? "paused" : (ctr?.State?.Status ?? "unknown");
+
+  const confirmKill = () => {
+    if (!ctr) return;
+    modal.confirm({
+      title: "Terminate container?",
+      centered: true,
+      okText: "Terminate",
+      okType: "danger",
+      content: (
+        <span>
+          <Mono>{name}</Mono> will be immediately terminated (SIGKILL) with no graceful shutdown.
+        </span>
+      ),
+      onOk: () => action.mutateAsync("kill"),
+    });
+  };
+
+  const remove = () => {
+    if (!ctr) return;
+    modal.confirm({
+      title: "Remove container?",
+      centered: true,
+      okText: "Remove",
+      okType: "danger",
+      content: (
+        <span>
+          <Mono>{name}</Mono> will be stopped and deleted. Named volumes are kept.
+        </span>
+      ),
+      onOk: async () => {
+        await action.mutateAsync("remove");
+        message.success(`${name} removed`);
+        void navigate("/containers");
+      },
+    });
+  };
+
+  const tabMeta: { key: TabKey; icon: ReactNode; label: string }[] = [
+    { key: "logs", icon: <FileTextOutlined />, label: "Logs" },
+    { key: "info", icon: <InfoCircleOutlined />, label: "Info" },
+    { key: "image", icon: <BlockOutlined />, label: "Image" },
+    { key: "env", icon: <SettingOutlined />, label: "Environment" },
+    { key: "monitor", icon: <LineChartOutlined />, label: "Monitor" },
+    { key: "files", icon: <FolderOutlined />, label: "Files" },
+    { key: "exec", icon: <CodeOutlined />, label: "Exec" },
+  ];
+
+  usePageCommands([
+    {
+      id: "container.back",
+      group: "Container",
+      label: "Back to containers",
+      keywords: "back containers list navigation",
+      icon: <ArrowLeftOutlined />,
+      action: () => void navigate("/containers"),
+    },
+    {
+      id: "container.start",
+      group: "Container",
+      label: "Start container",
+      keywords: "start run container",
+      icon: <PlayCircleOutlined />,
+      disabled: !ctr || running || paused || pending !== null,
+      action: () => action.mutate("start"),
+    },
+    {
+      id: "container.pause",
+      group: "Container",
+      label: "Pause container",
+      keywords: "pause freeze container",
+      icon: <PauseCircleOutlined />,
+      disabled: !ctr || !running || pending !== null,
+      action: () => action.mutate("pause"),
+    },
+    {
+      id: "container.unpause",
+      group: "Container",
+      label: "Unpause container",
+      keywords: "unpause resume unfreeze container",
+      icon: <PlayCircleOutlined />,
+      disabled: !ctr || !paused || pending !== null,
+      action: () => action.mutate("unpause"),
+    },
+    {
+      id: "container.restart",
+      group: "Container",
+      label: "Restart container",
+      keywords: "restart reload container",
+      icon: <ReloadOutlined />,
+      disabled: !ctr || !live || pending !== null,
+      action: () => action.mutate("restart"),
+    },
+    {
+      id: "container.stop",
+      group: "Container",
+      label: "Stop container",
+      keywords: "stop shutdown container",
+      icon: <PoweroffOutlined />,
+      danger: true,
+      disabled: !ctr || !live || pending !== null,
+      action: () => action.mutate("stop"),
+    },
+    {
+      id: "container.kill",
+      group: "Container",
+      label: "Kill container",
+      keywords: "kill terminate sigkill container",
+      icon: <StopOutlined />,
+      danger: true,
+      disabled: !ctr || !running || pending !== null,
+      action: confirmKill,
+    },
+    {
+      id: "container.remove",
+      group: "Container",
+      label: "Remove container",
+      keywords: "remove delete container",
+      icon: <DeleteOutlined />,
+      danger: true,
+      badge: name || undefined,
+      disabled: !ctr || pending !== null,
+      action: remove,
+    },
+    {
+      id: "container.copy-id",
+      group: "Container",
+      label: "Copy container ID",
+      keywords: "copy id container",
+      icon: <CopyOutlined />,
+      disabled: !ctr,
+      action: () => ctr && onCopy(ctr.Id, "Container ID"),
+    },
+    {
+      id: "container.copy-inspect",
+      group: "Container",
+      label: "Copy container inspect JSON",
+      keywords: "copy inspect json container config",
+      icon: <FileTextOutlined />,
+      disabled: !ctr,
+      action: () => ctr && onCopy(JSON.stringify(ctr, null, 2), "Inspect JSON"),
+    },
+    ...tabMeta.map((item) => ({
+      id: `container.tab.${item.key}`,
+      group: "Tabs",
+      label: `Show ${item.label} tab`,
+      keywords: `tab ${item.label} container`,
+      icon: item.icon,
+      badge: tab === item.key ? "current" : undefined,
+      disabled: !ctr,
+      action: () => setTab(item.key),
+    })),
+  ]);
 
   if (inspect.isLoading) {
     return (
@@ -234,31 +393,6 @@ export default function ContainerDetailPage() {
     );
   }
 
-  const name = containerName(ctr);
-  const compose = composeOf(ctr);
-  const health = ctr.State?.Health?.Status;
-  const state = paused ? "paused" : (ctr.State?.Status ?? "unknown");
-  const live = running || paused;
-
-  const remove = () => {
-    modal.confirm({
-      title: "Remove container?",
-      centered: true,
-      okText: "Remove",
-      okType: "danger",
-      content: (
-        <span>
-          <Mono>{name}</Mono> will be stopped and deleted. Named volumes are kept.
-        </span>
-      ),
-      onOk: async () => {
-        await action.mutateAsync("remove");
-        message.success(`${name} removed`);
-        void navigate("/containers");
-      },
-    });
-  };
-
   const moreItems: MenuProps["items"] = [
     {
       key: "kill",
@@ -268,20 +402,7 @@ export default function ContainerDetailPage() {
         "Kill",
         "Sends SIGKILL: processes end immediately with no graceful shutdown. Use it when Stop hangs.",
       ),
-      onClick: () => {
-        modal.confirm({
-          title: "Terminate container?",
-          centered: true,
-          okText: "Terminate",
-          okType: "danger",
-          content: (
-            <span>
-              <Mono>{name}</Mono> will be immediately terminated (SIGKILL) with no graceful shutdown.
-            </span>
-          ),
-          onOk: () => action.mutateAsync("kill"),
-        });
-      },
+      onClick: confirmKill,
     },
     {
       key: "copy-id",
@@ -312,20 +433,16 @@ export default function ContainerDetailPage() {
   ];
 
   const tabProps: TabProps = { ctr, image: image.data, onCopy, onOpenTab: setTab };
-  const tabs: { key: TabKey; icon: ReactNode; label: string; render: () => ReactNode }[] = [
-    { key: "logs", icon: <FileTextOutlined />, label: "Logs", render: () => <LogsTab {...tabProps} /> },
-    { key: "info", icon: <InfoCircleOutlined />, label: "Info", render: () => <InfoTab {...tabProps} /> },
-    { key: "image", icon: <BlockOutlined />, label: "Image", render: () => <ImageTab {...tabProps} /> },
-    { key: "env", icon: <SettingOutlined />, label: "Environment", render: () => <EnvTab {...tabProps} /> },
-    {
-      key: "monitor",
-      icon: <LineChartOutlined />,
-      label: "Monitor",
-      render: () => <MonitorTab {...tabProps} />,
-    },
-    { key: "files", icon: <FolderOutlined />, label: "Files", render: () => <FilesTab {...tabProps} /> },
-    { key: "exec", icon: <CodeOutlined />, label: "Exec", render: () => <ExecTab {...tabProps} /> },
-  ];
+  const tabRenders: Record<TabKey, () => ReactNode> = {
+    logs: () => <LogsTab {...tabProps} />,
+    info: () => <InfoTab {...tabProps} />,
+    image: () => <ImageTab {...tabProps} />,
+    env: () => <EnvTab {...tabProps} />,
+    monitor: () => <MonitorTab {...tabProps} />,
+    files: () => <FilesTab {...tabProps} />,
+    exec: () => <ExecTab {...tabProps} />,
+  };
+  const tabs = tabMeta.map((item) => ({ ...item, render: tabRenders[item.key] }));
 
   return (
     <div>

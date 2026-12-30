@@ -3,11 +3,29 @@ import { getTauriVersion, getVersion } from "@tauri-apps/api/app";
 import { Button, Progress } from "antd";
 import { CloudDownloadOutlined, SyncOutlined } from "../../../components/icons";
 import { useAppUpdater } from "../../../hooks/useAppUpdater";
+import { usePageCommands } from "../../../hooks/usePageCommands";
 import { queryKeys } from "../../../lib/queryClient";
 
 function UpdateControls() {
   const { status, update, percent, error, checkForUpdate, installUpdate } = useAppUpdater();
   const busy = status === "downloading" || status === "installing";
+  const canInstall = status === "available" && Boolean(update);
+
+  usePageCommands([
+    {
+      id: "settings.update",
+      group: "Settings",
+      label: canInstall && update ? `Install update ${update.version} and restart` : "Check for updates",
+      keywords: "update upgrade version install check",
+      icon: canInstall ? <CloudDownloadOutlined /> : <SyncOutlined />,
+      badge: status === "checking" ? "checking" : status,
+      disabled: busy || status === "checking",
+      action: () => {
+        if (canInstall) void installUpdate();
+        else void checkForUpdate();
+      },
+    },
+  ]);
 
   return (
     <div className="toolbar" style={{ marginTop: 12 }}>

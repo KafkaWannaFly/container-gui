@@ -1,7 +1,13 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { App } from "antd";
 import { type Dispatch, type Key, type SetStateAction, useState } from "react";
-import { DeleteOutlined } from "../../../components/icons";
+import {
+  ClearOutlined,
+  CloudDownloadOutlined,
+  DeleteOutlined,
+  ExpandAltOutlined,
+  ShrinkOutlined,
+} from "../../../components/icons";
 import { usePageCommands } from "../../../hooks/usePageCommands";
 import { queryKeys } from "../../../lib/queryClient";
 import { pruneImages, removeImage } from "../../../services/tauriApi";
@@ -14,6 +20,10 @@ interface UseImageListActionsParams {
   selectedRows: Row[];
   usageByImage: Map<string, ImageUsage>;
   setSelected: Dispatch<SetStateAction<Key[]>>;
+  onPullOpen: () => void;
+  allExpanded: boolean;
+  hasGroups: boolean;
+  onToggleAll: () => void;
 }
 
 export function useImageListActions({
@@ -22,6 +32,10 @@ export function useImageListActions({
   selectedRows,
   usageByImage,
   setSelected,
+  onPullOpen,
+  allExpanded,
+  hasGroups,
+  onToggleAll,
 }: UseImageListActionsParams) {
   const { modal, message } = App.useApp();
   const queryClient = useQueryClient();
@@ -87,7 +101,44 @@ export function useImageListActions({
     setSelected([]);
   };
 
+  const runPrune = () => {
+    const unusedRows = leaves.filter((r) => !usageByImage.has(r.id));
+    const refs = unusedRows.map((r) => r.ref);
+    const keys = new Set(unusedRows.map((r) => r.key));
+    const ids = new Set(unused.map((i) => i.id));
+    setPending((prev) => new Set([...prev, ...refs]));
+    setSelected((prev) => prev.filter((k) => !keys.has(String(k))));
+    void pruneMutation
+      .mutateAsync(ids)
+      .catch(() => undefined)
+      .finally(() =>
+        setPending((prev) => {
+          const next = new Set(prev);
+          for (const ref of refs) next.delete(ref);
+          return next;
+        }),
+      );
+  };
+
   usePageCommands([
+    {
+      id: "images.pull",
+      group: "Images",
+      label: "Pull image",
+      keywords: "pull image download registry",
+      icon: <CloudDownloadOutlined />,
+      action: onPullOpen,
+    },
+    {
+      id: "images.toggle-groups",
+      group: "Images",
+      label: allExpanded ? "Collapse all image groups" : "Expand all image groups",
+      keywords: "expand collapse groups images tags",
+      icon: allExpanded ? <ShrinkOutlined /> : <ExpandAltOutlined />,
+      badge: allExpanded ? "expanded" : "collapsed",
+      disabled: !hasGroups,
+      action: onToggleAll,
+    },
     {
       id: "images.delete-selected",
       group: "Selected",
@@ -108,26 +159,27 @@ export function useImageListActions({
         });
       },
     },
+    {
+      id: "images.prune-unused",
+      group: "Prune",
+      label: "Prune unused images",
+      keywords: "prune clean unused dangling images",
+      icon: <ClearOutlined />,
+      danger: true,
+      badge: `${unused.length} unused`,
+      disabled: !unused.length || pruneMutation.isPending,
+      action: () => {
+        modal.confirm({
+          title: `Prune ${unused.length} unused image(s)?`,
+          centered: true,
+          okText: "Prune",
+          okType: "danger",
+          content: "Images not used by any running or stopped container will be removed.",
+          onOk: runPrune,
+        });
+      },
+    },
   ]);
-
-  const runPrune = () => {
-    const unusedRows = leaves.filter((r) => !usageByImage.has(r.id));
-    const refs = unusedRows.map((r) => r.ref);
-    const keys = new Set(unusedRows.map((r) => r.key));
-    const ids = new Set(unused.map((i) => i.id));
-    setPending((prev) => new Set([...prev, ...refs]));
-    setSelected((prev) => prev.filter((k) => !keys.has(String(k))));
-    void pruneMutation
-      .mutateAsync(ids)
-      .catch(() => undefined)
-      .finally(() =>
-        setPending((prev) => {
-          const next = new Set(prev);
-          for (const ref of refs) next.delete(ref);
-          return next;
-        }),
-      );
-  };
 
   return {
     pending,

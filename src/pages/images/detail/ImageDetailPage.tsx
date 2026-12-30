@@ -1,9 +1,17 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { App, Button, Result, Spin } from "antd";
 import { useNavigate, useParams, useSearchParams } from "react-router-dom";
-import { ArrowLeftOutlined } from "../../../components/icons";
+import {
+  ArrowLeftOutlined,
+  BlockOutlined,
+  CopyOutlined,
+  DeleteOutlined,
+  HistoryOutlined,
+  InfoCircleOutlined,
+} from "../../../components/icons";
 import TabTransition from "../../../components/TabTransition";
 import { Mono } from "../../../components/ui";
+import { usePageCommands } from "../../../hooks/usePageCommands";
 import { queryKeys } from "../../../lib/queryClient";
 import { removeImage } from "../../../services/tauriApi";
 import { shortId } from "../../../types/docker";
@@ -56,6 +64,85 @@ export default function ImageDetailPage() {
     );
   };
 
+  const title = !image ? "" : repo === "<none>" || !tag ? shortId(image.Id) : `${repo}:${tag}`;
+
+  const confirmDelete = () => {
+    if (!image) return;
+    modal.confirm({
+      title: "Delete image?",
+      centered: true,
+      okText: "Delete",
+      okType: "danger",
+      content: (
+        <span>
+          <Mono>{title}</Mono>
+          {tags.length > 1 ? ` and all ${tags.length} of its tags` : ""} will be deleted.
+          {containers.length ? ` ${containers.length} container(s) still reference it.` : ""}
+        </span>
+      ),
+      onOk: () => remove.mutateAsync(),
+    });
+  };
+
+  const tabMeta = [
+    { key: "overview", label: "Overview", icon: <InfoCircleOutlined /> },
+    { key: "build", label: "Build", icon: <HistoryOutlined /> },
+    { key: "containers", label: "Containers", icon: <BlockOutlined /> },
+  ];
+
+  usePageCommands([
+    {
+      id: "image.back",
+      group: "Image",
+      label: "Back to images",
+      keywords: "back images list navigation",
+      icon: <ArrowLeftOutlined />,
+      action: () => void navigate("/images"),
+    },
+    {
+      id: "image.delete",
+      group: "Image",
+      label: "Delete image",
+      keywords: "delete remove image",
+      icon: <DeleteOutlined />,
+      danger: true,
+      badge: title || undefined,
+      disabled: !image || remove.isPending,
+      action: confirmDelete,
+    },
+    {
+      id: "image.copy-id",
+      group: "Image",
+      label: "Copy image ID",
+      keywords: "copy id image",
+      icon: <CopyOutlined />,
+      disabled: !image,
+      action: () => image && onCopy(image.Id, "Image ID"),
+    },
+    {
+      id: "image.copy-reference",
+      group: "Image",
+      label: "Copy image reference",
+      keywords: "copy reference tag image",
+      icon: <CopyOutlined />,
+      disabled: !image || !tag,
+      action: () => {
+        if (!image) return;
+        onCopy(tag ? `${repo}:${tag}` : image.Id, "Image reference");
+      },
+    },
+    ...tabMeta.map((item) => ({
+      id: `image.tab.${item.key}`,
+      group: "Tabs",
+      label: `Show ${item.label} tab`,
+      keywords: `tab ${item.label} image`,
+      icon: item.icon,
+      badge: tab === item.key ? "current" : undefined,
+      disabled: !image,
+      action: () => setTab(item.key),
+    })),
+  ]);
+
   if (inspect.isLoading) {
     return (
       <div style={{ display: "flex", justifyContent: "center", paddingTop: 120 }}>
@@ -78,25 +165,6 @@ export default function ImageDetailPage() {
       />
     );
   }
-
-  const title = repo === "<none>" || !tag ? shortId(image.Id) : `${repo}:${tag}`;
-
-  const confirmDelete = () => {
-    modal.confirm({
-      title: "Delete image?",
-      centered: true,
-      okText: "Delete",
-      okType: "danger",
-      content: (
-        <span>
-          <Mono>{title}</Mono>
-          {tags.length > 1 ? ` and all ${tags.length} of its tags` : ""} will be deleted.
-          {containers.length ? ` ${containers.length} container(s) still reference it.` : ""}
-        </span>
-      ),
-      onOk: () => remove.mutateAsync(),
-    });
-  };
 
   return (
     <div>

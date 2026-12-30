@@ -2,13 +2,16 @@ import type { App, MenuProps } from "antd";
 import type { NavigateFunction } from "react-router-dom";
 import {
   DeleteOutlined,
+  ExpandAltOutlined,
   FileTextOutlined,
   InfoCircleOutlined,
   MinusCircleOutlined,
   PauseCircleOutlined,
   PlayCircleOutlined,
   ReloadOutlined,
+  ShrinkOutlined,
   StopOutlined,
+  SyncOutlined,
 } from "../../../components/icons";
 import { Mono } from "../../../components/ui";
 import { usePageCommands } from "../../../hooks/usePageCommands";
@@ -232,17 +235,44 @@ export function useContainerPageCommands({
   selectedIds,
   eligibleIds,
   runBatch,
+  onRefresh,
+  allExpanded,
+  hasGroups,
+  onToggleAll,
 }: {
   modal: ReturnType<typeof App.useApp>["modal"];
   selectedIds: string[];
   eligibleIds: (action: ActionKind) => string[];
   runBatch: (action: ActionKind) => void;
+  onRefresh: () => void;
+  allExpanded: boolean;
+  hasGroups: boolean;
+  onToggleAll: () => void;
 }) {
   const startEligibleCount = eligibleIds("start").length;
   const stopEligibleCount = eligibleIds("stop").length;
   const pauseEligibleCount = eligibleIds("pause").length;
+  const restartEligibleCount = eligibleIds("restart").length;
 
   usePageCommands([
+    {
+      id: "containers.refresh",
+      group: "Containers",
+      label: "Refresh containers",
+      keywords: "refresh reload containers",
+      icon: <SyncOutlined />,
+      action: onRefresh,
+    },
+    {
+      id: "containers.toggle-groups",
+      group: "Containers",
+      label: allExpanded ? "Collapse all compose groups" : "Expand all compose groups",
+      keywords: "expand collapse groups compose tree",
+      icon: allExpanded ? <ShrinkOutlined /> : <ExpandAltOutlined />,
+      badge: allExpanded ? "expanded" : "collapsed",
+      disabled: !hasGroups,
+      action: onToggleAll,
+    },
     {
       id: "containers.start-selected",
       group: "Selected",
@@ -272,6 +302,16 @@ export function useContainerPageCommands({
       badge: `${pauseEligibleCount} eligible`,
       disabled: !pauseEligibleCount,
       action: () => runBatch("pause"),
+    },
+    {
+      id: "containers.restart-selected",
+      group: "Selected",
+      label: "Restart selected containers",
+      keywords: "restart selected containers",
+      icon: <ReloadOutlined />,
+      badge: `${restartEligibleCount} eligible`,
+      disabled: !restartEligibleCount,
+      action: () => runBatch("restart"),
     },
     {
       id: "containers.delete-selected",

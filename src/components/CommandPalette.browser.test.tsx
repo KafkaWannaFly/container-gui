@@ -50,6 +50,28 @@ function PageCommandsHarness({ showHost, onPing }: { showHost: boolean; onPing: 
   );
 }
 
+function MultiSourceCommandsHost({ label, onRun }: { label: string; onRun: () => void }) {
+  usePageCommands([
+    {
+      id: "source.alpha",
+      group: "Alpha",
+      label: "Alpha action",
+      icon: null,
+      action: () => {},
+    },
+  ]);
+  usePageCommands([
+    {
+      id: "source.beta",
+      group: "Beta",
+      label,
+      icon: null,
+      action: onRun,
+    },
+  ]);
+  return null;
+}
+
 describe("CommandPalette", () => {
   beforeEach(() => {
     resetCommandPaletteStore();
@@ -283,6 +305,34 @@ describe("CommandPalette", () => {
       useCommandPaletteStore.getState().openPalette();
       await expect.element(screen.getByPlaceholder("Type a command or search…")).toBeVisible();
       await expect.element(screen.getByRole("button", { name: /Ping selected/i })).not.toBeInTheDocument();
+    });
+
+    it("merges commands from sibling sources and refreshes context-aware labels", async () => {
+      const onRun = vi.fn<() => void>();
+      const screen = await renderWithProviders(
+        <>
+          <MultiSourceCommandsHost label="First label" onRun={onRun} />
+          <CommandPalette />
+        </>,
+      );
+      useCommandPaletteStore.getState().openPalette();
+
+      await expect.element(screen.getByRole("button", { name: "Alpha action" })).toBeVisible();
+      const beta = screen.getByRole("button", { name: "First label" });
+      await expect.element(beta).toBeVisible();
+
+      await screen.rerender(
+        <>
+          <MultiSourceCommandsHost label="Second label" onRun={onRun} />
+          <CommandPalette />
+        </>,
+      );
+      await expect.element(screen.getByRole("button", { name: "Second label" })).toBeVisible();
+      await expect.element(screen.getByRole("button", { name: "First label" })).not.toBeInTheDocument();
+      await expect.element(screen.getByRole("button", { name: "Alpha action" })).toBeVisible();
+
+      await screen.getByRole("button", { name: "Second label" }).click();
+      expect(onRun).toHaveBeenCalledTimes(1);
     });
 
     it("shows an error toast when a command action rejects", async () => {

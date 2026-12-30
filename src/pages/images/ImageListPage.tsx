@@ -78,6 +78,10 @@ export default function ImageListPage() {
     selectedRows,
     usageByImage,
     setSelected,
+    onPullOpen: () => setPullOpen(true),
+    allExpanded: treeTable.allExpanded,
+    hasGroups: treeTable.hasGroups,
+    onToggleAll: treeTable.toggleAll,
   });
 
   const rowMenuGroups = (row: Row) =>

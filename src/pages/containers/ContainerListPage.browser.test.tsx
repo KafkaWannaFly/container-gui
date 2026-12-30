@@ -2,6 +2,7 @@ import { clearMocks } from "@tauri-apps/api/mocks";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup } from "vitest-browser-react";
 import { page } from "vitest/browser";
+import { findPageCommand, getPageCommand } from "../../test/commands";
 import { makeContainer, makeContainerStats, makeSystemInfo } from "../../test/fixtures/docker";
 import { setupIpcMock } from "../../test/ipc";
 import { renderWithProviders } from "../../test/render";
@@ -181,6 +182,43 @@ describe("ContainerListPage", () => {
     await expect
       .poll(() => ipc.callsFor("container_action"))
       .toEqual([{ cmd: "container_action", args: { id: SOLO_ID, action: "restart" } }]);
+  });
+
+  it("registers context-aware commands for refresh, group expansion, and selected actions", async () => {
+    const ipc = setupContainerListIpc();
+
+    await renderWithProviders(<ContainerListPage />, { initialEntries: ["/containers"] });
+    await expect.element(page.getByRole("link", { name: "web-1" })).toBeVisible();
+
+    const toggleBefore = getPageCommand("containers.toggle-groups");
+    expect(toggleBefore.disabled).toBe(false);
+    expect(toggleBefore.label).toMatch(/compose groups/);
+    void toggleBefore.action();
+    await expect.poll(() => findPageCommand("containers.toggle-groups")?.label).not.toBe(toggleBefore.label);
+    await expect.element(page.getByRole("link", { name: "web-1" })).not.toBeInTheDocument();
+
+    const refresh = getPageCommand("containers.refresh");
+    const listCallsBefore = ipc.callsFor("list_containers").length;
+    void refresh.action();
+    await expect.poll(() => ipc.callsFor("list_containers").length).toBeGreaterThan(listCallsBefore);
+
+    // Restore groups so the compose children are selectable again.
+    void getPageCommand("containers.toggle-groups").action();
+    await expect.element(page.getByRole("link", { name: "web-1" })).toBeVisible();
+
+    const groupRow = page.getByRole("row").filter({ hasText: "demo-stack" });
+    await groupRow.getByRole("checkbox").click();
+    await expect.element(page.getByText("2 selected")).toBeVisible();
+
+    await expect.poll(() => getPageCommand("containers.start-selected").badge).toBe("1 eligible");
+    await expect.poll(() => getPageCommand("containers.stop-selected").badge).toBe("1 eligible");
+    await expect.poll(() => getPageCommand("containers.restart-selected").badge).toBe("1 eligible");
+    expect(getPageCommand("containers.delete-selected").badge).toBe("2 selected");
+
+    void getPageCommand("containers.restart-selected").action();
+    await expect
+      .poll(() => ipc.callsFor("container_action"))
+      .toEqual([{ cmd: "container_action", args: { id: WEB_ID, action: "restart" } }]);
   });
 
   it("confirms and removes a container via the row context menu", async () => {

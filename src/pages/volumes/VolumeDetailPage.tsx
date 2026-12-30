@@ -14,6 +14,7 @@ import {
 import { Section, useSections } from "../../components/Section";
 import TabTransition from "../../components/TabTransition";
 import { Mono, Pill, StateDot, StateTag } from "../../components/ui";
+import { usePageCommands } from "../../hooks/usePageCommands";
 import { localTime } from "../../lib/format";
 import { queryKeys } from "../../lib/queryClient";
 import { getVolumeDetail, listVolumes, removeVolume } from "../../services/tauriApi";
@@ -185,6 +186,105 @@ export default function VolumeDetailPage() {
       <span className="dim">Not reported by the engine</span>
     );
 
+  const selectTab = (key: string) =>
+    setParams(
+      (previous) => {
+        const next = new URLSearchParams(previous);
+        next.set("tab", key);
+        return next;
+      },
+      { replace: true },
+    );
+
+  const confirmDelete = () => {
+    if (!volume) return;
+    modal.confirm({
+      title: "Delete volume?",
+      centered: true,
+      okText: "Delete",
+      okType: "danger",
+      content: (
+        <span>
+          All data in <Mono>{volume.name}</Mono> will be permanently lost. This cannot be undone.
+        </span>
+      ),
+      onOk: () => remove.mutateAsync(),
+    });
+  };
+
+  usePageCommands([
+    {
+      id: "volume.back",
+      group: "Volume",
+      label: "Back to volumes",
+      keywords: "back volumes list navigation",
+      icon: <ArrowLeftOutlined />,
+      action: () => void navigate("/volumes"),
+    },
+    {
+      id: "volume.refresh",
+      group: "Volume",
+      label: "Refresh volume",
+      keywords: "refresh reload volume",
+      icon: <ReloadOutlined />,
+      disabled: busy,
+      action: refresh,
+    },
+    {
+      id: "volume.delete",
+      group: "Volume",
+      label: "Delete volume",
+      keywords: "delete remove volume",
+      icon: <DeleteOutlined />,
+      danger: true,
+      badge: volume?.name,
+      disabled: !volume || inUse || busy || detail.isError || remove.isPending,
+      action: confirmDelete,
+    },
+    {
+      id: "volume.copy-name",
+      group: "Volume",
+      label: "Copy volume name",
+      keywords: "copy name volume",
+      icon: <CopyOutlined />,
+      disabled: !volume,
+      action: () => {
+        if (volume) copy(volume.name, "Volume name");
+      },
+    },
+    {
+      id: "volume.copy-mountpoint",
+      group: "Volume",
+      label: "Copy volume mountpoint",
+      keywords: "copy mountpoint path volume",
+      icon: <CopyOutlined />,
+      disabled: !volume?.mountpoint,
+      action: () => {
+        if (volume?.mountpoint) copy(volume.mountpoint, "Mountpoint");
+      },
+    },
+    {
+      id: "volume.tab.overview",
+      group: "Tabs",
+      label: "Show Overview tab",
+      keywords: "tab overview volume",
+      icon: <InfoCircleOutlined />,
+      badge: tab === "overview" ? "current" : undefined,
+      disabled: !volume,
+      action: () => selectTab("overview"),
+    },
+    {
+      id: "volume.tab.containers",
+      group: "Tabs",
+      label: "Show Containers tab",
+      keywords: "tab containers volume",
+      icon: <BlockOutlined />,
+      badge: tab === "containers" ? "current" : undefined,
+      disabled: !volume,
+      action: () => selectTab("containers"),
+    },
+  ]);
+
   if (detail.isPending) {
     return (
       <div style={{ display: "flex", justifyContent: "center", paddingTop: 120 }}>
@@ -211,20 +311,6 @@ export default function VolumeDetailPage() {
     );
   }
 
-  const confirmDelete = () => {
-    modal.confirm({
-      title: "Delete volume?",
-      centered: true,
-      okText: "Delete",
-      okType: "danger",
-      content: (
-        <span>
-          All data in <Mono>{volume.name}</Mono> will be permanently lost. This cannot be undone.
-        </span>
-      ),
-      onOk: () => remove.mutateAsync(),
-    });
-  };
   const size =
     summary === undefined
       ? "Unknown"
@@ -336,16 +422,7 @@ export default function VolumeDetailPage() {
 
           <Tabs
             activeKey={tab}
-            onChange={(key) =>
-              setParams(
-                (previous) => {
-                  const next = new URLSearchParams(previous);
-                  next.set("tab", key);
-                  return next;
-                },
-                { replace: true },
-              )
-            }
+            onChange={selectTab}
             items={[
               { key: "overview", label: "Overview", icon: <InfoCircleOutlined /> },
               {

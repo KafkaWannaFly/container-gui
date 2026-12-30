@@ -14,6 +14,7 @@ import {
   SearchOutlined,
 } from "../../../components/icons";
 import { CopyButton, Mono, SearchInput, StateDot, useSearch } from "../../../components/ui";
+import { usePageCommands } from "../../../hooks/usePageCommands";
 import { buildTermTheme } from "../../../lib/termTheme";
 import { type ExecSession, startKubeExec } from "../../../services/tauriApi";
 import { useAppearanceStore } from "../../../stores/appearanceStore";
@@ -282,6 +283,62 @@ function ExecTabInner({ detail, cluster, onCopy, onOpenTab, initialContainer }: 
       })).filter((g) => g.items.length > 0),
     [search],
   );
+
+  usePageCommands([
+    {
+      id: "kube.exec.disconnect",
+      group: "Exec",
+      label: "Disconnect exec session",
+      keywords: "disconnect close terminal exec shell pod kubernetes",
+      icon: <DisconnectOutlined />,
+      danger: true,
+      badge: status === "attached" ? "attached" : "detached",
+      disabled: !canExec || status !== "attached",
+      action: disconnect,
+    },
+    {
+      id: "kube.exec.reconnect",
+      group: "Exec",
+      label: "Reconnect exec session",
+      keywords: "reconnect restart terminal exec shell pod kubernetes",
+      icon: <ReloadOutlined />,
+      disabled: !canExec || !activeContainer,
+      action: reconnect,
+    },
+    {
+      id: "kube.exec.toggle-cheatsheet",
+      group: "Exec",
+      label: showSheet ? "Hide exec cheat sheet" : "Show exec cheat sheet",
+      keywords: "cheat sheet commands help exec kubernetes",
+      icon: showSheet ? <MenuUnfoldOutlined /> : <MenuFoldOutlined />,
+      badge: showSheet ? "shown" : "hidden",
+      disabled: !canExec,
+      action: () => setExec({ cheatsheet: !showSheet }),
+    },
+    {
+      id: "kube.exec.copy-command",
+      group: "Exec",
+      label: "Copy kubectl exec command",
+      keywords: "copy kubectl exec command shell pod kubernetes",
+      icon: <CopyOutlined />,
+      disabled: !canExec || !activeContainer,
+      action: () => {
+        if (!activeContainer) return;
+        const command = kubectlCommand(cluster, [
+          "-n",
+          namespace,
+          "exec",
+          "-it",
+          podName,
+          "-c",
+          activeContainer,
+          "--",
+          shell,
+        ]);
+        onCopy(command, "kubectl exec command");
+      },
+    },
+  ]);
 
   if (!canExec) {
     return (

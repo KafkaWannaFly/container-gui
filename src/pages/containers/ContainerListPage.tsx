@@ -71,6 +71,10 @@ export default function ContainerListPage() {
     selectedIds: actions.selectedIds,
     eligibleIds: actions.eligibleIds,
     runBatch: actions.runBatch,
+    onRefresh: () => void queryClient.invalidateQueries({ queryKey: queryKeys.containersPrefix() }),
+    allExpanded: treeTable.allExpanded,
+    hasGroups: treeTable.hasGroups,
+    onToggleAll: treeTable.toggleAll,
   });
 
   const rowMenuGroups = createRowMenuGroups({

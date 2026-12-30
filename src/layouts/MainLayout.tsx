@@ -7,10 +7,12 @@ import { AppErrorBoundary, SilentErrorBoundary } from "../components/boundaries"
 import ClusterLifecycleNotifier from "../components/ClusterLifecycleNotifier";
 import CommandPalette from "../components/CommandPalette";
 import EngineSetupWizard from "../components/EngineSetupWizard";
+import { CloudDownloadOutlined, ReloadOutlined } from "../components/icons";
 import PageTransition from "../components/PageTransition";
 import { Glyph } from "../components/ui";
 import UpdateNotifier from "../components/UpdateNotifier";
 import { useDockerEvents } from "../hooks/useDockerEvents";
+import { usePageCommands } from "../hooks/usePageCommands";
 import { endpointOrigin } from "../lib/endpointOrigin";
 import { queryKeys } from "../lib/queryClient";
 import { getDockerStatus, setCloseToTray } from "../services/tauriApi";
@@ -86,6 +88,27 @@ export default function MainLayout() {
     document.addEventListener("contextmenu", suppress);
     return () => document.removeEventListener("contextmenu", suppress);
   }, []);
+
+  usePageCommands([
+    {
+      id: "app.engine-setup",
+      group: "Application",
+      label: "Open container engine setup",
+      keywords: "setup install engine docker podman wizard connection",
+      icon: <CloudDownloadOutlined />,
+      badge: standby ? "engine offline" : undefined,
+      action: () => setSetupOpen(true),
+    },
+    {
+      id: "app.retry-engine",
+      group: "Application",
+      label: "Retry container engine connection",
+      keywords: "retry reconnect refresh engine docker status",
+      icon: <ReloadOutlined />,
+      disabled: !standby,
+      action: () => void refetch(),
+    },
+  ]);
 
   return (
     <HotkeysProvider>

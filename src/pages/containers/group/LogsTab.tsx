@@ -1,7 +1,15 @@
 import { type UIEvent, useEffect, useMemo, useRef, useState } from "react";
+import {
+  ClearOutlined,
+  PauseCircleOutlined,
+  PlayCircleOutlined,
+  SyncOutlined,
+  WarningOutlined,
+} from "../../../components/icons";
 import { isPaneAtBottom, scrollPanesToBottom } from "../../../components/logs";
 import { resolveZone } from "../../../components/logs/logParse";
 import { useSearch } from "../../../components/ui";
+import { usePageCommands } from "../../../hooks/usePageCommands";
 import { useSvcColor } from "../../../hooks/useSvcColor";
 import { useLogsPreferences } from "../../../stores/preferencesStore";
 import type { ContainerSummary } from "../../../types/docker";
@@ -77,6 +85,46 @@ export default function LogsTab({
   const only = (id: string) => setHidden(containers.filter((ctr) => ctr.id !== id).map((ctr) => ctr.id));
   const toggleAnchor = (ts: string) => setAnchor((prev) => (prev === ts ? null : ts));
   const zone = useMemo(() => resolveZone(stamps), [stamps]);
+
+  usePageCommands([
+    {
+      id: "group.logs.toggle-follow",
+      group: "Logs",
+      label: follow ? "Pause log following" : "Resume log following",
+      keywords: "follow pause resume scroll logs",
+      icon: follow ? <PauseCircleOutlined /> : <PlayCircleOutlined />,
+      badge: follow ? "following" : "paused",
+      action: () => setFollow((prev) => !prev),
+    },
+    {
+      id: "group.logs.clear",
+      group: "Logs",
+      label: "Clear log view",
+      keywords: "clear hide logs view",
+      icon: <ClearOutlined />,
+      disabled: !allLines.length,
+      action: () => setCleared(allLines.length),
+    },
+    {
+      id: "group.logs.toggle-events",
+      group: "Logs",
+      label: events ? "Hide lifecycle events" : "Show lifecycle events",
+      keywords: "lifecycle events logs toggle",
+      icon: <WarningOutlined />,
+      badge: events ? "shown" : "hidden",
+      action: () => setEvents((prev) => !prev),
+    },
+    {
+      id: "group.logs.toggle-view",
+      group: "Logs",
+      label: view === "split" ? "Show merged log view" : "Show side-by-side log view",
+      keywords: "merge split side by side log view layout",
+      icon: <SyncOutlined />,
+      badge: view === "split" ? "split" : "merged",
+      disabled: containers.length < 2,
+      action: () => setView((prev) => (prev === "split" ? "merged" : "split")),
+    },
+  ]);
 
   const renderLine = (item: GLine, withTag: boolean) => (
     <GroupLogRow

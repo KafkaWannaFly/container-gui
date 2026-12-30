@@ -17,6 +17,7 @@ import CodeView from "../../../components/CodeView";
 import { CopyOutlined, DownloadOutlined, InfoCircleOutlined } from "../../../components/icons";
 import { CollapseAllButton, Section, useSections } from "../../../components/Section";
 import { Mono, Pill } from "../../../components/ui";
+import { usePageCommands } from "../../../hooks/usePageCommands";
 import { useSaveFile } from "../../../hooks/useSaveFile";
 import { localTime } from "../../../lib/format";
 import { queryKeys } from "../../../lib/queryClient";
@@ -177,6 +178,27 @@ export default function ImageTab({ ctr, image, onCopy }: TabProps) {
         : "Oldest layer first, full CreatedBy text as docker history --no-trunc prints it.";
   const text = view === "dockerfile" ? dockerfile : raw;
   const saveName = view === "dockerfile" ? `${fileBase}.Dockerfile` : `${fileBase}-history.txt`;
+
+  usePageCommands([
+    {
+      id: "container.image.copy",
+      group: "Image",
+      label: view === "dockerfile" ? "Copy reconstructed Dockerfile" : "Copy layer history",
+      keywords: "copy dockerfile layer history image",
+      icon: <CopyOutlined />,
+      disabled: !text,
+      action: () => onCopy(text, view === "dockerfile" ? "Dockerfile" : "Layer history"),
+    },
+    {
+      id: "container.image.save",
+      group: "Image",
+      label: view === "dockerfile" ? "Save reconstructed Dockerfile" : "Save layer history",
+      keywords: "save download dockerfile layer history image",
+      icon: <DownloadOutlined />,
+      disabled: !text,
+      action: () => void save(saveName, (dest) => saveTextToFile(dest, text)),
+    },
+  ]);
 
   return (
     <div className="tab-stack">

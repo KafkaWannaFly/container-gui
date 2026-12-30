@@ -2,6 +2,7 @@ import { clearMocks } from "@tauri-apps/api/mocks";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup } from "vitest-browser-react";
 import { page } from "vitest/browser";
+import { findPageCommand, getPageCommand } from "../../test/commands";
 import { makeContainer, makeImage, makePruneImagesResult } from "../../test/fixtures/docker";
 import { setupIpcMock } from "../../test/ipc";
 import { renderWithProviders } from "../../test/render";
@@ -199,6 +200,42 @@ describe("ImageListPage", () => {
         page.getByText(/Pruned 1 image\(s\); 1 could not be removed: image in use by stopped container/),
       )
       .toBeVisible();
+  });
+
+  it("registers context-aware commands for pull, prune, and group expansion", async () => {
+    // Two tags in the same repository create a group for the expand/collapse command.
+    const images = [
+      makeImage({ id: NGINX_ID, repoTags: ["nginx:1.27"], size: 45_000_000 }),
+      makeImage({ id: REDIS_ID, repoTags: ["nginx:1.26"], size: 30_000_000 }),
+      makeImage({ id: ALPINE_ID, repoTags: ["alpine:3.20"], size: 8_000_000 }),
+    ];
+    const ipc = setupImageListIpc(images);
+
+    await renderWithProviders(<ImageListPage />, { initialEntries: ["/images"] });
+    await expect.element(page.getByRole("link", { name: "nginx:1.27" })).toBeVisible();
+
+    const toggleBefore = getPageCommand("images.toggle-groups");
+    expect(toggleBefore.disabled).toBe(false);
+    void toggleBefore.action();
+    await expect.poll(() => findPageCommand("images.toggle-groups")?.label).not.toBe(toggleBefore.label);
+    void getPageCommand("images.toggle-groups").action();
+    await expect.element(page.getByRole("link", { name: "nginx:1.27" })).toBeVisible();
+
+    void getPageCommand("images.pull").action();
+    const pullDialog = page.getByRole("dialog").filter({ hasText: "Image reference" });
+    await expect.element(pullDialog).toBeVisible();
+    await pullDialog.getByRole("button", { name: "Close", exact: true }).filter({ hasText: "Close" }).click();
+    await expect.element(pullDialog).not.toBeInTheDocument();
+
+    const prune = getPageCommand("images.prune-unused");
+    expect(prune.disabled).toBe(false);
+    expect(prune.badge).toBe("2 unused");
+    void prune.action();
+    const pruneDialog = page.getByRole("dialog").filter({ hasText: "Prune 2 unused image(s)?" });
+    await expect.element(pruneDialog).toBeVisible();
+    await page.getByRole("button", { name: "Prune", exact: true }).click();
+    await expect.poll(() => ipc.callsFor("prune_images")).toHaveLength(1);
+    await expect.element(page.getByText("Pruned 2 image(s)")).toBeVisible();
   });
 
   it("opens PullImageModal from toolbar and TagImageModal from row actions", async () => {

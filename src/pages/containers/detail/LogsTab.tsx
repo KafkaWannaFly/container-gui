@@ -3,6 +3,12 @@ import { format } from "date-fns";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Virtuoso, type VirtuosoHandle } from "react-virtuoso";
 import {
+  ClearOutlined,
+  DownloadOutlined,
+  PauseCircleOutlined,
+  PlayCircleOutlined,
+} from "../../../components/icons";
+import {
   type Level,
   type ParsedLine,
   resolveZone,
@@ -10,6 +16,7 @@ import {
   zoneOffset,
 } from "../../../components/logs/logParse";
 import { useSearch } from "../../../components/ui";
+import { usePageCommands } from "../../../hooks/usePageCommands";
 import { useSaveFile } from "../../../hooks/useSaveFile";
 import { saveContainerLogs } from "../../../services/tauriApi";
 import { useLogsPreferences } from "../../../stores/preferencesStore";
@@ -78,6 +85,49 @@ export default function LogsTab({ ctr }: TabProps) {
   const opts: ContainerRowOptions = { zone, pretty, highlight: search.highlight };
   const filtered = search.active || level !== "all";
   const running = !!ctr.State?.Running;
+  const download = () =>
+    void save(`${containerName(ctr)}-${format(new Date(), "yyyyMMdd-HHmmss")}.log`, (dest) =>
+      saveContainerLogs(id, dest),
+    );
+
+  usePageCommands([
+    {
+      id: "container.logs.toggle-follow",
+      group: "Logs",
+      label: follow ? "Pause log following" : "Resume log following",
+      keywords: "follow pause resume scroll logs",
+      icon: follow ? <PauseCircleOutlined /> : <PlayCircleOutlined />,
+      badge: follow ? "following" : "paused",
+      action: () => setFollow((f) => !f),
+    },
+    {
+      id: "container.logs.clear",
+      group: "Logs",
+      label: "Clear log view",
+      keywords: "clear hide logs view",
+      icon: <ClearOutlined />,
+      disabled: !visible.length,
+      action: clear,
+    },
+    {
+      id: "container.logs.show-cleared",
+      group: "Logs",
+      label: "Show cleared log lines",
+      keywords: "show restore cleared logs",
+      icon: <ClearOutlined />,
+      badge: hidden > 0 ? `${hidden} hidden` : undefined,
+      disabled: hidden <= 0,
+      action: unclear,
+    },
+    {
+      id: "container.logs.download",
+      group: "Logs",
+      label: "Save container logs",
+      keywords: "download save export logs",
+      icon: <DownloadOutlined />,
+      action: download,
+    },
+  ]);
 
   return (
     <div className="card">
@@ -98,11 +148,7 @@ export default function LogsTab({ ctr }: TabProps) {
         onToggleFollow={() => setFollow((f) => !f)}
         canClear={visible.length > 0}
         onClear={clear}
-        onDownload={() =>
-          void save(`${containerName(ctr)}-${format(new Date(), "yyyyMMdd-HHmmss")}.log`, (dest) =>
-            saveContainerLogs(id, dest),
-          )
-        }
+        onDownload={download}
       />
 
       {ended?.error ? (

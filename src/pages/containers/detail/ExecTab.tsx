@@ -14,6 +14,7 @@ import {
   SearchOutlined,
 } from "../../../components/icons";
 import { Mono, SearchInput, StateDot, useSearch } from "../../../components/ui";
+import { usePageCommands } from "../../../hooks/usePageCommands";
 import { queryKeys } from "../../../lib/queryClient";
 import { buildTermTheme } from "../../../lib/termTheme";
 import { type ExecSession, execProbe, startExec } from "../../../services/tauriApi";
@@ -163,6 +164,38 @@ function ExecTabInner({ ctr, onCopy }: TabProps) {
       }))
       .filter((g) => g.items.length);
   }, [search, probe.data?.osId]);
+
+  usePageCommands([
+    {
+      id: "container.exec.disconnect",
+      group: "Exec",
+      label: "Disconnect exec session",
+      keywords: "disconnect close terminal exec shell",
+      icon: <DisconnectOutlined />,
+      danger: true,
+      disabled: !running || status !== "attached",
+      badge: status === "attached" ? "attached" : "detached",
+      action: disconnect,
+    },
+    {
+      id: "container.exec.reconnect",
+      group: "Exec",
+      label: "Reconnect exec session",
+      keywords: "reconnect restart terminal exec shell",
+      icon: <CodeOutlined />,
+      disabled: !running || !activeShell,
+      action: () => setSession((n) => n + 1),
+    },
+    {
+      id: "container.exec.toggle-cheatsheet",
+      group: "Exec",
+      label: showSheet ? "Hide exec cheat sheet" : "Show exec cheat sheet",
+      keywords: "cheat sheet commands help exec",
+      icon: showSheet ? <MenuUnfoldOutlined /> : <MenuFoldOutlined />,
+      badge: showSheet ? "shown" : "hidden",
+      action: () => setExec({ cheatsheet: !showSheet }),
+    },
+  ]);
 
   if (!running) {
     return (

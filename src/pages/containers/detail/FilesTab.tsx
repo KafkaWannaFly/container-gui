@@ -1,5 +1,7 @@
 import { useEffect, useState } from "react";
+import { ArrowUpOutlined, DownloadOutlined, ReloadOutlined } from "../../../components/icons";
 import { Mono, useSearch } from "../../../components/ui";
+import { usePageCommands } from "../../../hooks/usePageCommands";
 import { useSaveFile } from "../../../hooks/useSaveFile";
 import { saveContainerPath } from "../../../services/tauriApi";
 import { useFilesPreferences } from "../../../stores/preferencesStore";
@@ -11,7 +13,7 @@ import { FileMetaBar, FileToolbar } from "./files/FileToolbar";
 import { FileTreePane } from "./files/FileTreePane";
 import { baseName, mountAtPath, mountForPath } from "./files/model";
 import { useDirListing, useFilesNavigation, useHeight } from "./files/useDirListing";
-import { join, sortEntries } from "./fsPath";
+import { join, parentOf, sortEntries } from "./fsPath";
 import { containerName, type TabProps } from "./model";
 
 export default function FilesTab({ ctr, onCopy, onOpenTab }: TabProps) {
@@ -59,6 +61,54 @@ export default function FilesTab({ ctr, onCopy, onOpenTab }: TabProps) {
     const base = baseName(data.path);
     void save(base, (dest) => saveContainerPath(id, data.path, false, dest));
   };
+
+  usePageCommands([
+    {
+      id: "container.files.refresh",
+      group: "Files",
+      label: "Refresh files",
+      keywords: "refresh reload files directory",
+      icon: <ReloadOutlined />,
+      action: refresh,
+    },
+    {
+      id: "container.files.parent",
+      group: "Files",
+      label: "Go to parent folder",
+      keywords: "parent folder up files directory",
+      icon: <ArrowUpOutlined />,
+      disabled: nav.cwd === "/",
+      action: () => nav.go(parentOf(nav.cwd)),
+    },
+    {
+      id: "container.files.toggle-hidden",
+      group: "Files",
+      label: showHidden ? "Hide hidden files" : "Show hidden files",
+      keywords: "hidden dotfiles files toggle",
+      icon: <ReloadOutlined />,
+      badge: showHidden ? "shown" : "hidden",
+      action: () => setFiles({ hidden: !showHidden }),
+    },
+    {
+      id: "container.files.toggle-wrap",
+      group: "Files",
+      label: wrap ? "Disable line wrap" : "Enable line wrap",
+      keywords: "wrap lines file preview",
+      icon: <ReloadOutlined />,
+      disabled: !nav.file?.content,
+      badge: wrap ? "wrapped" : undefined,
+      action: () => setFiles({ wrap: !wrap }),
+    },
+    {
+      id: "container.files.download",
+      group: "Files",
+      label: "Download current file",
+      keywords: "download save copy file",
+      icon: <DownloadOutlined />,
+      disabled: nav.data?.kind !== "content",
+      action: downloadOpened,
+    },
+  ]);
 
   const renderName = (path: string, entry: FsEntry, inTree: boolean) => (
     <FileNameCell

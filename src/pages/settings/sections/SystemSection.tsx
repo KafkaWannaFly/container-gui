@@ -1,5 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { App, Divider, Select } from "antd";
+import { PoweroffOutlined, SyncOutlined } from "../../../components/icons";
+import { usePageCommands } from "../../../hooks/usePageCommands";
 import { queryKeys } from "../../../lib/queryClient";
 import { getAutostartEnabled, setAutostart } from "../../../services/tauriApi";
 import { useSystemPreferences } from "../../../stores/preferencesStore";
@@ -19,6 +21,28 @@ export default function SystemSection() {
       .catch((err: Error) => message.error(err.message))
       .finally(() => void autostart.refetch());
   };
+
+  usePageCommands([
+    {
+      id: "settings.toggle-close-to-tray",
+      group: "System",
+      label: closeToTray ? "Exit when closing the window" : "Hide to tray when closing the window",
+      keywords: "close tray exit window system",
+      icon: <PoweroffOutlined />,
+      badge: closeToTray ? "run in tray" : "exit",
+      action: () => setSystem({ closeToTray: !closeToTray }),
+    },
+    {
+      id: "settings.toggle-autostart",
+      group: "System",
+      label: startInTray ? "Disable launch at system startup" : "Launch at system startup",
+      keywords: "startup autostart launch tray system",
+      icon: <SyncOutlined />,
+      badge: startInTray ? "enabled" : "disabled",
+      disabled: autostart.isLoading,
+      action: () => handleAutostart(startInTray ? "none" : "tray"),
+    },
+  ]);
 
   return (
     <div className="card">

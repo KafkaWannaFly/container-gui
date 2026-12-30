@@ -5,6 +5,7 @@ import CodeView from "../../../components/CodeView";
 import { CopyOutlined, DownloadOutlined, InfoCircleOutlined } from "../../../components/icons";
 import { Section, useSections } from "../../../components/Section";
 import { Mono, Pill } from "../../../components/ui";
+import { usePageCommands } from "../../../hooks/usePageCommands";
 import { useSaveFile } from "../../../hooks/useSaveFile";
 import { saveTextToFile } from "../../../services/tauriApi";
 import { type ImageLayers, type ImageView, useImagePreferences } from "../../../stores/preferencesStore";
@@ -57,6 +58,47 @@ export default function BuildTab({ name, layers: history, loading, error, image,
       : layersStyle === "table"
         ? "Oldest layer first. Expand a row to see the raw history entry."
         : "Oldest layer first, full CreatedBy text as docker history --no-trunc prints it.";
+
+  usePageCommands([
+    {
+      id: "image.build.view-dockerfile",
+      group: "Build",
+      label: "Show reconstructed Dockerfile",
+      keywords: "dockerfile build history image view",
+      icon: <InfoCircleOutlined />,
+      badge: view === "dockerfile" ? "current" : undefined,
+      disabled: view === "dockerfile",
+      action: () => setImage({ view: "dockerfile" }),
+    },
+    {
+      id: "image.build.view-layers",
+      group: "Build",
+      label: "Show image layers",
+      keywords: "layers build history image view",
+      icon: <InfoCircleOutlined />,
+      badge: view === "layers" ? "current" : undefined,
+      disabled: view === "layers",
+      action: () => setImage({ view: "layers" }),
+    },
+    {
+      id: "image.build.copy",
+      group: "Build",
+      label: view === "dockerfile" ? "Copy Dockerfile" : "Copy layer history",
+      keywords: "copy dockerfile layer history build",
+      icon: <CopyOutlined />,
+      disabled: !text,
+      action: () => onCopy(text, view === "dockerfile" ? "Dockerfile" : "Layer history"),
+    },
+    {
+      id: "image.build.save",
+      group: "Build",
+      label: view === "dockerfile" ? "Save Dockerfile" : "Save layer history",
+      keywords: "save download export dockerfile layer history",
+      icon: <DownloadOutlined />,
+      disabled: !text,
+      action: () => void save(saveName, (dest) => saveTextToFile(dest, text)),
+    },
+  ]);
 
   const columns = [
     {

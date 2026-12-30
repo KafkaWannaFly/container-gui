@@ -1,5 +1,6 @@
 import { Divider, Select } from "antd";
 import { BlockOutlined, CodeSandboxOutlined, SettingOutlined } from "../../../components/icons";
+import { usePageCommands } from "../../../hooks/usePageCommands";
 import { useAppearanceStore } from "../../../stores/appearanceStore";
 import { getIconPack, getTheme, ICON_PACKS, type IconPackId, THEMES } from "../../../theme/antdTheme";
 
@@ -31,6 +32,38 @@ export default function AppearanceSection() {
   const setIconPackId = useAppearanceStore((state) => state.setIconPackId);
   const theme = getTheme(themeId);
   const iconPack = getIconPack(iconPackId);
+  const sortedThemes = [...THEMES].toSorted((a, b) => a.name.localeCompare(b.name));
+  const nextTheme = sortedThemes[(sortedThemes.findIndex((t) => t.id === themeId) + 1) % sortedThemes.length];
+  const sortedIconPacks = [...ICON_PACKS].toSorted((a, b) => a.name.localeCompare(b.name));
+  const nextIconPack =
+    sortedIconPacks[(sortedIconPacks.findIndex((p) => p.id === iconPackId) + 1) % sortedIconPacks.length];
+
+  usePageCommands([
+    {
+      id: "settings.next-theme",
+      group: "Appearance",
+      label: `Switch theme to ${nextTheme?.name ?? "next"}`,
+      keywords: "theme appearance color switch next",
+      icon: <SettingOutlined />,
+      badge: theme.name,
+      disabled: !nextTheme,
+      action: () => {
+        if (nextTheme) setThemeId(nextTheme.id);
+      },
+    },
+    {
+      id: "settings.next-icon-pack",
+      group: "Appearance",
+      label: `Switch icon pack to ${nextIconPack?.name ?? "next"}`,
+      keywords: "icon pack appearance icons switch next",
+      icon: <BlockOutlined />,
+      badge: iconPack.name,
+      disabled: !nextIconPack,
+      action: () => {
+        if (nextIconPack) setIconPackId(nextIconPack.id);
+      },
+    },
+  ]);
 
   return (
     <div className="card">
