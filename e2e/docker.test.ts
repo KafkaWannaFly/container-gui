@@ -51,8 +51,8 @@ describe("Docker fixture target", () => {
     expect(target).toEqual({ daemonId: "same", composeViaWsl: true });
 
     resetDockerFixture(target);
-    expect(changes()).toContain("make down");
+    expect(changes().some((line) => line.endsWith("run down"))).toBe(true);
     expect(changes().some((line) => line.startsWith("wsl.exe --cd"))).toBe(true);
-    expect(changes()).not.toContain("make up");
+    expect(changes().some((line) => line.endsWith("run up"))).toBe(false);
   });
 });

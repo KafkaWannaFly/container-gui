@@ -28,6 +28,7 @@ jobs:
           filters: |
             frontend:
               - 'src/**'
+              - 'scripts/**'
               - 'public/**'
               - 'index.html'
               - 'package.json'
@@ -73,10 +74,10 @@ jobs:
         run: pnpm exec playwright install chromium
 
       - name: Test frontend
-        run: pnpm test
+        run: pnpm exec vitest run
 
       - name: Lint and format check
-        run: pnpm check
+        run: pnpm check:front
 
   backend:
     name: Backend (${{ matrix.os }})

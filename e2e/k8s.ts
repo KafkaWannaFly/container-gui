@@ -85,14 +85,14 @@ export function captureKubectl(args: string[]): string {
 
 /**
  * Finds the kubectl that reaches the minikube profile `K8S_PROFILE`.
- * Tries Windows kubeconfig first (`make k8s-context`), then falls back to WSL
+ * Tries Windows kubeconfig first (`pnpm run k8s-context`), then falls back to WSL
  * when minikube runs inside WSL with its own kubeconfig.
  */
 export function ensureK8sCluster(): K8sRunner {
-  // 1. Try Windows side (native kubectl + `make k8s-context`).
+  // 1. Try Windows side (native kubectl + `pnpm run k8s-context`).
   const winKubectl = execSafe("kubectl", ["version", "--client"], { ignoreError: true });
   if (winKubectl.ok) {
-    execSafe("make", ["k8s-context", `K8S_PROFILE=${K8S_PROFILE}`], { ignoreError: true });
+    execSafe("minikube", ["update-context", "-p", K8S_PROFILE], { ignoreError: true });
     if (isProfileCluster("windows")) {
       console.log("[e2e] Kubernetes cluster reachable via Windows kubectl.");
       return "windows";
@@ -118,7 +118,7 @@ export function ensureK8sCluster(): K8sRunner {
   throw new Error(
     `Kubernetes cluster is not reachable (checked Windows kubectl and WSL kubectl for profile "${K8S_PROFILE}").\n` +
       `Start minikube: \`minikube start -p ${K8S_PROFILE}\` in WSL (or \`wsl.exe -- minikube start -p ${K8S_PROFILE}\`), ` +
-      `then refresh kubeconfig with \`make k8s-context\` (or \`wsl.exe -- minikube update-context -p ${K8S_PROFILE}\`).`,
+      `then refresh kubeconfig with \`pnpm run k8s-context\` (or \`wsl.exe -- minikube update-context -p ${K8S_PROFILE}\`).`,
   );
 }
 

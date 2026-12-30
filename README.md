@@ -75,21 +75,21 @@ and can install it in place; you can also check manually under
 ## Development
 
 Prerequisites: [Node.js](https://nodejs.org) 26 (see `.node-version`) with [pnpm](https://pnpm.io) 12 or later,
-[Rust](https://rustup.rs), GNU Make, and Docker.
+[Rust](https://rustup.rs), and Docker.
 
 ```sh
-make i        # install frontend and backend dependencies
-make dev      # run with hot reload, dev icons, and the "(Dev)" window title
-make test     # type-check the frontend and run backend tests
-make lint     # lint the frontend (Oxlint) and the backend (Clippy)
-make clean    # remove the Rust `target/` directory and the Vite `dist/` output
-make pub-win  # build the signed Windows NSIS installer with release icons
+pnpm run i        # install frontend and backend dependencies
+pnpm run dev      # run with hot reload, dev icons, and the "(Dev)" window title
+pnpm run test     # type-check the frontend and run backend tests
+pnpm run lint     # lint the frontend (Oxlint) and the backend (Clippy)
+pnpm run clean    # remove the Rust `target/` directory and the Vite `dist/` output
+pnpm run pub-win  # build the signed Windows NSIS installer with release icons
 ```
 
 Releases are built by `.github/workflows/release.yml` when the version in
 `src-tauri/tauri.conf.json` changes. It signs the updater artifacts with the
 `TAURI_SIGNING_PRIVATE_KEY` repository secret and publishes `latest.json`, which
-installed apps poll for updates. `make pub-win` expects the same key at
+installed apps poll for updates. `pnpm run pub-win` expects the same key at
 `~/.tauri/container-gui.key` (override with `TAURI_SIGNING_PRIVATE_KEY`). Keep a
 backup of the key: without it, existing installs cannot be updated.
 
@@ -97,11 +97,11 @@ Sample data for manual testing lives in `test-data/` (`compose/` for Docker,
 `k8s/` for Kubernetes):
 
 ```sh
-make up       # a standalone container plus the `container-gui` Compose project
-make profiles # also enable the `tools` and `ops` profiles
-make down     # remove everything created above
-make k8s-up   # apply the Kubernetes workspace fixtures
-make k8s-down # delete the Kubernetes fixture namespaces
+pnpm run up       # a standalone container plus the `container-gui` Compose project
+pnpm run profiles # also enable the `tools` and `ops` profiles
+pnpm run down     # remove everything created above
+pnpm run k8s-up   # apply the Kubernetes workspace fixtures
+pnpm run k8s-down # delete the Kubernetes fixture namespaces
 ```
 
 ### Recommended IDE setup

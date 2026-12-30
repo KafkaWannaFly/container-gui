@@ -15,18 +15,18 @@ cluster, using tiny images so a run is cheap.
 ## Apply
 
 ```sh
-make k8s-up
+pnpm run k8s-up
 # or
 kubectl apply -f test-data/k8s
 ```
 
 If minikube runs inside WSL, its published API port changes every time it
 starts, which leaves the Windows kubeconfig pointing at the old port and makes
-`kubectl` (and `make k8s-up`) fail with "connection refused". Refresh the
+`kubectl` (and `pnpm run k8s-up`) fail with "connection refused". Refresh the
 context first:
 
 ```sh
-make k8s-context
+pnpm run k8s-context
 ```
 
 Then open **Kubernetes** in the app and pick a namespace. `cgui-standard` and
@@ -36,7 +36,7 @@ Then open **Kubernetes** in the app and pick a namespace. `cgui-standard` and
 ## Remove
 
 ```sh
-make k8s-down
+pnpm run k8s-down
 # or
 kubectl delete namespace cgui-empty cgui-orphans cgui-minimal cgui-standard cgui-busy
 ```

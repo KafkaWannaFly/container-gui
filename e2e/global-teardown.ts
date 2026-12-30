@@ -16,7 +16,7 @@ export default async function globalTeardown(): Promise<void> {
   clearRuntimeState();
 
   if (state?.fixtureStarted && !KEEP_FIXTURE && !SKIP_FIXTURE) {
-    console.log("[e2e] Tearing down Docker fixture (make down)...");
+    console.log("[e2e] Tearing down Docker fixture (pnpm run down)...");
     try {
       if (!state.dockerTarget) throw new Error("No verified Docker target was recorded.");
       removeDockerFixture(state.dockerTarget);

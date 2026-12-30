@@ -1,6 +1,6 @@
 ---
 name: tauri-pilot
-description: Inspect, drive, and verify the running Container GUI Tauri app through the tauri-pilot plugin — accessibility snapshots with refs, real clicks/typing, assertions, screenshots, console/network logs, and direct Tauri IPC calls against real Docker data. Use when a task needs to see what the app actually renders, verify a UI change end-to-end, reproduce a bug in the real window, or exercise a Tauri command the way a user would. Triggers on "see the app UI", "verify in the app", "screenshot the app", "snapshot the app", "tauri-pilot", "drive the app", "click in the app", "check the app renders", "make dev" + UI verification.
+description: Inspect, drive, and verify the running Container GUI Tauri app through the tauri-pilot plugin — accessibility snapshots with refs, real clicks/typing, assertions, screenshots, console/network logs, and direct Tauri IPC calls against real Docker data. Use when a task needs to see what the app actually renders, verify a UI change end-to-end, reproduce a bug in the real window, or exercise a Tauri command the way a user would. Triggers on "see the app UI", "verify in the app", "screenshot the app", "snapshot the app", "tauri-pilot", "drive the app", "click in the app", "check the app renders", "pnpm run dev" + UI verification.
 ---
 
 # tauri-pilot
@@ -21,7 +21,7 @@ tauri-pilot against the real WebView2 window, which sees real Docker data.
 ## Workflow
 
 ```bash
-make dev                 # start the app; the plugin serves a named pipe
+pnpm run dev             # start the app; the plugin serves a named pipe
 tauri-pilot ping         # health check — do this first
 ```
 
@@ -66,8 +66,8 @@ Global flags go before the subcommand: `tauri-pilot --window main snapshot -i`.
 - Pre-1.0 — minor versions may break the CLI/plugin pair. Keep the crate and CLI versions
   in step; if `ping` fails after an upgrade, check both.
 - The plugin must be in the running build: it only exists with `cargo` debug builds
-  (`make dev`), never in a release binary.
+  (`pnpm run dev`), never in a release binary.
 - `screenshot` captures the WebView content only — no native window chrome, menus, or
   system dialogs. For those, use OS-level automation instead.
 - Windows transport is a named pipe; the CLI cannot reach an app running inside WSL.
-- When done, stop the app tree: `taskkill /PID <make-pid> /T /F`.
+- When done, stop the app tree: `taskkill /PID <dev-pid> /T /F`.

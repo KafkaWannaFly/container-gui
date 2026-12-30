@@ -18,6 +18,19 @@ function tryRun(cmd: string, args: string[]): void {
   }
 }
 
+function runPnpm(args: string[], inherit = false): string {
+  if (process.platform === "win32") return run("cmd.exe", ["/c", "pnpm", ...args], inherit);
+  return run("pnpm", args, inherit);
+}
+
+function tryRunPnpm(args: string[]): void {
+  try {
+    runPnpm(args);
+  } catch {
+    // Nothing to remove, or it already exists.
+  }
+}
+
 /**
  * Identifies the engine the fixture commands will hit, without changing anything.
  *
@@ -55,10 +68,10 @@ function assertSameDaemon(expected: DockerTarget): void {
 
 export function resetDockerFixture(target: DockerTarget): void {
   assertSameDaemon(target);
-  tryRun("make", ["down"]);
+  tryRunPnpm(["run", "down"]);
 
   if (!target.composeViaWsl) {
-    run("make", ["up"], true);
+    runPnpm(["run", "up"], true);
     return;
   }
 
@@ -85,5 +98,5 @@ export function resetDockerFixture(target: DockerTarget): void {
 
 export function removeDockerFixture(target: DockerTarget): void {
   assertSameDaemon(target);
-  run("make", ["down"], true);
+  runPnpm(["run", "down"], true);
 }

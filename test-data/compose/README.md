@@ -15,10 +15,10 @@ the Compose and Kubernetes test data sit side by side.
 ## Commands
 
 ```sh
-make up        # baseline: compose.yaml + compose.override.yaml
-make profiles  # baseline + tools/ops profiles
-make orphan    # leaves a `legacy` container outside the active project
-make down      # remove containers, volumes and the cgui-edge network
+pnpm run up        # baseline: compose.yaml + compose.override.yaml
+pnpm run profiles  # baseline + tools/ops profiles
+pnpm run orphan    # leaves a `legacy` container outside the active project
+pnpm run down      # remove containers, volumes and the cgui-edge network
 ```
 
 Compose is always invoked with an explicit `--env-file` and both compose files,

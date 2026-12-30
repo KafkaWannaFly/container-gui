@@ -9,7 +9,7 @@
 #   cgui-standard  a normal app (workloads, routing, config, storage, policy)
 #   cgui-busy      every supported family, many objects, degrading states
 #
-# Apply with `make k8s-up` (or `kubectl apply -f test-data/k8s`).
+# Apply with `pnpm run k8s-up` (or `kubectl apply -f test-data/k8s`).
 apiVersion: v1
 kind: Namespace
 metadata:

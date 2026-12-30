@@ -1,10 +1,10 @@
 # Test fixtures for the compose group detail page (prototypes/group-detail.html).
 # Project name is pinned so every service shares com.docker.compose.project.
 #
-#   make up        baseline (profiles off, worker x2, flaky exited)
-#   make profiles  enable the tools + ops profiles
-#   make orphan    leave a legacy container not in this file
-#   make down      remove containers, volumes, external network
+#   pnpm run up        baseline (profiles off, worker x2, flaky exited)
+#   pnpm run profiles  enable the tools + ops profiles
+#   pnpm run orphan    leave a legacy container not in this file
+#   pnpm run down      remove containers, volumes, external network
 name: container-gui
 
 services:
@@ -162,7 +162,7 @@ volumes:
   api-cache:
 
 networks:
-  # created by `make up`; external so the UI shows the "external" pill
+  # created by `pnpm run up`; external so the UI shows the "external" pill
   edge:
     external: true
     name: cgui-edge

@@ -19,6 +19,8 @@
     "*",
     "!src",
     "!src/**",
+    "!scripts",
+    "!scripts/**",
     "!vite.config.ts",
     "!vitest.config.ts",
     "!e2e",
