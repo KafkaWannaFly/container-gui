@@ -290,7 +290,7 @@ export default function ComponentGallery() {
 
         <section className="card gallery-card gallery-card-wide">
           <div className="section-title">Kubernetes graph</div>
-          <div className="gallery-graph">
+          <div className="gallery-graph panel">
             <div className="k8s-panel-body">
               <KubeGraph
                 snapshot={snapshot}

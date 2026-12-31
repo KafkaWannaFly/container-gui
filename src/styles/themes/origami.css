@@ -16,5 +16,6 @@ html[data-theme="origami"] .card {
 
 html[data-theme="origami"] .nav-item.active {
   font-weight: 500;
-  border-left: 3px solid var(--lime);
+  border-left-color: var(--lime);
+  box-shadow: inset 2px 0 0 var(--lime);
 }

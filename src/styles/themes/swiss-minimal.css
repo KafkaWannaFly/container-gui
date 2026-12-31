@@ -9,5 +9,6 @@ html[data-theme="swiss-minimal"] .g-dag-node {
 
 html[data-theme="swiss-minimal"] .nav-item.active {
   font-weight: 500;
-  border-left: 3px solid var(--paper);
+  border-left-color: var(--paper);
+  box-shadow: inset 2px 0 0 var(--paper);
 }

@@ -28,6 +28,7 @@ html[data-theme="high-performance"] .card {
 }
 
 html[data-theme="high-performance"] .nav-item.active {
-  border-left: 2px solid var(--lime);
+  border-left-color: var(--lime);
+  box-shadow: inset 1px 0 0 var(--lime);
   font-weight: 500;
 }

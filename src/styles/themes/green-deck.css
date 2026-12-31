@@ -85,7 +85,8 @@ html[data-theme="green-deck"] .nav-item.active {
   color: var(--paper);
   background: var(--obsidian);
   border-color: transparent;
-  border-left: 3px solid var(--lime);
+  border-left-color: var(--lime);
+  box-shadow: inset 2px 0 0 var(--lime);
   font-weight: 700;
 }
 

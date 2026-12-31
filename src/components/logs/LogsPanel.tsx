@@ -245,7 +245,7 @@ export function LogsPanel({
 
       <div ref={paneRef}>
         {view === "merged" ? (
-          <div className={`g-log g-log-virt${wrap ? "" : " nowrap"}`} role="log" aria-live="off">
+          <div className={`g-log g-log-virt panel${wrap ? "" : " nowrap"}`} role="log" aria-live="off">
             {rows.length === 0 ? (
               <span className="dim" style={{ padding: "0 12px" }}>
                 {emptyText}
@@ -280,7 +280,7 @@ export function LogsPanel({
             )}
           </div>
         ) : shownSources.length === 0 ? (
-          <div className={`g-log${wrap ? "" : " nowrap"}`}>
+          <div className={`g-log panel${wrap ? "" : " nowrap"}`}>
             <span className="dim" style={{ padding: "0 12px" }}>
               {emptyText}
             </span>
@@ -442,7 +442,7 @@ function LogsPanelToolbar({
           {...searchInputProps}
           placeholder={searchPlaceholder}
           prefix={<SearchOutlined style={{ color: "var(--smoke)" }} />}
-          style={{ width: 310 }}
+          style={{ width: 368 }}
         />
         <LogLevelSelect value={level} onChange={setLevel} counts={countsForSelect} />
         {filterVisible ? (

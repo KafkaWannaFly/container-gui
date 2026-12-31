@@ -703,7 +703,7 @@ export function ExecDemo() {
       <div className={`exec-wrap${showSheet ? " with-sheet" : ""}`}>
         <TerminalPane />
         {showSheet ? (
-          <aside className="sheet">
+          <aside className="sheet panel">
             <SearchInput
               {...search.inputProps}
               size="small"

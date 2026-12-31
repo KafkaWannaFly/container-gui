@@ -137,4 +137,16 @@ describe("antdTheme", () => {
       ).toBeGreaterThanOrEqual(4.5);
     }
   });
+
+  it("produces readable alert text on semantic backgrounds across all themes", () => {
+    for (const appTheme of THEMES) {
+      const tokens = antdThemeApi.getDesignToken(appTheme.antd);
+      for (const key of ["colorInfoBg", "colorSuccessBg", "colorWarningBg", "colorErrorBg"] as const) {
+        expect(
+          hexContrast(tokens.colorText, tokens[key]),
+          `Theme "${appTheme.id}" colorText (${tokens.colorText}) vs ${key} (${tokens[key]})`,
+        ).toBeGreaterThanOrEqual(4.5);
+      }
+    }
+  });
 });

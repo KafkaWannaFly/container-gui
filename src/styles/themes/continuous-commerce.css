@@ -4,11 +4,16 @@ html[data-theme="continuous-commerce"] .card {
   box-shadow: 0 2px 12px rgb(0 0 0 / 5%);
 }
 
+html[data-theme="continuous-commerce"] .panel {
+  border-radius: var(--radius-sm);
+}
+
 html[data-theme="continuous-commerce"] .nav-item {
   border-radius: var(--radius-sm);
 }
 
 html[data-theme="continuous-commerce"] .nav-item.active {
   font-weight: 500;
-  border-left: 3px solid var(--lime);
+  border-left-color: var(--lime);
+  box-shadow: inset 2px 0 0 var(--lime);
 }

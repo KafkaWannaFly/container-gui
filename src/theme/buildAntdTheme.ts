@@ -43,6 +43,9 @@ export function buildAntdTheme(
   // near-black primaries, making selected Dropdown/Select/Steps items unreadable against dark text.
   const darkPrimaryOnLight = mode === "light" && relativeLuminance(p.lime) < 0.08;
   const darkSuccessOnLight = mode === "light" && relativeLuminance(p.green) < 0.18;
+  // Near-black info colors (e.g. VoiceBox's ink teal) get a dark grey tint from Ant
+  // Design's light palette generator, making Alert text unreadable on top of it.
+  const darkInfoOnLight = mode === "light" && relativeLuminance(p.teal) < 0.05;
   const activeBgHover = mixHex(p.graphite, p.paper, 0.12);
   return {
     algorithm: mode === "dark" ? theme.darkAlgorithm : theme.defaultAlgorithm,
@@ -71,6 +74,12 @@ export function buildAntdTheme(
       ...(darkSuccessOnLight
         ? {
             colorSuccessBg: mixHex(p.void, p.green, 0.12),
+          }
+        : {}),
+      ...(darkInfoOnLight
+        ? {
+            colorInfoBg: mixHex(p.void, p.teal, 0.12),
+            colorInfoBorder: mixHex(p.void, p.teal, 0.28),
           }
         : {}),
       colorTextLightSolid: opts.primaryText ?? p.void,

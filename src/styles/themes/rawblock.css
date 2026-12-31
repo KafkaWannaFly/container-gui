@@ -122,6 +122,19 @@ html[data-theme="rawblock"]
   border-color: var(--paper);
 }
 
+html[data-theme="rawblock"] .ant-btn-dashed:not(.win-btn, .ant-btn-dangerous, :disabled, .ant-btn-disabled) {
+  background: var(--void);
+  color: var(--paper);
+  border: 2px dashed var(--paper);
+}
+
+html[data-theme="rawblock"]
+  .ant-btn-dashed:not(.win-btn, .ant-btn-dangerous, :disabled, .ant-btn-disabled):hover {
+  background: var(--paper);
+  color: var(--void);
+  border-color: var(--paper);
+}
+
 html[data-theme="rawblock"] .ant-btn-default.ant-btn-dangerous:not(:disabled, .ant-btn-disabled) {
   background: var(--void);
   color: var(--coral);
@@ -160,6 +173,7 @@ html[data-theme="rawblock"] .ant-input-affix-wrapper,
 html[data-theme="rawblock"] .ant-input-number,
 html[data-theme="rawblock"] .ant-select {
   font-family: var(--font-mono);
+  font-size: var(--text-sm);
 }
 
 html[data-theme="rawblock"] .ant-input-outlined,

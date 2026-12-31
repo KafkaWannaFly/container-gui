@@ -116,7 +116,7 @@ export default function EnvTab({ ctr, image, onCopy }: TabProps) {
           {...search.inputProps}
           placeholder="Filter variables"
           prefix={<SearchOutlined style={{ color: "var(--ash)" }} />}
-          style={{ width: 310 }}
+          style={{ width: 340 }}
         />
         <Segmented
           value={src}
