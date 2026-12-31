@@ -139,6 +139,54 @@ describe("VolumeListPage", () => {
     await expect.element(page.getByRole("link", { name: "app-data" })).not.toBeInTheDocument();
   });
 
+  it("sorts by created date by default and supports sorting by name and size", async () => {
+    setupVolumeListIpc([
+      makeVolume({
+        name: "charlie",
+        createdAt: "2026-12-23T06:00:00Z",
+        sizeBytes: 1_048_576,
+      }),
+      makeVolume({
+        name: "delta",
+        createdAt: "2026-12-25T10:00:00Z",
+        sizeBytes: 5_242_880,
+      }),
+      makeVolume({
+        name: "alpha",
+        createdAt: "2026-12-24T08:00:00Z",
+        sizeBytes: 10_485_760,
+      }),
+    ]);
+
+    const screen = await renderWithProviders(<VolumeListPage />, { initialEntries: ["/volumes"] });
+    const rowNames = () =>
+      Array.from(screen.container.querySelectorAll("tbody a.row-link"), (link) => link.textContent ?? "");
+    const header = (name: RegExp) => page.getByRole("columnheader", { name });
+
+    await expect.poll(rowNames).toEqual(["delta", "alpha", "charlie"]);
+
+    // Ant Design renders sort controls in the header automatically when `sorter` is set.
+    const createdHeader = header(/created/i);
+    await expect.element(createdHeader).toHaveAttribute("aria-sort", "descending");
+    expect(
+      screen.container.querySelector("th.ant-table-column-has-sorters .ant-table-column-sorter"),
+    ).not.toBeNull();
+
+    await header(/name/i).click();
+    await expect.poll(rowNames).toEqual(["alpha", "charlie", "delta"]);
+    await expect.element(header(/name/i)).toHaveAttribute("aria-sort", "ascending");
+
+    await header(/name/i).click();
+    await expect.poll(rowNames).toEqual(["delta", "charlie", "alpha"]);
+    await expect.element(header(/name/i)).toHaveAttribute("aria-sort", "descending");
+
+    await header(/size/i).click();
+    await expect.poll(rowNames).toEqual(["charlie", "delta", "alpha"]);
+
+    await header(/size/i).click();
+    await expect.poll(rowNames).toEqual(["alpha", "delta", "charlie"]);
+  });
+
   it("deletes an orphaned volume via row actions confirmation modal and disables delete for in-use volumes", async () => {
     const ipc = setupVolumeListIpc();
 

@@ -31,6 +31,22 @@ import { queryKeys } from "../../lib/queryClient";
 import { listVolumes, pruneVolumes, refreshVolumeSizes, removeVolume } from "../../services/tauriApi";
 import { formatBytes, middleEllipsis, type VolumeItem } from "../../types/docker";
 
+function compareByName(a: VolumeItem, b: VolumeItem): number {
+  return a.name.localeCompare(b.name);
+}
+
+function compareBySize(a: VolumeItem, b: VolumeItem): number {
+  if (a.sizeBytes === null) return b.sizeBytes === null ? 0 : -1;
+  if (b.sizeBytes === null) return 1;
+  return a.sizeBytes - b.sizeBytes;
+}
+
+function compareByCreatedAt(a: VolumeItem, b: VolumeItem): number {
+  const aTime = Date.parse(a.createdAt);
+  const bTime = Date.parse(b.createdAt);
+  return (Number.isNaN(aTime) ? 0 : aTime) - (Number.isNaN(bTime) ? 0 : bTime);
+}
+
 export default function VolumeListPage() {
   const { modal, message } = App.useApp();
   const queryClient = useQueryClient();
@@ -221,6 +237,7 @@ export default function VolumeListPage() {
     {
       title: nameCol.title("Name"),
       dataIndex: "name",
+      sorter: compareByName,
       render: (value: string, row) => {
         const short = middleEllipsis(value, nameCol.maxChars(36));
         return (
@@ -282,6 +299,7 @@ export default function VolumeListPage() {
       title: "Size",
       dataIndex: "sizeBytes",
       width: 100,
+      sorter: compareBySize,
       render: (value: number | null, row) => {
         if (value === null) {
           return refresh.isPending ? <Spin size="small" /> : <span className="dim">—</span>;
@@ -300,6 +318,8 @@ export default function VolumeListPage() {
       title: "Created",
       dataIndex: "createdAt",
       width: 130,
+      sorter: compareByCreatedAt,
+      defaultSortOrder: "descend",
       render: (value: string) => (
         <span className="dim" style={{ whiteSpace: "nowrap" }}>
           {value ? value.slice(0, 10) : "—"}
