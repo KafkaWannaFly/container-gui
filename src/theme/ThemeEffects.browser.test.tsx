@@ -15,6 +15,7 @@ import {
 import { act } from "react";
 import { afterEach, expect, it } from "vitest";
 import { render } from "vitest-browser-react";
+import { CloudDownloadOutlined } from "../components/icons";
 import { Pill, SearchInput, ShortcutBadge } from "../components/ui";
 import { useAppearanceStore } from "../stores/appearanceStore";
 import "../styles/index.css";
@@ -131,6 +132,28 @@ it("rawblock theme borders only the outer search input wrapper, never the inner 
   const borderlessWrapper = borderlessInput.closest(".ant-input-affix-wrapper") as HTMLElement;
   expect(getComputedStyle(borderlessWrapper).borderTopStyle).toBe("none");
   expect(getComputedStyle(borderlessInput).borderTopStyle).toBe("none");
+});
+
+it("primary button icons use the button text color", async () => {
+  const screen = await render(
+    <StyleProvider layer>
+      <ConfigProvider theme={getTheme("linear").antd}>
+        <ThemeEffects />
+        <Button type="primary" icon={<CloudDownloadOutlined />}>
+          Pull image
+        </Button>
+      </ConfigProvider>
+    </StyleProvider>,
+  );
+
+  const button = screen.getByRole("button", { name: "Pull image" }).element() as HTMLElement;
+  const icon = button.querySelector(".anticon") as HTMLElement;
+  expect(icon).not.toBeNull();
+
+  const buttonStyle = getComputedStyle(button);
+  const iconStyle = getComputedStyle(icon);
+  expect(iconStyle.color).toBe(buttonStyle.color);
+  expect(contrastRatio(iconStyle.color, buttonStyle.backgroundColor)).toBeGreaterThanOrEqual(4.5);
 });
 
 it("rawblock theme keeps dropdowns, selects, tooltips, controls, and headings crisp and legible", async () => {

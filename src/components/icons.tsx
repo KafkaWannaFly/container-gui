@@ -989,18 +989,20 @@ function IconifySpan({
   ...rest
 }: Omit<AppIconProps, "packOverride"> & { spec: IconSpec }) {
   const { icon, color } = typeof spec === "string" ? { icon: spec, color: undefined } : spec;
-  const resolvedColor = color !== undefined && style?.color !== "var(--lime)" ? color : style?.color;
+  const { color: styleColor, ...restStyle } = style ?? {};
+  const resolvedColor = color !== undefined && styleColor !== "var(--lime)" ? color : styleColor;
+  const transform =
+    rotate !== undefined
+      ? [style?.transform, `rotate(${rotate}deg)`].filter(Boolean).join(" ")
+      : style?.transform;
   const mergedStyle: CSSProperties | undefined =
-    rotate !== undefined || resolvedColor !== undefined
+    style !== undefined || resolvedColor !== undefined || rotate !== undefined
       ? {
-          ...style,
-          color: resolvedColor,
-          transform:
-            rotate !== undefined
-              ? [style?.transform, `rotate(${rotate}deg)`].filter(Boolean).join(" ")
-              : style?.transform,
+          ...restStyle,
+          ...(resolvedColor !== undefined ? { "--icon-color": resolvedColor } : {}),
+          ...(transform !== undefined ? { transform } : {}),
         }
-      : style;
+      : undefined;
   const cls = ["anticon", spin ? "anticon-spin" : "", className ?? ""].filter(Boolean).join(" ");
   return (
     <span aria-hidden={rest["aria-label"] ? undefined : true} className={cls} style={mergedStyle} {...rest}>

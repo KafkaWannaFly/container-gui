@@ -10,6 +10,8 @@ import { resetCommandPaletteStore } from "../../test/stores";
 import type { VolumeItem } from "../../types/docker";
 import VolumeListPage from "./VolumeListPage";
 
+const header = (name: RegExp) => page.getByRole("columnheader", { name });
+
 function makeSampleVolumes(): VolumeItem[] {
   return [
     makeVolume({
@@ -161,7 +163,6 @@ describe("VolumeListPage", () => {
     const screen = await renderWithProviders(<VolumeListPage />, { initialEntries: ["/volumes"] });
     const rowNames = () =>
       Array.from(screen.container.querySelectorAll("tbody a.row-link"), (link) => link.textContent ?? "");
-    const header = (name: RegExp) => page.getByRole("columnheader", { name });
 
     await expect.poll(rowNames).toEqual(["delta", "alpha", "charlie"]);
 

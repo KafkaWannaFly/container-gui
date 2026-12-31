@@ -11,6 +11,7 @@ import {
   Tag,
   Tooltip,
 } from "antd";
+import { CloudDownloadOutlined, DeleteOutlined, ReloadOutlined } from "../../components/icons";
 import { CopyButton, Pill, ShortcutBadge, StateDot, StateTag } from "../../components/ui";
 import { useAppearanceStore } from "../../stores/appearanceStore";
 import { makeKubeEdge, makeKubeNode } from "../../test/fixtures/kube";
@@ -114,6 +115,20 @@ export default function ComponentGallery() {
             <Button size="middle">Middle</Button>
             <Button size="large">Large</Button>
             <CopyButton text="sha256:abc123" what="Image digest" />
+          </div>
+          <div className="gallery-row">
+            <Tooltip title="Refresh">
+              <Button aria-label="Refresh" icon={<ReloadOutlined />} />
+            </Tooltip>
+            <Tooltip title="Pull image">
+              <Button type="primary" aria-label="Pull image" icon={<CloudDownloadOutlined />} />
+            </Tooltip>
+            <Tooltip title="Delete">
+              <Button danger aria-label="Delete" icon={<DeleteOutlined />} />
+            </Tooltip>
+            <Tooltip title="Refresh">
+              <Button type="text" aria-label="Refresh text" icon={<ReloadOutlined />} />
+            </Tooltip>
           </div>
         </section>
 

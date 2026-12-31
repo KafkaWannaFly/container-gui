@@ -2,7 +2,7 @@
 .anticon {
   display: inline-flex;
   align-items: center;
-  color: inherit;
+  color: var(--icon-color, inherit);
   font-style: normal;
   line-height: 0;
   text-align: center;
