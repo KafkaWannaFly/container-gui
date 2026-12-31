@@ -186,7 +186,7 @@ function formatMs(ms: number, fallback: string, timeZone: string): string {
  * `yyyy-MM-dd HH:mm:ss.SSS` in `timeZone`. Formatters are cached; only
  * visible rows are formatted, so this stays cheap for big logs.
  */
-export function formatStamp(line: ParsedLine, timeZone: string): string {
+export function formatStamp(line: Pick<ParsedLine, "ms" | "ts">, timeZone: string): string {
   return formatMs(line.ms, line.ts, timeZone);
 }
 

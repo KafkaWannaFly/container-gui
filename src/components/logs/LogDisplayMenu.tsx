@@ -44,6 +44,9 @@ export function LogDisplayMenu({
   pretty = false,
   hasJson = false,
   prettyMode = "none",
+  view,
+  showViewToggle = false,
+  onViewChange,
   onUpdate,
 }: {
   stamps: Stamps;
@@ -52,6 +55,9 @@ export function LogDisplayMenu({
   pretty?: boolean;
   hasJson?: boolean;
   prettyMode?: PrettyMenuMode;
+  view?: "merged" | "split" | undefined;
+  showViewToggle?: boolean | undefined;
+  onViewChange?: ((value: "merged" | "split") => void) | undefined;
   onUpdate: (patch: { stamps?: Stamps; wrap?: boolean; pretty?: boolean }) => void;
 }) {
   const [displayOpen, setDisplayOpen] = useState(false);
@@ -62,11 +68,41 @@ export function LogDisplayMenu({
   const onDisplayClick: MenuProps["onClick"] = ({ key }) => {
     if (key === "wrap") onUpdate({ wrap: !wrap });
     else if (key === "pretty") onUpdate({ pretty: !pretty });
-    else if (key.startsWith(TZ_PREFIX)) {
+    else if (key.startsWith("view:")) {
+      onViewChange?.(key.slice("view:".length) as "merged" | "split");
+      setDisplayOpen(false);
+    } else if (key.startsWith(TZ_PREFIX)) {
       onUpdate({ stamps: key.slice(TZ_PREFIX.length) });
       setDisplayOpen(false);
     }
   };
+
+  const viewItems: NonNullable<MenuProps["items"]> =
+    showViewToggle && view && onViewChange
+      ? [
+          {
+            key: "view",
+            label: (
+              <span className="lg-menu-row">
+                View <span className="dim">{view === "split" ? "Side by side" : "Merged"}</span>
+              </span>
+            ),
+            children: [
+              {
+                key: "view:merged",
+                icon: view === "merged" ? <CheckOutlined /> : <span className="lg-nocheck" />,
+                label: "Merged",
+              },
+              {
+                key: "view:split",
+                icon: view === "split" ? <CheckOutlined /> : <span className="lg-nocheck" />,
+                label: "Side by side",
+              },
+            ],
+          },
+          { type: "divider" },
+        ]
+      : [];
 
   const prettyItems: NonNullable<MenuProps["items"]> =
     prettyMode === "always"
@@ -106,6 +142,7 @@ export function LogDisplayMenu({
       menu={{
         onClick: onDisplayClick,
         items: [
+          ...viewItems,
           {
             key: "timestamps",
             label: (

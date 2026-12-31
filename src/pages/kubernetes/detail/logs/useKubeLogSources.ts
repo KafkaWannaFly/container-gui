@@ -1,5 +1,6 @@
 import { useMemo, useState } from "react";
 import type { KubeObjectDetail } from "../../../../types/kubernetes";
+import { stateColor } from "../../model";
 import { buildLogSources, extractRawTargets, isUnscheduledPendingPod, sourceKeyOf } from "./kubeLogModel";
 
 export function useKubeLogSources(detail: KubeObjectDetail, initialContainer: string | null | undefined) {
@@ -25,19 +26,22 @@ export function useKubeLogSources(detail: KubeObjectDetail, initialContainer: st
   }, [rawTargets]);
 
   const sources = useMemo(
-    () => buildLogSources(targetsKey, isPod, stateByTarget),
+    () =>
+      buildLogSources(targetsKey, isPod, stateByTarget).map((source) => ({
+        ...source,
+        stateColor: stateColor(source.state),
+      })),
     [targetsKey, isPod, stateByTarget],
   );
 
-  const sourceMap = useMemo(() => new Map(sources.map((s) => [s.key, s])), [sources]);
-  const colorMap = useMemo(() => new Map(sources.map((s) => [s.key, s.color])), [sources]);
+  const sourceMap = useMemo(() => new Map(sources.map((s) => [s.id, s])), [sources]);
 
   const currentScope = `${detail.id}:${initialContainer ?? ""}`;
   const [hiddenState, setHiddenState] = useState<{ scope: string; hidden: string[] }>(() => {
     if (isPod && initialContainer && sources.some((s) => s.container === initialContainer)) {
       return {
         scope: currentScope,
-        hidden: sources.filter((s) => s.container !== initialContainer).map((s) => s.key),
+        hidden: sources.filter((s) => s.container !== initialContainer).map((s) => s.id),
       };
     }
     return { scope: currentScope, hidden: [] };
@@ -46,18 +50,18 @@ export function useKubeLogSources(detail: KubeObjectDetail, initialContainer: st
   const hiddenSources = useMemo(() => {
     if (hiddenState.scope === currentScope) return hiddenState.hidden;
     if (isPod && initialContainer && sources.some((s) => s.container === initialContainer)) {
-      return sources.filter((s) => s.container !== initialContainer).map((s) => s.key);
+      return sources.filter((s) => s.container !== initialContainer).map((s) => s.id);
     }
     return [];
   }, [currentScope, hiddenState, initialContainer, isPod, sources]);
 
   const setHiddenSources = (next: string[]) => setHiddenState({ scope: currentScope, hidden: next });
   const hiddenSet = useMemo(() => new Set(hiddenSources), [hiddenSources]);
-  const shownSources = useMemo(() => sources.filter((src) => !hiddenSet.has(src.key)), [sources, hiddenSet]);
+  const shownSources = useMemo(() => sources.filter((src) => !hiddenSet.has(src.id)), [sources, hiddenSet]);
 
-  const soloSource = (key: string) => {
-    const others = sources.filter((s) => s.key !== key).map((s) => s.key);
-    const alreadySolo = hiddenSources.length === others.length && !hiddenSet.has(key);
+  const soloSource = (id: string) => {
+    const others = sources.filter((s) => s.id !== id).map((s) => s.id);
+    const alreadySolo = hiddenSources.length === others.length && !hiddenSet.has(id);
     setHiddenSources(alreadySolo ? [] : others);
   };
 
@@ -67,7 +71,6 @@ export function useKubeLogSources(detail: KubeObjectDetail, initialContainer: st
     targetsKey,
     sources,
     sourceMap,
-    colorMap,
     hiddenSources,
     setHiddenSources,
     hiddenSet,

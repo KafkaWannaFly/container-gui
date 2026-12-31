@@ -150,6 +150,7 @@ function makeLine(seq: number, sourceKey: string, sourceLabel: string, text: str
   const base = parseLine({ ts: "2026-03-15T10:20:30.000Z", stream: "stdout", text }, seq);
   return {
     ...base,
+    sourceId: sourceKey,
     pod: "p1",
     container: "c1",
     sourceKey,

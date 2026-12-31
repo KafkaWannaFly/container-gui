@@ -17,6 +17,15 @@ import { makeKubeEdge, makeKubeNode } from "../../test/fixtures/kube";
 import { getTheme, THEMES } from "../../theme/antdTheme";
 import type { KubeSnapshot } from "../../types/kubernetes";
 import KubeGraph from "../kubernetes/KubeGraph";
+import {
+  DependenciesDemo,
+  EnvDemo,
+  ExecDemo,
+  FilesDemo,
+  GroupLogsDemo,
+  LogsDemo,
+  MonitorDemo,
+} from "./GalleryDemos";
 
 const PILL_TONES = ["neutral", "green", "coral", "amber", "violet", "lav", "teal"] as const;
 
@@ -240,6 +249,43 @@ export default function ComponentGallery() {
               A very long single-line value that should truncate with an ellipsis when it does not fit
             </div>
           </div>
+        </section>
+
+        <section className="gallery-block gallery-card-wide">
+          <div className="section-title">Logs tab</div>
+          <LogsDemo />
+        </section>
+
+        <section className="gallery-block gallery-card-wide">
+          <div className="section-title">Group logs tab</div>
+          <GroupLogsDemo />
+        </section>
+
+        <section className="gallery-block gallery-card-wide">
+          <div className="section-title">Files and folder tree</div>
+          <FilesDemo />
+        </section>
+
+        <section className="gallery-block gallery-card-wide">
+          <div className="section-title">Monitor charts</div>
+          <MonitorDemo />
+        </section>
+
+        <section className="gallery-block gallery-card-wide">
+          <div className="section-title">Exec terminal</div>
+          <ExecDemo />
+        </section>
+
+        <section className="gallery-block gallery-card-wide">
+          <div className="section-title">Dependency graph</div>
+          <div className="card">
+            <DependenciesDemo />
+          </div>
+        </section>
+
+        <section className="gallery-block gallery-card-wide">
+          <div className="section-title">Environment variables</div>
+          <EnvDemo />
         </section>
 
         <section className="card gallery-card gallery-card-wide">

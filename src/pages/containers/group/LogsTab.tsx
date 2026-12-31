@@ -1,23 +1,38 @@
-import { type UIEvent, useEffect, useMemo, useRef, useState } from "react";
+import { Empty } from "antd";
+import { format } from "date-fns";
+import { useMemo, useState } from "react";
 import {
   ClearOutlined,
+  DownloadOutlined,
   PauseCircleOutlined,
   PlayCircleOutlined,
   SyncOutlined,
-  WarningOutlined,
 } from "../../../components/icons";
-import { isPaneAtBottom, scrollPanesToBottom } from "../../../components/logs";
-import { resolveZone } from "../../../components/logs/logParse";
+import {
+  filterLogLines,
+  formatLogLines,
+  type LogLevelFilter,
+  type LogSource,
+  LogsPanel,
+  type LogViewMode,
+} from "../../../components/logs";
+import { resolveZone, zoneCities, zoneOffset } from "../../../components/logs/logParse";
 import { useSearch } from "../../../components/ui";
 import { usePageCommands } from "../../../hooks/usePageCommands";
+import { useSaveFile } from "../../../hooks/useSaveFile";
 import { useSvcColor } from "../../../hooks/useSvcColor";
+import { saveTextToFile } from "../../../services/tauriApi";
 import { useLogsPreferences } from "../../../stores/preferencesStore";
 import type { ContainerSummary } from "../../../types/docker";
-import { containerDisplayName, type GLine } from "./logs/groupLogModel";
-import { GroupLogRow } from "./logs/GroupLogRow";
-import { GroupLogsToolbar } from "./logs/GroupLogsToolbar";
-import { GroupLogsView } from "./logs/GroupLogsView";
+import { containerDisplayName } from "./logs/groupLogModel";
 import { useGroupLogStream } from "./logs/useGroupLogStream";
+
+const TAIL_OPTIONS = [
+  { value: "100", label: "Last 100 / ctr" },
+  { value: "500", label: "Last 500 / ctr" },
+  { value: "since", label: "Since last up" },
+  { value: "all", label: "All lines" },
+];
 
 export default function LogsTab({
   containers,
@@ -29,19 +44,17 @@ export default function LogsTab({
   solo: string | null;
 }) {
   const search = useSearch();
+  const save = useSaveFile();
   const svcColor = useSvcColor();
-  const [level, setLevel] = useState("all");
-  const [events, setEvents] = useState(true);
-  const [view, setView] = useState("merged");
+  const [level, setLevel] = useState<LogLevelFilter>("all");
+  const [view, setView] = useState<LogViewMode>("merged");
   const [follow, setFollow] = useState(true);
-  const { stamps, wrap, setLogs } = useLogsPreferences();
+  const { stamps, wrap, pretty, setLogs } = useLogsPreferences();
   const [tail, setTail] = useState("500");
-  const [anchor, setAnchor] = useState<string | null>(null);
   const [hidden, setHidden] = useState<string[]>(
     solo ? containers.filter((c) => c.id !== solo).map((c) => c.id) : [],
   );
-  const [cleared, setCleared] = useState(0);
-  const paneRef = useRef<HTMLDivElement | null>(null);
+  const [clearedSeq, setClearedSeq] = useState(-1);
 
   const nameOf = useMemo(() => {
     const map = new Map<string, string>();
@@ -49,42 +62,49 @@ export default function LogsTab({
     return map;
   }, [containers]);
 
-  const { lines, pinned } = useGroupLogStream(containers, tail, nameOf);
-
-  const shownKeys = containers.filter((ctr) => !hidden.includes(ctr.id));
-  const shownSet = useMemo(() => new Set(shownKeys.map((ctr) => ctr.id)), [shownKeys]);
-  const allLines = useMemo(() => [...lines, ...pinned], [lines, pinned]);
-
-  const rows = useMemo(
+  const sources = useMemo<LogSource[]>(
     () =>
-      allLines
-        .filter(
-          (line) =>
-            shownSet.has(line.id) &&
-            (line.level === "event" ? events : level === "all" || line.level === level) &&
-            search.match(line.plain),
-        )
-        .slice(cleared),
-    [allLines, shownSet, events, level, search, cleared],
+      containers.map((ctr) => ({
+        id: ctr.id,
+        label: nameOf.get(ctr.id) ?? ctr.id.slice(0, 12),
+        secondary: ctr.composeService ?? null,
+        color: svcColor(ctr.composeService ?? ""),
+        state: states.get(ctr.id) ?? ctr.state,
+      })),
+    [containers, nameOf, states, svcColor],
   );
 
-  const counts = {
-    info: allLines.filter((line) => line.level === "info" && shownSet.has(line.id)).length,
-    warn: allLines.filter((line) => line.level === "warn" && shownSet.has(line.id)).length,
-    error: allLines.filter((line) => line.level === "error" && shownSet.has(line.id)).length,
-  };
+  const { lines, pinned } = useGroupLogStream(containers, tail, nameOf);
+  const allLines = useMemo(() => [...lines, ...pinned], [lines, pinned]);
+  const hiddenSet = useMemo(() => new Set(hidden), [hidden]);
+  const shownSources = sources.filter((src) => !hiddenSet.has(src.id));
+  const sourceMap = useMemo(() => new Map(sources.map((src) => [src.id, src])), [sources]);
 
-  // Follow sticks to the bottom of every pane.
-  useEffect(() => {
-    if (!follow) return;
-    scrollPanesToBottom(paneRef.current);
-    // oxlint-disable-next-line react/exhaustive-effect-dependencies -- `rows` and `view` intentionally trigger auto-scroll to bottom
-  }, [rows, follow, view]);
+  const { rows, counts } = useMemo(
+    () =>
+      filterLogLines(allLines, {
+        hidden: hiddenSet,
+        cleared: (line) => clearedSeq >= 0 && line.seq <= clearedSeq,
+        level,
+        matches: (line) => search.match(line.plain),
+      }),
+    [allLines, hiddenSet, clearedSeq, level, search],
+  );
 
-  const onPaneScroll = (event: UIEvent<HTMLDivElement>) => setFollow(isPaneAtBottom(event.currentTarget));
-  const only = (id: string) => setHidden(containers.filter((ctr) => ctr.id !== id).map((ctr) => ctr.id));
-  const toggleAnchor = (ts: string) => setAnchor((prev) => (prev === ts ? null : ts));
+  const clearedCount = allLines.filter((line) => clearedSeq >= 0 && line.seq <= clearedSeq).length;
+  const hasJson = useMemo(() => rows.some((line) => line.json), [rows]);
   const zone = useMemo(() => resolveZone(stamps), [stamps]);
+  const filtered = search.active || level !== "all" || hidden.length > 0 || clearedSeq >= 0;
+
+  const clear = () => {
+    const last = allLines[allLines.length - 1];
+    if (last) setClearedSeq(last.seq);
+  };
+  const saveLogs = () => {
+    const project = containers[0]?.composeProject ?? "group";
+    const filename = `${project}-${format(new Date(), "yyyyMMdd-HHmmss")}.log`;
+    void save(filename, (dest) => saveTextToFile(dest, formatLogLines(rows, sourceMap, zone, true)));
+  };
 
   usePageCommands([
     {
@@ -103,16 +123,16 @@ export default function LogsTab({
       keywords: "clear hide logs view",
       icon: <ClearOutlined />,
       disabled: !allLines.length,
-      action: () => setCleared(allLines.length),
+      action: clear,
     },
     {
-      id: "group.logs.toggle-events",
+      id: "group.logs.save",
       group: "Logs",
-      label: events ? "Hide lifecycle events" : "Show lifecycle events",
-      keywords: "lifecycle events logs toggle",
-      icon: <WarningOutlined />,
-      badge: events ? "shown" : "hidden",
-      action: () => setEvents((prev) => !prev),
+      label: "Save visible logs",
+      keywords: "download save export logs",
+      icon: <DownloadOutlined />,
+      disabled: rows.length === 0,
+      action: saveLogs,
     },
     {
       id: "group.logs.toggle-view",
@@ -126,61 +146,60 @@ export default function LogsTab({
     },
   ]);
 
-  const renderLine = (item: GLine, withTag: boolean) => (
-    <GroupLogRow
-      key={item.seq}
-      item={item}
-      withTag={withTag}
-      color={svcColor(containers.find((ctr) => ctr.id === item.id)?.composeService ?? "")}
-      name={nameOf.get(item.id)}
-      zone={zone}
-      anchor={anchor}
-      highlight={search.highlight}
-      onToggleAnchor={toggleAnchor}
-      onOnly={only}
-    />
-  );
+  const summary = `${rows.length} lines from ${shownSources.length} of ${containers.length} containers${
+    zone ? ` · times in UTC${zoneOffset(zone)}${zoneCities(stamps, zone)}` : ""
+  }`;
+
+  const emptyText = filtered ? "No log lines match the current filter." : "Waiting for log output.";
 
   return (
     <div className="card">
-      <GroupLogsToolbar
+      <LogsPanel
+        sources={sources}
+        rows={rows}
+        counts={counts}
         searchInputProps={search.inputProps}
+        searchPlaceholder="Search all containers"
+        highlight={search.highlight}
         level={level}
         setLevel={setLevel}
-        counts={counts}
         tail={tail}
         setTail={setTail}
+        tailOptions={TAIL_OPTIONS}
         stamps={stamps}
         zone={zone}
         wrap={wrap}
+        pretty={pretty}
+        hasJson={hasJson}
+        prettyMode="always"
         onUpdateLogs={setLogs}
         follow={follow}
-        onToggleFollow={() => setFollow((prev) => !prev)}
-        onClear={() => setCleared(allLines.length)}
-        containers={containers}
-        hidden={hidden}
-        setHidden={setHidden}
-        nameOf={nameOf}
-        events={events}
-        onToggleEvents={() => setEvents((prev) => !prev)}
+        setFollow={setFollow}
         view={view}
         setView={setView}
-      />
-      <GroupLogsView
-        paneRef={paneRef}
-        view={view}
-        wrap={wrap}
-        rows={rows}
-        shownKeys={shownKeys}
-        containers={containers}
-        states={states}
-        nameOf={nameOf}
-        stamps={stamps}
-        zone={zone}
-        anchor={anchor}
-        onClearAnchor={() => setAnchor(null)}
-        onPaneScroll={onPaneScroll}
-        renderLine={renderLine}
+        showViewToggle={containers.length > 1}
+        showSourceFilter
+        showSourceTag
+        sourceNoun="Containers"
+        sourceNounLower="containers"
+        hiddenSources={hidden}
+        setHiddenSources={setHidden}
+        canClear={allLines.length > 0}
+        onClear={clear}
+        actionsInMenu
+        download={{
+          onClick: saveLogs,
+          disabled: rows.length === 0,
+          title: "Save visible logs to file",
+          ariaLabel: "Save logs",
+          menuLabel: "Download logs",
+        }}
+        clearedCount={clearedCount}
+        onUnclear={() => setClearedSeq(-1)}
+        summary={summary}
+        hint="Tip: click a timestamp to line up what every container did at that moment."
+        emptyText={emptyText}
+        emptySources={containers.length === 0 ? <Empty description="No containers in this project" /> : null}
       />
     </div>
   );

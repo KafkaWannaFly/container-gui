@@ -5,8 +5,8 @@ import { streamKubeLogs } from "../../../../services/tauriApi";
 import type { KubeClusterConn } from "../types";
 import {
   DROP_CHUNK,
+  type KubeLogSource,
   type KubeParsedLine,
-  type LogSource,
   MAX_LINES,
   parseTargetsKey,
   sourceKeyOf,
@@ -29,7 +29,7 @@ export function useKubeLogStream({
   isPod: boolean;
   previous: boolean;
   streamKey: string;
-  sourceMap: Map<string, LogSource>;
+  sourceMap: Map<string, KubeLogSource>;
 }) {
   const [stream, setStream] = useState<{
     key: string;
@@ -88,6 +88,7 @@ export function useKubeLogStream({
             const ms = parsed.ts ? Date.parse(parsed.ts) : Number.NaN;
             buf.push({
               ...parsed,
+              sourceId: key,
               pod: line.pod,
               container: line.container,
               sourceKey: key,

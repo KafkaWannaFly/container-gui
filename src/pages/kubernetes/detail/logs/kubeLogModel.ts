@@ -1,5 +1,5 @@
-import type { ReactNode } from "react";
-import { formatStamp, type Level, type ParsedLine } from "../../../../components/logs/logParse";
+import { filterLogLines, type LogLine, type LogSource } from "../../../../components/logs";
+import { formatStamp, type Level } from "../../../../components/logs/logParse";
 import type { KubeObjectDetail, KubePodLogTarget } from "../../../../types/kubernetes";
 import { asArray, asRecord, asString } from "../types";
 
@@ -25,7 +25,7 @@ export interface RawLogTarget {
   state: string;
 }
 
-export interface KubeParsedLine extends ParsedLine {
+export interface KubeParsedLine extends LogLine {
   pod: string;
   container: string;
   sourceKey: string;
@@ -33,23 +33,10 @@ export interface KubeParsedLine extends ParsedLine {
   tsMs: number | null;
 }
 
-export interface LogSource extends KubePodLogTarget {
-  key: string;
-  label: string;
+export interface KubeLogSource extends LogSource {
+  pod: string;
+  container: string;
   secondary: string | null;
-  state: string;
-  color: string;
-}
-
-export interface RowOptions {
-  zone: string | null;
-  pretty: boolean;
-  anchorTs: string | null;
-  anchorMs: number | null;
-  colorMap: Map<string, string>;
-  highlight: (text: string) => ReactNode;
-  onAnchor: (ts: string) => void;
-  onSolo: (sourceKey: string) => void;
 }
 
 export function sourceKeyOf(pod: string, container: string): string {
@@ -143,7 +130,7 @@ export function buildLogSources(
   targetsKey: string,
   isPod: boolean,
   stateByTarget: Map<string, string>,
-): LogSource[] {
+): KubeLogSource[] {
   if (!targetsKey) return [];
   const parsed = targetsKey.split("\n").map((entry) => {
     const [pod = "", container = ""] = entry.split("\0");
@@ -155,9 +142,9 @@ export function buildLogSources(
   return parsed.map((t, idx) => {
     const key = sourceKeyOf(t.pod, t.container);
     return {
+      id: key,
       pod: t.pod,
       container: t.container,
-      key,
       label: isPod ? t.container : multiContainerWorkload ? `${t.pod}/${t.container}` : t.pod,
       secondary: isPod ? null : t.container,
       state: stateByTarget.get(key) ?? "Running",
@@ -173,18 +160,12 @@ export function filterKubeLogLines(
   level: LevelFilter,
   matchAny: (...texts: string[]) => boolean,
 ): { rows: KubeParsedLine[]; visible: KubeParsedLine[]; counts: Record<Level, number> } {
-  const levelCounts: Record<Level, number> = { debug: 0, info: 0, warn: 0, error: 0 };
-  const visibleLines: KubeParsedLine[] = [];
-  for (const line of lines) {
-    if (clearedSeq >= 0 && line.seq <= clearedSeq) continue;
-    if (hiddenSet.has(line.sourceKey)) continue;
-    levelCounts[line.level] += 1;
-    visibleLines.push(line);
-  }
-  const filteredRows = visibleLines.filter(
-    (line) => (level === "all" || line.level === level) && matchAny(line.plain, line.sourceLabel),
-  );
-  return { rows: filteredRows, visible: visibleLines, counts: levelCounts };
+  return filterLogLines(lines, {
+    hidden: hiddenSet,
+    cleared: (line) => clearedSeq >= 0 && line.seq <= clearedSeq,
+    level,
+    matches: (line) => matchAny(line.plain, line.sourceLabel),
+  });
 }
 
 export function formatSavedLogs(rows: KubeParsedLine[], zone: string | null, showSourceTag: boolean): string {

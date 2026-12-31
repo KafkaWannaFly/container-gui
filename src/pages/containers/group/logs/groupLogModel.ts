@@ -1,15 +1,9 @@
+import type { LogLine } from "../../../../components/logs";
 import type { ContainerSummary } from "../../../../types/docker";
 
-export type GroupLogLevel = "debug" | "info" | "warn" | "error" | "event";
+export type GroupLogLevel = LogLine["level"];
 
-export type GLine = {
-  seq: number;
-  id: string;
-  ts: string;
-  level: GroupLogLevel;
-  text: string;
-  plain: string;
-};
+export type GLine = LogLine;
 
 export const MAX_LINES = 4000;
 
@@ -25,6 +19,4 @@ export function containerDisplayName(ctr: ContainerSummary): string {
   return (ctr.names[0] ?? ctr.id.slice(0, 12)).replace(/^\//, "");
 }
 
-export function isNearAnchor(anchor: string | null, ts: string): boolean {
-  return Boolean(anchor && ts && Math.abs(new Date(ts).getTime() - new Date(anchor).getTime()) <= 2000);
-}
+export { isNearAnchor } from "../../../../components/logs";

@@ -1,12 +1,19 @@
 /* ---------- logs ---------- */
-.log-view {
+.lg-list {
+  flex: 1;
+  min-height: 0;
+}
+
+/* merged / split logs */
+.g-log {
   margin: 0;
-  padding: 12px;
-  height: calc(100vh - 430px);
-  min-height: 300px;
-  display: flex;
-  flex-direction: column;
-  overflow: hidden;
+  background: var(--void);
+  border: 1px solid var(--graphite);
+  border-radius: var(--radius-lg);
+  padding: 12px 0;
+  height: calc(100vh - 470px);
+  min-height: 320px;
+  overflow: hidden auto;
   color: var(--mist);
   font-family: var(--font-mono);
   font-size: var(--text-sm);
@@ -17,52 +24,142 @@
   overflow-wrap: anywhere;
 }
 
-.log-view.nowrap {
+.g-log.nowrap {
+  overflow-x: auto;
   white-space: pre;
   word-break: normal;
   overflow-wrap: normal;
 }
 
-.lg-list {
-  flex: 1;
-  min-height: 0;
+.g-log.g-log-virt {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
 }
 
-.log-view:not(.nowrap) .lg-list {
+.g-log.g-log-virt:not(.nowrap) .lg-list {
   overflow-x: hidden !important;
 }
 
-.lg-row {
-  padding-left: 8px;
+.g-row {
+  padding: 0 12px;
+  display: flex;
+  gap: 10px;
+  min-width: 0;
 }
 
-.log-view.nowrap .lg-row {
+.g-log.nowrap .g-row {
   width: max-content;
   min-width: 100%;
 }
 
-.lg-ts {
+.g-row > .msg {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
+.g-log.nowrap .g-row > .msg {
+  overflow-wrap: normal;
+  word-break: normal;
+}
+
+.g-ts,
+.g-tag {
+  background: none;
+  border: 0;
+  padding: 0;
+  font: inherit;
+}
+
+.g-ts {
   color: var(--ash);
+  cursor: pointer;
+  flex: 0 0 auto;
+  white-space: nowrap;
 }
 
-.lg-error {
-  color: var(--coral);
+.g-ts:hover {
+  color: var(--mist);
+  text-decoration: underline;
 }
 
-.lg-warn {
+.g-tag {
+  flex: 0 0 130px;
+  cursor: pointer;
+  border-left: 2px solid;
+  padding-left: 8px;
+}
+
+.g-tag:hover {
+  text-decoration: underline;
+}
+
+.g-lvl {
+  flex: 0 0 46px;
+}
+
+.g-info {
+  color: var(--mist);
+}
+
+.g-warn {
   color: var(--amber);
 }
 
-.lg-debug {
-  color: var(--ash);
+.g-error {
+  color: var(--coral);
 }
 
-.lg-lvl {
-  display: inline-block;
-  width: 46px;
+.g-event {
+  color: var(--fog);
+  background: color-mix(in srgb, var(--paper) 2.5%, transparent);
 }
 
-/* No stderr styling: many apps log everything there, so only the level colors a line. */
+.g-event .msg {
+  font-style: italic;
+}
+
+.g-near {
+  background: color-mix(in srgb, var(--teal) 7%, transparent);
+}
+
+.g-anchor {
+  background: color-mix(in srgb, var(--teal) 16%, transparent);
+}
+
+.g-split {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(360px, 1fr);
+  gap: 8px;
+  overflow-x: auto;
+  padding-bottom: 4px;
+}
+
+.g-col {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  overflow: hidden;
+}
+
+.g-col-h {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 6px 4px 12px;
+  border-bottom: 1px solid var(--graphite);
+  font-size: var(--text-md);
+  white-space: nowrap;
+}
+
+.g-col .g-log {
+  border: 0;
+  border-radius: 0;
+  height: calc(100vh - 506px);
+}
 
 .lg-tz-menu .ant-dropdown-menu-sub {
   max-height: min(420px, 60vh);

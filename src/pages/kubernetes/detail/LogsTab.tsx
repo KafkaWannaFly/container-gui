@@ -1,7 +1,6 @@
 import { Empty } from "antd";
 import { format } from "date-fns";
-import { type UIEvent, useEffect, useMemo, useRef, useState } from "react";
-import type { VirtuosoHandle } from "react-virtuoso";
+import { useMemo, useState } from "react";
 import {
   ClearOutlined,
   DownloadOutlined,
@@ -9,22 +8,14 @@ import {
   PlayCircleOutlined,
   SyncOutlined,
 } from "../../../components/icons";
-import { isPaneAtBottom, scrollPanesToBottom } from "../../../components/logs";
-import { resolveZone } from "../../../components/logs/logParse";
+import { type LogLevelFilter, LogsPanel, type LogViewMode } from "../../../components/logs";
+import { resolveZone, zoneCities, zoneOffset } from "../../../components/logs/logParse";
 import { useSearch } from "../../../components/ui";
 import { usePageCommands } from "../../../hooks/usePageCommands";
 import { useSaveFile } from "../../../hooks/useSaveFile";
 import { saveTextToFile } from "../../../services/tauriApi";
 import { useLogsPreferences } from "../../../stores/preferencesStore";
-import {
-  filterKubeLogLines,
-  formatSavedLogs,
-  type LevelFilter,
-  type RowOptions,
-  type ViewMode,
-} from "./logs/kubeLogModel";
-import { KubeLogsToolbar } from "./logs/KubeLogsToolbar";
-import { KubeLogsView } from "./logs/KubeLogsView";
+import { filterKubeLogLines, formatSavedLogs, MAX_WORKLOAD_PODS } from "./logs/kubeLogModel";
 import { useKubeLogSources } from "./logs/useKubeLogSources";
 import { useKubeLogStream } from "./logs/useKubeLogStream";
 import type { KubeDetailTabProps } from "./types";
@@ -36,7 +27,7 @@ function KubeLogsEmpty({ unscheduledPending, kind }: { unscheduledPending: boole
         image={Empty.PRESENTED_IMAGE_SIMPLE}
         description={
           unscheduledPending
-            ? "Pod is Pending and not yet scheduled to a node — no container logs exist yet."
+            ? "Pod is Pending and not yet scheduled to a node - no container logs exist yet."
             : `No Pods or containers are available to stream logs for this ${kind}.`
         }
       />
@@ -48,15 +39,12 @@ export function LogsTab({ detail, cluster, initialContainer }: KubeDetailTabProp
   const search = useSearch();
   const save = useSaveFile();
   const { stamps, wrap, pretty, setLogs } = useLogsPreferences();
-  const [level, setLevel] = useState<LevelFilter>("all");
+  const [level, setLevel] = useState<LogLevelFilter>("all");
   const [tail, setTail] = useState("500");
-  const [view, setView] = useState<ViewMode>("merged");
+  const [view, setView] = useState<LogViewMode>("merged");
   const [follow, setFollow] = useState(true);
   const [previous, setPrevious] = useState(false);
-  const [anchor, setAnchor] = useState<string | null>(null);
   const [cleared, setCleared] = useState<{ key: string; seq: number }>({ key: "", seq: -1 });
-  const listRef = useRef<VirtuosoHandle>(null);
-  const splitRef = useRef<HTMLDivElement>(null);
 
   const src = useKubeLogSources(detail, initialContainer);
   const namespace = detail.namespace ?? "default";
@@ -82,26 +70,10 @@ export function LogsTab({ detail, cluster, initialContainer }: KubeDetailTabProp
     () => (clearedSeq < 0 ? 0 : lines.filter((l) => l.seq <= clearedSeq).length),
     [clearedSeq, lines],
   );
-  const activeView: ViewMode = src.sources.length > 1 ? view : "merged";
+  const activeView: LogViewMode = src.sources.length > 1 ? view : "merged";
 
-  // Jump to newest line when re-enabling Follow, and keep split panes stuck to bottom.
-  useEffect(() => {
-    if (!follow) return;
-    if (activeView === "merged") listRef.current?.scrollToIndex({ index: "LAST" });
-    else scrollPanesToBottom(splitRef.current);
-    // oxlint-disable-next-line react/exhaustive-effect-dependencies -- `rows` intentionally triggers auto-scroll on new log lines
-  }, [rows, follow, activeView]);
-
-  const onSplitPaneScroll = (event: UIEvent<HTMLDivElement>) =>
-    setFollow(isPaneAtBottom(event.currentTarget));
   const zone = useMemo(() => resolveZone(stamps), [stamps]);
   const hasJson = useMemo(() => rows.some((line) => line.json), [rows]);
-  const anchorMs = useMemo(() => {
-    if (!anchor) return null;
-    const parsed = Date.parse(anchor);
-    return Number.isFinite(parsed) ? parsed : null;
-  }, [anchor]);
-
   const clearLogs = () => {
     const last = lines[lines.length - 1];
     if (last) setCleared({ key: streamKey, seq: last.seq });
@@ -187,84 +159,104 @@ export function LogsTab({ detail, cluster, initialContainer }: KubeDetailTabProp
   }
 
   const showSourceTag = src.sources.length > 1 || !src.isPod;
-  const rowOpts: RowOptions = {
-    zone,
-    pretty,
-    anchorTs: anchor,
-    anchorMs,
-    colorMap: src.colorMap,
-    highlight: search.highlight,
-    onAnchor: (ts) => setAnchor((prev) => (prev === ts ? null : ts)),
-    onSolo: src.soloSource,
-  };
   const noun = src.isPod ? "Containers" : "Pods";
   const nounLower = src.isPod ? "containers" : "pods";
   const filtered = search.active || level !== "all" || src.hiddenSources.length > 0;
 
+  const summary = `${rows.length} line${rows.length === 1 ? "" : "s"} from ${src.shownSources.length} of ${src.sources.length} ${nounLower}${
+    zone ? ` · times in UTC${zoneOffset(zone)}${zoneCities(stamps, zone)}` : ""
+  }${
+    !src.isPod && detail.related.pods.length > MAX_WORKLOAD_PODS
+      ? ` · first ${MAX_WORKLOAD_PODS} of ${detail.related.pods.length} pods`
+      : ""
+  }`;
+
+  const hint =
+    src.sources.length > 1
+      ? `Tip: click a timestamp to line up what every ${src.isPod ? "container" : "pod"} did at that moment.`
+      : ended
+        ? "Stream ended."
+        : follow
+          ? "Following live output - scroll up to pause."
+          : "Follow paused.";
+
+  const emptyText = filtered
+    ? "No log lines match the current filter."
+    : ended
+      ? "No log output."
+      : "Waiting for log output.";
+
+  const tailOptions = src.isPod
+    ? [
+        { value: "100", label: "Last 100 / ctr" },
+        { value: "500", label: "Last 500 / ctr" },
+        { value: "2000", label: "Last 2000 / ctr" },
+        { value: "all", label: "All lines" },
+      ]
+    : [
+        { value: "100", label: "Last 100 / pod" },
+        { value: "500", label: "Last 500 / pod" },
+        { value: "2000", label: "Last 2000 / pod" },
+        { value: "all", label: "All lines" },
+      ];
+
   return (
     <div className="card">
-      <KubeLogsToolbar
-        searchInputProps={search.inputProps}
+      <LogsPanel
         sources={src.sources}
-        isPod={src.isPod}
-        noun={noun}
-        nounLower={nounLower}
+        rows={rows}
+        counts={counts}
+        searchInputProps={search.inputProps}
+        searchPlaceholder={src.sources.length > 1 ? `Search all ${nounLower}` : "Search in logs"}
+        highlight={search.highlight}
         level={level}
         setLevel={setLevel}
-        counts={counts}
         tail={tail}
         setTail={setTail}
+        tailOptions={tailOptions}
         stamps={stamps}
         zone={zone}
         wrap={wrap}
         pretty={pretty}
         hasJson={hasJson}
+        prettyMode="always"
         onUpdateLogs={setLogs}
         follow={follow}
-        onToggleFollow={() => setFollow((prev) => !prev)}
-        canClear={visible.length > 0}
-        onClear={() => {
-          const last = lines[lines.length - 1];
-          if (last) setCleared({ key: streamKey, seq: last.seq });
-        }}
-        canSave={rows.length > 0}
-        onSave={() => {
-          const filename = `${detail.name}-${format(new Date(), "yyyyMMdd-HHmmss")}.log`;
-          void save(filename, (dest) => saveTextToFile(dest, formatSavedLogs(rows, zone, showSourceTag)));
-        }}
+        setFollow={setFollow}
+        view={activeView}
+        setView={setView}
+        showViewToggle={src.sources.length > 1}
+        showSourceFilter={src.sources.length > 1}
+        showSourceTag={showSourceTag}
+        sourceNoun={noun}
+        sourceNounLower={nounLower}
         hiddenSources={src.hiddenSources}
         setHiddenSources={src.setHiddenSources}
-        previous={previous}
-        onTogglePrevious={() => setPrevious((prev) => !prev)}
-        view={view}
-        setView={setView}
+        canClear={visible.length > 0}
+        onClear={clearLogs}
+        download={{
+          onClick: saveLogs,
+          disabled: rows.length === 0,
+          title: "Save visible logs to file",
+          ariaLabel: "Save logs",
+        }}
+        previous={
+          src.isPod
+            ? {
+                enabled: previous,
+                onToggle: () => setPrevious((prev) => !prev),
+                label: "Previous container",
+                title: "Read logs from the previously terminated container instance (--previous)",
+              }
+            : undefined
+        }
         warnings={warnings}
-        endedError={ended?.error ?? null}
+        endedError={ended?.error ? { title: "Log stream interrupted", description: ended.error } : null}
         clearedCount={clearedCount}
         onUnclear={() => setCleared({ key: streamKey, seq: -1 })}
-      />
-      <KubeLogsView
-        splitRef={splitRef}
-        listRef={listRef}
-        activeView={activeView}
-        wrap={wrap}
-        rows={rows}
-        filtered={filtered}
-        follow={follow}
-        setFollow={setFollow}
-        showSourceTag={showSourceTag}
-        rowOpts={rowOpts}
-        shownSources={src.shownSources}
-        sources={src.sources}
-        nounLower={nounLower}
-        stamps={stamps}
-        zone={zone}
-        isPod={src.isPod}
-        totalWorkloadPods={detail.related.pods.length}
-        anchor={anchor}
-        onClearAnchor={() => setAnchor(null)}
-        ended={Boolean(ended)}
-        onSplitPaneScroll={onSplitPaneScroll}
+        summary={summary}
+        hint={hint}
+        emptyText={emptyText}
       />
     </div>
   );

@@ -46,6 +46,32 @@
   grid-column: 1 / -1;
 }
 
+.gallery-block {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.gallery-block > .section-title {
+  margin-bottom: 8px;
+}
+
+.gallery .fs {
+  height: 380px;
+  min-height: 0;
+  grid-template-columns: 240px minmax(0, 1fr);
+}
+
+.gallery .g-log {
+  height: 300px;
+  min-height: 0;
+}
+
+.gallery .exec-wrap {
+  height: 320px;
+  min-height: 0;
+}
+
 .gallery-graph {
   position: relative;
   display: flex;

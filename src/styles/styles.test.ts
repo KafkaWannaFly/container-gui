@@ -15,9 +15,6 @@ const BUILT_AT_RUNTIME = [
   "g-event",
   "g-info",
   "g-warn",
-  "lg-debug", // `lg-${level}`
-  "lg-error",
-  "lg-warn",
 ];
 
 /** Classes that antd, CodeMirror and xterm put in the DOM. */

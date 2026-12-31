@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
+import { type LogLine } from "../../../../components/logs";
 import { tailToNumber, trimLogBuffer } from "../../../../components/logs";
-import { type ParsedLine, parseLine } from "../../../../components/logs/logParse";
+import { parseLine } from "../../../../components/logs/logParse";
 import { streamContainerLogs } from "../../../../services/tauriApi";
 
 /** Lines kept in memory; the oldest are dropped in chunks past this. */
@@ -10,7 +11,7 @@ export const DROP_CHUNK = 5_000;
 export function useContainerLogStream(id: string, tail: string, streamKey: string) {
   const [stream, setStream] = useState<{
     key: string;
-    lines: ParsedLine[];
+    lines: LogLine[];
     ended: { error: string | null } | null;
   }>({ key: streamKey, lines: [], ended: null });
 
@@ -21,7 +22,7 @@ export function useContainerLogStream(id: string, tail: string, streamKey: strin
   const ended = stream.key === streamKey ? stream.ended : null;
 
   useEffect(() => {
-    const buf: ParsedLine[] = [];
+    const buf: LogLine[] = [];
     let seq = 0;
     let frame = 0;
     const flush = () => {
@@ -37,7 +38,7 @@ export function useContainerLogStream(id: string, tail: string, streamKey: strin
       { tail: tailToNumber(tail) },
       {
         onLines: (batch) => {
-          for (const line of batch) buf.push(parseLine(line, seq++));
+          for (const line of batch) buf.push({ ...parseLine(line, seq++), sourceId: id });
           trimLogBuffer(buf, MAX_LINES, DROP_CHUNK);
           // Coalesce bursts into one render per frame.
           if (!frame) frame = requestAnimationFrame(flush);
