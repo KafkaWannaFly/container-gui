@@ -1,5 +1,5 @@
 import { format } from "date-fns";
-import { useMemo, useState } from "react";
+import { useDeferredValue, useMemo, useState } from "react";
 import {
   ClearOutlined,
   DownloadOutlined,
@@ -41,6 +41,7 @@ const TAIL_OPTIONS = [
 export default function LogsTab({ ctr }: TabProps) {
   const id = ctr.Id;
   const search = useSearch();
+  const deferredSearch = useDeferredValue(search);
   const svcColor = useSvcColor();
   const [level, setLevel] = useState<LogLevelFilter>("all");
   const [follow, setFollow] = useState(true);
@@ -59,15 +60,15 @@ export default function LogsTab({ ctr }: TabProps) {
       filterLogLines(lines, {
         cleared: cutoff ? (line) => line.sortKey <= cutoff : undefined,
         level,
-        matches: (line) => search.match(line.plain),
+        matches: deferredSearch.active ? (line) => deferredSearch.match(line.plain) : undefined,
       }),
-    [lines, cutoff, level, search],
+    [lines, cutoff, level, deferredSearch],
   );
 
   const hidden = lines.length - visible.length;
-  const hasJson = useMemo(() => rows.some((line) => line.json), [rows]);
+  const hasJson = useMemo(() => rows.some((line) => line.json || line.jsonCandidate), [rows]);
   const zone = useMemo(() => resolveZone(stamps), [stamps]);
-  const filtered = search.active || level !== "all";
+  const filtered = deferredSearch.active || level !== "all";
   const running = !!ctr.State?.Running;
 
   const sources = useMemo<LogSource[]>(() => {
@@ -155,7 +156,7 @@ export default function LogsTab({ ctr }: TabProps) {
         counts={counts}
         searchInputProps={search.inputProps}
         searchPlaceholder="Search in logs"
-        highlight={search.highlight}
+        highlight={deferredSearch.highlight}
         level={level}
         setLevel={setLevel}
         tail={tail}

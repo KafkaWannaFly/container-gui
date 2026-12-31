@@ -1,17 +1,8 @@
 import { Alert, Button, Dropdown, Select, Tooltip } from "antd";
-import {
-  type ComponentProps,
-  type ReactNode,
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-  type UIEvent,
-} from "react";
+import { type ComponentProps, type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import { Virtuoso, type VirtuosoHandle } from "react-virtuoso";
 import { ClearOutlined, DownloadOutlined, MoreOutlined, SearchOutlined } from "../icons";
 import { SearchInput, StateDot } from "../ui";
-import { isPaneAtBottom, scrollPanesToBottom } from "./logBuffer";
 import { AnchorNotice, FollowButton, type LevelCounts, LogLevelSelect } from "./LogControls";
 import { LogDisplayMenu, type PrettyMenuMode } from "./LogDisplayMenu";
 import { type LogLine, type LogSource } from "./logModel";
@@ -142,11 +133,21 @@ export function LogsPanel({
   const [anchor, setAnchor] = useState<string | null>(null);
   const listRef = useRef<VirtuosoHandle>(null);
   const paneRef = useRef<HTMLDivElement>(null);
+  const splitRefs = useRef(new Map<string, VirtuosoHandle | null>());
   const sourceMap = useMemo(() => new Map(sources.map((src) => [src.id, src])), [sources]);
   const shownSources = useMemo(
     () => sources.filter((src) => !hiddenSources.includes(src.id)),
     [sources, hiddenSources],
   );
+  const rowsBySource = useMemo(() => {
+    const map = new Map<string, LogLine[]>();
+    for (const line of rows) {
+      const list = map.get(line.sourceId);
+      if (list) list.push(line);
+      else map.set(line.sourceId, [line]);
+    }
+    return map;
+  }, [rows]);
   const filterVisible = showSourceFilter ?? sources.length > 1;
   const viewToggleVisible = showViewToggle ?? sources.length > 1;
   const tagVisible = showSourceTag ?? sources.length > 1;
@@ -157,12 +158,11 @@ export function LogsPanel({
 
   useEffect(() => {
     if (!follow) return;
-    if (view === "split") scrollPanesToBottom(paneRef.current);
-    else listRef.current?.scrollToIndex({ index: "LAST" });
+    if (view === "split") {
+      for (const handle of splitRefs.current.values()) handle?.scrollToIndex({ index: "LAST" });
+    } else listRef.current?.scrollToIndex({ index: "LAST" });
     // oxlint-disable-next-line react/exhaustive-effect-dependencies -- `rows` intentionally triggers auto-scroll on new lines
   }, [rows, follow, view]);
-
-  const onPaneScroll = (event: UIEvent<HTMLDivElement>) => setFollow(isPaneAtBottom(event.currentTarget));
 
   const soloSource = (id: string) => {
     const others = sources.filter((src) => src.id !== id).map((src) => src.id);
@@ -288,7 +288,7 @@ export function LogsPanel({
         ) : (
           <div className="g-split">
             {shownSources.map((src) => {
-              const mine = rows.filter((line) => line.sourceId === src.id);
+              const mine = rowsBySource.get(src.id) ?? [];
               return (
                 <div key={src.id} className="g-col panel">
                   <div className="g-col-h" style={{ borderTop: `2px solid ${src.color}` }}>
@@ -311,24 +311,37 @@ export function LogsPanel({
                     <span style={{ flex: 1 }} />
                     <span className="mono dim">{mine.length}</span>
                   </div>
-                  <div className={`g-log${wrap ? "" : " nowrap"}`} data-pane="1" onScroll={onPaneScroll}>
+                  <div className={`g-log g-log-virt${wrap ? "" : " nowrap"}`} data-pane="1">
                     {mine.length ? (
-                      mine.map((line) => (
-                        <LogRow
-                          key={line.seq}
-                          line={line}
-                          withTag={false}
-                          sources={sourceMap}
-                          opts={{
-                            zone,
-                            pretty,
-                            anchor,
-                            highlight,
-                            onToggleAnchor: (ts) => setAnchor((prev) => (prev === ts ? null : ts)),
-                            onSolo: soloSource,
-                          }}
-                        />
-                      ))
+                      <Virtuoso
+                        ref={(handle) => {
+                          if (handle) splitRefs.current.set(src.id, handle);
+                          else splitRefs.current.delete(src.id);
+                        }}
+                        className="lg-list"
+                        data={mine}
+                        computeItemKey={(_, line) => line.seq}
+                        initialTopMostItemIndex={mine.length - 1}
+                        followOutput={follow ? "auto" : false}
+                        atBottomStateChange={(atBottom) => {
+                          if (!atBottom && follow) setFollow(false);
+                        }}
+                        itemContent={(_, line) => (
+                          <LogRow
+                            line={line}
+                            withTag={false}
+                            sources={sourceMap}
+                            opts={{
+                              zone,
+                              pretty,
+                              anchor,
+                              highlight,
+                              onToggleAnchor: (ts) => setAnchor((prev) => (prev === ts ? null : ts)),
+                              onSolo: soloSource,
+                            }}
+                          />
+                        )}
+                      />
                     ) : (
                       <span className="dim" style={{ padding: "0 12px" }}>
                         No matching lines.

@@ -158,13 +158,13 @@ export function filterKubeLogLines(
   clearedSeq: number,
   hiddenSet: Set<string>,
   level: LevelFilter,
-  matchAny: (...texts: string[]) => boolean,
+  matchAny?: (...texts: string[]) => boolean,
 ): { rows: KubeParsedLine[]; visible: KubeParsedLine[]; counts: Record<Level, number> } {
   return filterLogLines(lines, {
     hidden: hiddenSet,
     cleared: (line) => clearedSeq >= 0 && line.seq <= clearedSeq,
     level,
-    matches: (line) => matchAny(line.plain, line.sourceLabel),
+    matches: matchAny ? (line) => matchAny(line.plain, line.sourceLabel) : undefined,
   });
 }
 

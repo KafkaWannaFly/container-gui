@@ -44,6 +44,14 @@ describe("filterLogLines", () => {
     const result = filterLogLines(lines, { level: "all", events: false });
     expect(result.rows.map((item) => item.seq)).toEqual([0]);
   });
+
+  it("returns all visible lines without a second pass when no row filter is active", () => {
+    const lines = [line(0, "a", "hello"), line(1, "b", "world"), line(2, "a", "ERROR failed")];
+    const result = filterLogLines(lines, { level: "all" });
+    expect(result.rows).toBe(result.visible);
+    expect(result.rows.map((item) => item.seq)).toEqual([0, 1, 2]);
+    expect(result.counts).toEqual({ debug: 0, info: 2, warn: 0, error: 1 });
+  });
 });
 
 describe("formatLogLines", () => {

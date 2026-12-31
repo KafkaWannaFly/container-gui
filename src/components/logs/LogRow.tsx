@@ -1,9 +1,9 @@
-import type { ReactNode } from "react";
+import { type ReactNode, useMemo } from "react";
 import { middleEllipsis } from "../../types/docker";
 import { AnsiText } from "../AnsiText";
 import { JsonLogDetails } from "./JsonLogDetails";
 import { isNearAnchor, type LogLine, type LogSource } from "./logModel";
-import { formatStamp } from "./logParse";
+import { formatStamp, parseJsonLine } from "./logParse";
 
 export interface LogRowOptions {
   zone: string | null;
@@ -27,7 +27,12 @@ export function LogRow({
 }) {
   const source = sources.get(line.sourceId);
   const label = source?.label ?? line.sourceId ?? "";
-  const json = opts.pretty ? line.json : undefined;
+  const json = useMemo(() => {
+    if (!opts.pretty) return undefined;
+    if (line.json) return line.json;
+    if (line.jsonCandidate) return parseJsonLine(line.plain) ?? undefined;
+    return undefined;
+  }, [line.json, line.jsonCandidate, line.plain, opts.pretty]);
   const isEvent = line.level === "event" || line.event === true;
   const isAnchor = Boolean(opts.anchor && line.ts && opts.anchor === line.ts);
   const isNear = !isAnchor && isNearAnchor(opts.anchor, line.ts);

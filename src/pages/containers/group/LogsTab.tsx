@@ -1,6 +1,6 @@
 import { Empty } from "antd";
 import { format } from "date-fns";
-import { useMemo, useState } from "react";
+import { useDeferredValue, useMemo, useState } from "react";
 import {
   ClearOutlined,
   DownloadOutlined,
@@ -44,6 +44,7 @@ export default function LogsTab({
   solo: string | null;
 }) {
   const search = useSearch();
+  const deferredSearch = useDeferredValue(search);
   const save = useSaveFile();
   const svcColor = useSvcColor();
   const [level, setLevel] = useState<LogLevelFilter>("all");
@@ -86,15 +87,18 @@ export default function LogsTab({
         hidden: hiddenSet,
         cleared: (line) => clearedSeq >= 0 && line.seq <= clearedSeq,
         level,
-        matches: (line) => search.match(line.plain),
+        matches: deferredSearch.active ? (line) => deferredSearch.match(line.plain) : undefined,
       }),
-    [allLines, hiddenSet, clearedSeq, level, search],
+    [allLines, hiddenSet, clearedSeq, level, deferredSearch],
   );
 
-  const clearedCount = allLines.filter((line) => clearedSeq >= 0 && line.seq <= clearedSeq).length;
-  const hasJson = useMemo(() => rows.some((line) => line.json), [rows]);
+  const clearedCount = useMemo(
+    () => (clearedSeq >= 0 ? allLines.filter((line) => line.seq <= clearedSeq).length : 0),
+    [allLines, clearedSeq],
+  );
+  const hasJson = useMemo(() => rows.some((line) => line.json || line.jsonCandidate), [rows]);
   const zone = useMemo(() => resolveZone(stamps), [stamps]);
-  const filtered = search.active || level !== "all" || hidden.length > 0 || clearedSeq >= 0;
+  const filtered = deferredSearch.active || level !== "all" || hidden.length > 0 || clearedSeq >= 0;
 
   const clear = () => {
     const last = allLines[allLines.length - 1];
@@ -160,7 +164,7 @@ export default function LogsTab({
         counts={counts}
         searchInputProps={search.inputProps}
         searchPlaceholder="Search all containers"
-        highlight={search.highlight}
+        highlight={deferredSearch.highlight}
         level={level}
         setLevel={setLevel}
         tail={tail}

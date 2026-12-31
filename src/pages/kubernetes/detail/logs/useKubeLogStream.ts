@@ -58,8 +58,11 @@ export function useKubeLogStream({
     const targetWarnings: string[] = [];
     let seq = 0;
     let frame = 0;
+    let dirty = false;
     const flush = () => {
       frame = 0;
+      if (!dirty) return;
+      dirty = false;
       setStream((prev) => ({
         key: streamKey,
         lines: buf.slice(),
@@ -67,6 +70,18 @@ export function useKubeLogStream({
         warnings: targetWarnings.slice(),
       }));
     };
+    const scheduleFlush = () => {
+      if (!frame && !document.hidden) frame = requestAnimationFrame(flush);
+    };
+    const onVisibility = () => {
+      if (document.hidden) return;
+      if (frame) {
+        cancelAnimationFrame(frame);
+        frame = 0;
+      }
+      flush();
+    };
+    document.addEventListener("visibilitychange", onVisibility);
 
     const dispose = streamKubeLogs(
       {
@@ -84,7 +99,9 @@ export function useKubeLogStream({
           for (const line of event.lines) {
             const key = sourceKeyOf(line.pod, line.container);
             const src = sourceMapRef.current.get(key);
-            const parsed = parseLine({ ts: line.timestamp ?? "", stream: "stdout", text: line.text }, seq++);
+            const parsed = parseLine({ ts: line.timestamp ?? "", stream: "stdout", text: line.text }, seq++, {
+              deferJson: true,
+            });
             const ms = parsed.ts ? Date.parse(parsed.ts) : Number.NaN;
             buf.push({
               ...parsed,
@@ -95,9 +112,10 @@ export function useKubeLogStream({
               sourceLabel: src?.label ?? (isPod ? line.container : line.pod),
               tsMs: Number.isFinite(ms) ? ms : null,
             });
-            trimLogBuffer(buf, MAX_LINES, DROP_CHUNK);
           }
-          if (!frame) frame = requestAnimationFrame(flush);
+          trimLogBuffer(buf, MAX_LINES, DROP_CHUNK);
+          dirty = true;
+          scheduleFlush();
         } else if (event.kind === "error") {
           targetWarnings.push(event.error);
           setStream({
@@ -135,6 +153,7 @@ export function useKubeLogStream({
 
     return () => {
       dispose();
+      document.removeEventListener("visibilitychange", onVisibility);
       if (frame) cancelAnimationFrame(frame);
     };
   }, [

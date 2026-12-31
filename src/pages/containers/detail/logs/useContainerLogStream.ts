@@ -25,23 +25,40 @@ export function useContainerLogStream(id: string, tail: string, streamKey: strin
     const buf: LogLine[] = [];
     let seq = 0;
     let frame = 0;
+    let dirty = false;
     const flush = () => {
       frame = 0;
+      if (!dirty) return;
+      dirty = false;
       setStream((prev) => ({
         key: streamKey,
         lines: buf.slice(),
         ended: prev.key === streamKey ? prev.ended : null,
       }));
     };
+    const scheduleFlush = () => {
+      // Coalesce bursts into one render per frame; skip while the page is hidden.
+      if (!frame && !document.hidden) frame = requestAnimationFrame(flush);
+    };
+    const onVisibility = () => {
+      if (document.hidden) return;
+      if (frame) {
+        cancelAnimationFrame(frame);
+        frame = 0;
+      }
+      flush();
+    };
+    document.addEventListener("visibilitychange", onVisibility);
     const dispose = streamContainerLogs(
       id,
       { tail: tailToNumber(tail) },
       {
         onLines: (batch) => {
-          for (const line of batch) buf.push({ ...parseLine(line, seq++), sourceId: id });
+          for (const line of batch)
+            buf.push({ ...parseLine(line, seq++, { deferJson: true }), sourceId: id });
           trimLogBuffer(buf, MAX_LINES, DROP_CHUNK);
-          // Coalesce bursts into one render per frame.
-          if (!frame) frame = requestAnimationFrame(flush);
+          dirty = true;
+          scheduleFlush();
         },
         onEnd: (error) =>
           setStream((prev) => ({
@@ -53,6 +70,7 @@ export function useContainerLogStream(id: string, tail: string, streamKey: strin
     );
     return () => {
       dispose();
+      document.removeEventListener("visibilitychange", onVisibility);
       if (frame) cancelAnimationFrame(frame);
     };
   }, [id, tail, streamKey]);

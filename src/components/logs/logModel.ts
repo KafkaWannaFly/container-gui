@@ -46,15 +46,19 @@ export function filterLogLines<T extends LogLine>(
     if (line.level !== "event") counts[line.level] += 1;
     visible.push(line);
   }
-  const rows = visible.filter((line) => {
-    const isEvent = line.level === "event" || line.event === true;
-    if (isEvent) {
-      if (opts.events === false) return false;
-    } else if (opts.level !== "all" && line.level !== opts.level) {
-      return false;
-    }
-    return opts.matches ? opts.matches(line) : true;
-  });
+  // Fast path: when nothing narrows rows, skip the second pass entirely.
+  const noRowFilter = opts.level === "all" && opts.events !== false && !opts.matches;
+  const rows = noRowFilter
+    ? visible
+    : visible.filter((line) => {
+        const isEvent = line.level === "event" || line.event === true;
+        if (isEvent) {
+          if (opts.events === false) return false;
+        } else if (opts.level !== "all" && line.level !== opts.level) {
+          return false;
+        }
+        return opts.matches ? opts.matches(line) : true;
+      });
   return { rows, visible, counts };
 }
 

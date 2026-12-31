@@ -21,6 +21,8 @@ export type ParsedLine = {
   plain: string;
   /** Present when the line is a JSON object. */
   json?: { msg: string; fields: [string, string][]; raw: Record<string, unknown> };
+  /** Set when JSON parsing was deferred at ingest; parse lazily for visible rows. */
+  jsonCandidate?: boolean;
 };
 
 const LEVEL_WORDS: [RegExp, Level][] = [
@@ -82,6 +84,28 @@ function parseJson(text: string): NonNullable<ParsedLine["json"]> & { level: Lev
       .map(([k, v]) => [k, stringify(v)]),
     raw,
   };
+}
+
+/** Parse a JSON log line lazily (visible rows only). Returns null when not valid JSON. */
+export function parseJsonLine(text: string): NonNullable<ParsedLine["json"]> | null {
+  try {
+    const parsed = parseJson(text);
+    return { msg: parsed.msg, fields: parsed.fields, raw: parsed.raw };
+  } catch {
+    return null;
+  }
+}
+
+const JSON_LEVEL_RE = /"(?:level|lvl|severity|log\.level|levelname)"\s*:\s*"?([A-Za-z0-9]+)"?/;
+const JSON_MSG_RE = /"(?:msg|message|event|log)"\s*:\s*"((?:[^"\\]|\\.)*)"/;
+
+/** Cheap level inference for JSON lines without a full JSON.parse at ingest. */
+function jsonLevelOf(text: string): Level {
+  const head = text.slice(0, 240);
+  const level = toLevel(JSON_LEVEL_RE.exec(head)?.[1], true);
+  if (level) return level;
+  const msg = JSON_MSG_RE.exec(head)?.[1];
+  return inferLevel(msg ?? head);
 }
 
 export const LOCAL_TZ = Intl.DateTimeFormat().resolvedOptions().timeZone;
@@ -210,7 +234,7 @@ export function sortKey(ts: string): string {
   return match ? `${match[1]}.${(match[2] ?? "").padEnd(9, "0")}Z` : ts;
 }
 
-export function parseLine(line: LogLine, seq: number): ParsedLine {
+export function parseLine(line: LogLine, seq: number, opts?: { deferJson?: boolean }): ParsedLine {
   const plain = plainLogText(line.text);
   const parsed: ParsedLine = {
     seq,
@@ -224,6 +248,12 @@ export function parseLine(line: LogLine, seq: number): ParsedLine {
   };
   const trimmed = plain.trim();
   if (trimmed.startsWith("{") && trimmed.endsWith("}")) {
+    if (opts?.deferJson) {
+      // Skip JSON.parse on the hot ingest path; visible rows parse lazily.
+      parsed.jsonCandidate = true;
+      parsed.level = jsonLevelOf(trimmed);
+      return parsed;
+    }
     try {
       const { level, ...json } = parseJson(trimmed);
       parsed.json = json;

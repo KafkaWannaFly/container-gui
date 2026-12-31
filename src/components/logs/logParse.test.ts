@@ -7,6 +7,7 @@ import {
   LEVEL_RANK,
   LOCAL_TZ,
   offsetMinutes,
+  parseJsonLine,
   parseLine,
   resolveZone,
   sortKey,
@@ -113,6 +114,30 @@ describe("parseLine", () => {
     const parsed = parseLine({ stream: "stdout", ts: "", text: "{not valid json WARN}" }, 2);
     expect(parsed.json).toBeUndefined();
     expect(parsed.level).toBe("warn");
+  });
+
+  it("defers JSON parsing at ingest while keeping level parity for common shapes", () => {
+    const cases = [
+      JSON.stringify({ level: "warn", msg: "slow query", durationMs: 412 }),
+      JSON.stringify({ level: 50, msg: "boom" }),
+      JSON.stringify({ level: 30, msg: "ok" }),
+      JSON.stringify({ msg: "FATAL crash" }),
+      JSON.stringify({ time: "2026-03-15T10:20:30Z", level: "info", msg: "hello" }),
+    ];
+    for (const text of cases) {
+      const eager = parseLine({ stream: "stdout", ts: "", text }, 0);
+      const deferred = parseLine({ stream: "stdout", ts: "", text }, 0, { deferJson: true });
+      expect(deferred.json).toBeUndefined();
+      expect(deferred.jsonCandidate).toBe(true);
+      expect(deferred.level).toBe(eager.level);
+      const lazy = parseJsonLine(deferred.plain);
+      expect(lazy?.msg).toBe(eager.json?.msg);
+      expect(lazy?.fields).toEqual(eager.json?.fields);
+    }
+  });
+
+  it("parseJsonLine returns null for invalid JSON", () => {
+    expect(parseJsonLine("{not valid json WARN}")).toBeNull();
   });
 });
 

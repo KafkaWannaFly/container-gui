@@ -1,6 +1,6 @@
 import { Empty } from "antd";
 import { format } from "date-fns";
-import { useMemo, useState } from "react";
+import { useDeferredValue, useMemo, useState } from "react";
 import {
   ClearOutlined,
   DownloadOutlined,
@@ -37,6 +37,7 @@ function KubeLogsEmpty({ unscheduledPending, kind }: { unscheduledPending: boole
 
 export function LogsTab({ detail, cluster, initialContainer }: KubeDetailTabProps) {
   const search = useSearch();
+  const deferredSearch = useDeferredValue(search);
   const save = useSaveFile();
   const { stamps, wrap, pretty, setLogs } = useLogsPreferences();
   const [level, setLevel] = useState<LogLevelFilter>("all");
@@ -63,8 +64,15 @@ export function LogsTab({ detail, cluster, initialContainer }: KubeDetailTabProp
 
   const clearedSeq = cleared.key === streamKey ? cleared.seq : -1;
   const { rows, visible, counts } = useMemo(
-    () => filterKubeLogLines(lines, clearedSeq, src.hiddenSet, level, search.matchAny),
-    [clearedSeq, src.hiddenSet, level, lines, search],
+    () =>
+      filterKubeLogLines(
+        lines,
+        clearedSeq,
+        src.hiddenSet,
+        level,
+        deferredSearch.active ? deferredSearch.matchAny : undefined,
+      ),
+    [clearedSeq, src.hiddenSet, level, lines, deferredSearch],
   );
   const clearedCount = useMemo(
     () => (clearedSeq < 0 ? 0 : lines.filter((l) => l.seq <= clearedSeq).length),
@@ -73,7 +81,7 @@ export function LogsTab({ detail, cluster, initialContainer }: KubeDetailTabProp
   const activeView: LogViewMode = src.sources.length > 1 ? view : "merged";
 
   const zone = useMemo(() => resolveZone(stamps), [stamps]);
-  const hasJson = useMemo(() => rows.some((line) => line.json), [rows]);
+  const hasJson = useMemo(() => rows.some((line) => line.json || line.jsonCandidate), [rows]);
   const clearLogs = () => {
     const last = lines[lines.length - 1];
     if (last) setCleared({ key: streamKey, seq: last.seq });
@@ -161,7 +169,7 @@ export function LogsTab({ detail, cluster, initialContainer }: KubeDetailTabProp
   const showSourceTag = src.sources.length > 1 || !src.isPod;
   const noun = src.isPod ? "Containers" : "Pods";
   const nounLower = src.isPod ? "containers" : "pods";
-  const filtered = search.active || level !== "all" || src.hiddenSources.length > 0;
+  const filtered = deferredSearch.active || level !== "all" || src.hiddenSources.length > 0;
 
   const summary = `${rows.length} line${rows.length === 1 ? "" : "s"} from ${src.shownSources.length} of ${src.sources.length} ${nounLower}${
     zone ? ` · times in UTC${zoneOffset(zone)}${zoneCities(stamps, zone)}` : ""
@@ -208,7 +216,7 @@ export function LogsTab({ detail, cluster, initialContainer }: KubeDetailTabProp
         counts={counts}
         searchInputProps={search.inputProps}
         searchPlaceholder={src.sources.length > 1 ? `Search all ${nounLower}` : "Search in logs"}
-        highlight={search.highlight}
+        highlight={deferredSearch.highlight}
         level={level}
         setLevel={setLevel}
         tail={tail}

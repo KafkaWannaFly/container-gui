@@ -6,6 +6,7 @@ export type GroupLogLevel = LogLine["level"];
 export type GLine = LogLine;
 
 export const MAX_LINES = 4000;
+export const DROP_CHUNK = 500;
 
 /** Log lines carry no level field, so guess it from the message. */
 export function levelOf(text: string): GroupLogLevel {
