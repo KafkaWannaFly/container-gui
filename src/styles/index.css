@@ -24,6 +24,7 @@
 @import "./kubernetes/tree.css" layer(features);
 @import "./kubernetes/object-detail.css" layer(features);
 @import "./kubernetes/responsive.css" layer(features);
+@import "./gallery.css" layer(features);
 @import "./themes/keyframes.css" layer(themes);
 @import "./themes/aurora.css" layer(themes);
 @import "./themes/high-performance.css" layer(themes);

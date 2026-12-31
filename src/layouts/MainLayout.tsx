@@ -51,7 +51,7 @@ export default function MainLayout() {
   // not be hidden behind the Docker engine's standby screen.
   const section = `/${location.pathname.split("/")[1] ?? ""}`;
   const preferences = section === "/settings";
-  const appScoped = preferences || section === "/kubernetes";
+  const appScoped = preferences || section === "/kubernetes" || section === "/dev";
   const showStandby = standby && !appScoped;
   const showSpinner = status == null && !appScoped;
 

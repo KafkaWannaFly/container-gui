@@ -1,5 +1,11 @@
 import { NavLink } from "react-router-dom";
-import { BlockOutlined, CodeSandboxOutlined, HddOutlined, SettingOutlined } from "../../components/icons";
+import {
+  BlockOutlined,
+  CodeOutlined,
+  CodeSandboxOutlined,
+  HddOutlined,
+  SettingOutlined,
+} from "../../components/icons";
 import { KubernetesGlyph } from "../../components/ui";
 
 const NAV = [
@@ -10,10 +16,14 @@ const NAV = [
   { key: "/settings", label: "Settings", icon: SettingOutlined },
 ];
 
+const DEV_NAV = import.meta.env.DEV
+  ? [{ key: "/dev/components", label: "Components", icon: CodeOutlined }]
+  : [];
+
 export default function SideNav() {
   return (
     <aside className="side">
-      {NAV.map((item) => {
+      {[...NAV, ...DEV_NAV].map((item) => {
         const Icon = item.icon;
         return (
           <NavLink

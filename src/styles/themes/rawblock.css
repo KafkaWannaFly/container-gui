@@ -382,11 +382,11 @@ html[data-theme="rawblock"] .ant-tooltip .kbd {
    tokens must flip to light; the palette ones are dark ink. */
 html[data-theme="rawblock"] .k8s-tip,
 html[data-theme="rawblock"] .k8s-edge-tip {
-  --paper: #ffffff;
-  --mist: #ffffff;
+  --paper: #fff;
+  --mist: #fff;
   --fog: #e6e6e6;
   --ash: #bfbfbf;
-  --graphite: #444444;
+  --graphite: #444;
   --teal: #7fa6ff;
   --lav: #ff8080;
 }

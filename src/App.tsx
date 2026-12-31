@@ -1,6 +1,7 @@
 import { StyleProvider } from "@ant-design/cssinjs";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { App as AntApp, ConfigProvider } from "antd";
+import { lazy, Suspense } from "react";
 import { HashRouter, Navigate, Route, Routes } from "react-router-dom";
 import MainLayout from "./layouts/MainLayout";
 import { queryClient } from "./lib/queryClient";
@@ -17,6 +18,8 @@ import VolumeListPage from "./pages/volumes/VolumeListPage";
 import { useAppearanceStore } from "./stores/appearanceStore";
 import { getTheme } from "./theme/antdTheme";
 import ThemeEffects from "./theme/ThemeEffects";
+
+const ComponentGallery = import.meta.env.DEV ? lazy(() => import("./pages/dev/ComponentGallery")) : null;
 
 function ThemedApp() {
   const antdTheme = useAppearanceStore((state) => getTheme(state.themeId).antd);
@@ -39,6 +42,16 @@ function ThemedApp() {
                   <Route path="kubernetes" element={<KubernetesWorkspacePage />} />
                   <Route path="kubernetes/:kind/:namespace/:name" element={<KubeObjectDetailPage />} />
                   <Route path="settings" element={<SettingsPage />} />
+                  {ComponentGallery ? (
+                    <Route
+                      path="dev/components"
+                      element={
+                        <Suspense fallback={null}>
+                          <ComponentGallery />
+                        </Suspense>
+                      }
+                    />
+                  ) : null}
                 </Route>
               </Routes>
             </HashRouter>
