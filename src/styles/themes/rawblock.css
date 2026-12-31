@@ -377,3 +377,16 @@ html[data-theme="rawblock"] .ant-tooltip .kbd {
   color: var(--void);
   background: color-mix(in srgb, var(--void) 12%, transparent);
 }
+
+/* K8s hover cards sit on the inverted (paper) tooltip surface, so their text
+   tokens must flip to light; the palette ones are dark ink. */
+html[data-theme="rawblock"] .k8s-tip,
+html[data-theme="rawblock"] .k8s-edge-tip {
+  --paper: #ffffff;
+  --mist: #ffffff;
+  --fog: #e6e6e6;
+  --ash: #bfbfbf;
+  --graphite: #444444;
+  --teal: #7fa6ff;
+  --lav: #ff8080;
+}
