@@ -1,0 +1,2646 @@
+<!doctype html>
+<html lang="en" data-theme="linear">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Logs · container-gui — Prototype</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap"
+      rel="stylesheet"
+    />
+    <style>
+      :root {
+        --void: #08090a;
+        --carbon: #0f1011;
+        --obsidian: #161718;
+        --graphite: #23252a;
+        --smoke: #383b3f;
+        --ash: #62666d;
+        --fog: #8a8f98;
+        --mist: #d0d6e0;
+        --bone: #e5e5e6;
+        --paper: #fff;
+        --lime: #e4f222;
+        --green: #27a644;
+        --coral: #eb5757;
+        --teal: #02b8cc;
+        --violet: #6366f1;
+        --lav: #8b5cf6;
+        --amber: #d9a441;
+        --radius-sm: 4px;
+        --radius-md: 6px;
+        --radius-lg: 8px;
+        --radius-xl: 12px;
+        --radius-pill: 999px;
+        --text-xs: 11px;
+        --text-sm: 12px;
+        --text-md: 13px;
+        --font-display: "Inter", system-ui, -apple-system, sans-serif;
+        --font-ui: "Inter", system-ui, -apple-system, sans-serif;
+        --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Consolas, monospace;
+        --font-ui-features: "cv01" 1, "ss03" 1, "zero" 1;
+        --font-mono-features: "cv01" 1, "ss03" 1;
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+
+      html,
+      body {
+        margin: 0;
+        height: 100%;
+        overflow: hidden;
+        background: var(--void);
+      }
+
+      body {
+        color: var(--mist);
+        font-family: var(--font-ui);
+        font-feature-settings: var(--font-ui-features);
+        -webkit-font-smoothing: antialiased;
+        font-size: 14px;
+      }
+
+      button,
+      input {
+        font: inherit;
+        color: inherit;
+      }
+
+      button {
+        cursor: pointer;
+      }
+
+      [hidden] {
+        display: none !important;
+      }
+
+      ::-webkit-scrollbar {
+        width: 10px;
+        height: 10px;
+      }
+
+      ::-webkit-scrollbar-thumb {
+        background: var(--graphite);
+        border-radius: var(--radius-pill);
+        border: 3px solid var(--void);
+      }
+
+      ::-webkit-scrollbar-track {
+        background: transparent;
+      }
+
+      ::-webkit-scrollbar-corner {
+        background: transparent;
+      }
+
+      /* ---------- shell (matches src/styles/shell.css) ---------- */
+      .app-shell {
+        display: grid;
+        grid-template-columns: 224px minmax(0, 1fr);
+        grid-template-rows: 48px minmax(0, 1fr) auto;
+        height: 100vh;
+        overflow: hidden;
+      }
+
+      .topbar {
+        grid-column: 1 / -1;
+        height: 48px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 0 0 0 14px;
+        border-bottom: 1px solid var(--graphite);
+        background: color-mix(in srgb, var(--void) 85%, transparent);
+        backdrop-filter: blur(8px);
+        z-index: 10;
+        user-select: none;
+      }
+
+      .topbar-brand {
+        display: flex;
+        align-items: center;
+        gap: 9px;
+        height: 100%;
+      }
+
+      .brand-name {
+        font-size: 13px;
+        font-weight: 500;
+        color: var(--bone);
+        letter-spacing: -0.01em;
+      }
+
+      .topbar-right {
+        display: flex;
+        align-items: center;
+        height: 100%;
+        gap: 16px;
+      }
+
+      .command-btn {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        height: 28px;
+        padding: 0 8px 0 10px;
+        border: 1px solid var(--graphite);
+        border-radius: var(--radius-md);
+        background: color-mix(in srgb, var(--paper) 3%, transparent);
+        color: var(--fog);
+        font-size: var(--text-sm);
+      }
+
+      .command-btn:hover {
+        border-color: var(--smoke);
+        color: var(--mist);
+      }
+
+      .command-btn svg {
+        width: 13px;
+        height: 13px;
+        color: var(--ash);
+      }
+
+      .kbd {
+        display: inline-flex;
+        align-items: center;
+        height: 18px;
+        padding: 0 5px;
+        border-radius: var(--radius-sm);
+        border: 1px solid var(--graphite);
+        background: color-mix(in srgb, var(--paper) 4%, transparent);
+        color: var(--ash);
+        font-family: var(--font-mono);
+        font-size: var(--text-xs);
+        line-height: 1;
+        letter-spacing: -0.02em;
+        white-space: nowrap;
+        user-select: none;
+      }
+
+      .win-controls {
+        display: inline-flex;
+        align-items: stretch;
+        height: 100%;
+        border-left: 1px solid var(--graphite);
+      }
+
+      .win-btn {
+        width: 42px;
+        height: 100%;
+        border: 0;
+        border-radius: 0;
+        padding: 0;
+        background: transparent;
+        color: var(--fog);
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        transition:
+          background-color 0.15s ease,
+          color 0.15s ease;
+      }
+
+      .win-btn:hover {
+        background: var(--obsidian);
+        color: var(--paper);
+      }
+
+      .win-btn.close:hover {
+        background: var(--coral);
+        color: #fff;
+      }
+
+      .win-btn svg {
+        width: 12px;
+        height: 12px;
+      }
+
+      .side {
+        width: 224px;
+        min-height: 0;
+        background: var(--carbon);
+        border-right: 1px solid var(--graphite);
+        padding: 14px 10px;
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
+        user-select: none;
+      }
+
+      .nav-item {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        padding: 7px 10px;
+        border-radius: var(--radius-md);
+        color: var(--mist);
+        font-size: var(--text-md);
+        cursor: pointer;
+        border: 1px solid transparent;
+        text-decoration: none;
+        transition: background-color 0.12s ease;
+      }
+
+      .nav-item svg {
+        width: 14px;
+        height: 14px;
+        color: var(--ash);
+        flex: none;
+      }
+
+      .nav-item:hover {
+        background: var(--obsidian);
+      }
+
+      .nav-item.active {
+        background: var(--obsidian);
+        border-color: var(--graphite);
+        color: var(--paper);
+      }
+
+      .nav-item.active svg {
+        color: var(--lime);
+      }
+
+      .nav-live {
+        margin-left: auto;
+        width: 7px;
+        height: 7px;
+        border-radius: 50%;
+        background: var(--green);
+        box-shadow: 0 0 0 3px color-mix(in srgb, var(--green) 18%, transparent);
+      }
+
+      .side-spacer {
+        flex: 1;
+      }
+
+      .side-foot {
+        border-top: 1px solid var(--graphite);
+        padding: 12px 4px 2px;
+      }
+
+      .engine-card {
+        display: flex;
+        align-items: center;
+        gap: 9px;
+        padding: 6px 8px;
+        border-radius: var(--radius-md);
+        background: color-mix(in srgb, var(--paper) 3%, transparent);
+      }
+
+      .engine-title {
+        font-size: var(--text-sm);
+        color: var(--bone);
+        font-weight: 500;
+      }
+
+      .engine-sub {
+        font-family: var(--font-mono);
+        font-size: 10px;
+        color: var(--ash);
+        margin-top: 1px;
+      }
+
+      .live-dot {
+        width: 7px;
+        height: 7px;
+        border-radius: 50%;
+        background: var(--green);
+        flex: none;
+        animation: live-pulse 2.2s ease-out infinite;
+      }
+
+      @keyframes live-pulse {
+        0% {
+          box-shadow: 0 0 0 0 color-mix(in srgb, var(--green) 55%, transparent);
+        }
+        70% {
+          box-shadow: 0 0 0 6px transparent;
+        }
+        100% {
+          box-shadow: 0 0 0 0 transparent;
+        }
+      }
+
+      .main {
+        min-width: 0;
+        min-height: 0;
+        overflow: hidden;
+        display: flex;
+        flex-direction: column;
+      }
+
+      .main-body {
+        flex: 1;
+        min-height: 0;
+        overflow: hidden auto;
+      }
+
+      .statusbar {
+        grid-column: 1 / -1;
+        height: 26px;
+        padding: 0 12px;
+        background: var(--carbon);
+        border-top: 1px solid var(--graphite);
+        color: var(--ash);
+        display: flex;
+        align-items: center;
+        justify-content: flex-end;
+        gap: 14px;
+        user-select: none;
+        font-size: var(--text-xs);
+      }
+
+      .statusbar-item {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        white-space: nowrap;
+      }
+
+      .status-dot {
+        width: 6px;
+        height: 6px;
+        border-radius: 50%;
+        background: var(--green);
+      }
+
+      /* ---------- page ---------- */
+      .page {
+        padding: 24px;
+        max-width: 1200px;
+        width: 100%;
+        margin: 0 auto;
+        display: flex;
+        flex-direction: column;
+        gap: 20px;
+      }
+
+      .page-head {
+        display: flex;
+        align-items: flex-start;
+        justify-content: space-between;
+        gap: 16px;
+      }
+
+      .crumbs {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        color: var(--ash);
+        font-size: var(--text-sm);
+        margin-bottom: 6px;
+      }
+
+      .crumbs span {
+        color: var(--smoke);
+      }
+
+      .page-title {
+        margin: 0;
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        font-family: var(--font-display);
+        font-size: 22px;
+        font-weight: 600;
+        letter-spacing: -0.018em;
+        color: var(--paper);
+        line-height: 1.25;
+      }
+
+      .proto-badge {
+        font-family: var(--font-ui);
+        font-size: 10px;
+        font-weight: 600;
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+        color: var(--fog);
+        border: 1px solid var(--graphite);
+        border-radius: var(--radius-pill);
+        padding: 2px 8px;
+        background: color-mix(in srgb, var(--paper) 3%, transparent);
+      }
+
+      .page-sub {
+        margin: 5px 0 0;
+        color: var(--fog);
+        font-size: var(--text-md);
+      }
+
+      .head-status {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        height: 30px;
+        padding: 0 12px;
+        border: 1px solid var(--graphite);
+        border-radius: var(--radius-pill);
+        background: var(--carbon);
+        font-size: var(--text-sm);
+        color: var(--mist);
+        white-space: nowrap;
+        margin-top: 12px;
+      }
+
+      /* ---------- metrics / cards ---------- */
+      .metrics {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(158px, 1fr));
+        gap: 12px;
+      }
+
+      .card {
+        background: var(--carbon);
+        border: 1px solid var(--graphite);
+        border-radius: var(--radius-xl);
+      }
+
+      .card.metric {
+        padding: 13px 16px 14px;
+      }
+
+      .metric .k {
+        font-size: var(--text-sm);
+        color: var(--fog);
+        margin-bottom: 5px;
+      }
+
+      .metric .v {
+        font-family: var(--font-display);
+        font-size: 24px;
+        font-weight: 600;
+        color: var(--paper);
+        letter-spacing: -0.015em;
+        line-height: 1.15;
+      }
+
+      .metric .v small {
+        font-family: var(--font-ui);
+        font-size: var(--text-md);
+        color: var(--ash);
+        font-weight: 400;
+        margin-left: 6px;
+        letter-spacing: 0;
+      }
+
+      .metric.warn .v {
+        color: var(--amber);
+      }
+
+      .metric.error .v {
+        color: var(--coral);
+      }
+
+      .logs-card {
+        padding: 16px;
+        border-radius: var(--radius-xl);
+        min-width: 0;
+      }
+
+      /* ---------- toolbar ---------- */
+      .toolbar {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        flex-wrap: wrap;
+      }
+
+      .toolbar .spacer {
+        flex: 1;
+        min-width: 0;
+      }
+
+      .logs-toolbar {
+        margin-bottom: 12px;
+      }
+
+      .btn {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 6px;
+        height: 32px;
+        padding: 0 11px;
+        border-radius: var(--radius-md);
+        border: 1px solid var(--graphite);
+        background: transparent;
+        color: var(--mist);
+        font-size: var(--text-md);
+        white-space: nowrap;
+        flex: 0 0 auto;
+        transition:
+          border-color 0.12s ease,
+          color 0.12s ease,
+          background-color 0.12s ease;
+      }
+
+      .btn svg {
+        width: 14px;
+        height: 14px;
+        flex: none;
+      }
+
+      .btn:hover:not(:disabled) {
+        border-color: color-mix(in srgb, var(--lime) 55%, var(--graphite));
+        color: var(--paper);
+      }
+
+      .btn:disabled {
+        opacity: 0.38;
+        cursor: not-allowed;
+      }
+
+      .btn-icon {
+        width: 32px;
+        padding: 0;
+      }
+
+      .btn-primary,
+      .btn-primary:hover:not(:disabled) {
+        background: var(--lime);
+        border-color: var(--lime);
+        color: var(--void);
+        font-weight: 500;
+      }
+
+      .btn-primary:hover:not(:disabled) {
+        background: color-mix(in srgb, var(--lime) 88%, #fff);
+        border-color: color-mix(in srgb, var(--lime) 88%, #fff);
+      }
+
+      /* search input (SearchInput.tsx) */
+      .search-wrap {
+        display: flex;
+        align-items: center;
+        gap: 7px;
+        flex: 1 1 300px;
+        max-width: 368px;
+        min-width: 180px;
+        height: 32px;
+        padding: 0 7px 0 10px;
+        border: 1px solid var(--graphite);
+        border-radius: var(--radius-md);
+        background: color-mix(in srgb, var(--paper) 2.5%, transparent);
+        transition:
+          border-color 0.15s ease,
+          box-shadow 0.15s ease;
+      }
+
+      .search-wrap > svg {
+        width: 14px;
+        height: 14px;
+        color: var(--ash);
+        flex: none;
+      }
+
+      .search-wrap:focus-within {
+        border-color: var(--mist);
+      }
+
+      .search-wrap.error {
+        border-color: var(--coral);
+      }
+
+      #searchInput {
+        flex: 1;
+        min-width: 0;
+        height: 100%;
+        padding: 0;
+        border: 0;
+        outline: none;
+        background: transparent;
+        color: var(--bone);
+        font-size: var(--text-md);
+      }
+
+      #searchInput::placeholder {
+        color: var(--ash);
+      }
+
+      .search-clear {
+        border: 0;
+        background: transparent;
+        padding: 0 2px;
+        color: var(--ash);
+        font-size: 15px;
+        line-height: 1;
+        flex: none;
+      }
+
+      .search-clear:hover {
+        color: var(--mist);
+      }
+
+      .search-suffix {
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+        flex: none;
+      }
+
+      .search-wrap:focus-within .search-kbd {
+        display: none;
+      }
+
+      .search-toggles {
+        display: inline-flex;
+        align-items: center;
+        gap: 2px;
+      }
+
+      .search-toggle {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        height: 18px;
+        min-width: 20px;
+        padding: 0 3px;
+        border-radius: 3px;
+        border: 1px solid transparent;
+        background: transparent;
+        color: var(--ash);
+        font-family: var(--font-mono);
+        font-size: var(--text-xs);
+        line-height: 1;
+        letter-spacing: -0.02em;
+        user-select: none;
+        transition:
+          color 0.12s ease,
+          background-color 0.12s ease,
+          border-color 0.12s ease;
+      }
+
+      .search-toggle:hover {
+        color: var(--mist);
+        background: color-mix(in srgb, var(--paper) 6%, transparent);
+      }
+
+      .search-toggle.on {
+        color: var(--lime);
+        background: color-mix(in srgb, var(--lime) 14%, transparent);
+        border-color: color-mix(in srgb, var(--lime) 35%, transparent);
+      }
+
+      .search-whole-word {
+        display: inline-block;
+        padding: 0 1px 1px;
+        line-height: 1;
+        border-bottom: 1.5px solid currentcolor;
+      }
+
+      /* ---------- dropdowns ---------- */
+      .dropdown {
+        position: relative;
+        flex: 0 0 auto;
+      }
+
+      .select-btn {
+        justify-content: space-between;
+        padding: 0 8px 0 10px;
+        background: color-mix(in srgb, var(--paper) 2.5%, transparent);
+      }
+
+      .select-btn > span:first-child {
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+
+      .select-btn .chev {
+        width: 11px;
+        height: 11px;
+        color: var(--ash);
+        transition: transform 0.15s ease;
+        flex: none;
+      }
+
+      .dropdown.open > .select-btn {
+        border-color: var(--mist);
+      }
+
+      .dropdown.open > .select-btn .chev {
+        transform: rotate(180deg);
+      }
+
+      .w-level {
+        width: 132px;
+      }
+
+      .w-source {
+        width: 156px;
+      }
+
+      .w-tail {
+        width: 146px;
+      }
+
+      .menu-pop {
+        position: absolute;
+        top: calc(100% + 6px);
+        right: 0;
+        min-width: 160px;
+        padding: 4px;
+        background: var(--obsidian);
+        border: 1px solid var(--graphite);
+        border-radius: var(--radius-lg);
+        box-shadow:
+          0 10px 28px rgb(0 0 0 / 45%),
+          0 2px 6px rgb(0 0 0 / 35%);
+        z-index: 50;
+        display: none;
+      }
+
+      .dropdown.open > .menu-pop {
+        display: block;
+      }
+
+      .level-menu {
+        min-width: 168px;
+      }
+
+      .tail-menu {
+        min-width: 172px;
+      }
+
+      .source-menu {
+        width: 258px;
+      }
+
+      .display-menu {
+        width: 216px;
+      }
+
+      .menu-section-label {
+        padding: 6px 8px 4px;
+        font-size: 10px;
+        font-weight: 600;
+        text-transform: uppercase;
+        letter-spacing: 0.08em;
+        color: var(--ash);
+      }
+
+      .menu-item {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        width: 100%;
+        height: 30px;
+        padding: 0 8px;
+        border: 0;
+        border-radius: 5px;
+        background: transparent;
+        color: var(--mist);
+        font-size: var(--text-md);
+        text-align: left;
+        white-space: nowrap;
+      }
+
+      .menu-item:hover {
+        background: var(--graphite);
+        color: var(--paper);
+      }
+
+      .menu-item.selected {
+        background: var(--graphite);
+        color: var(--paper);
+      }
+
+      .menu-item.disabled {
+        opacity: 0.4;
+        cursor: not-allowed;
+        pointer-events: none;
+      }
+
+      .menu-extra {
+        margin-left: auto;
+        padding-left: 14px;
+        color: var(--ash);
+        font-size: var(--text-sm);
+        font-family: var(--font-mono);
+      }
+
+      .menu-divider {
+        height: 1px;
+        margin: 4px 0;
+        background: var(--graphite);
+      }
+
+      .menu-check {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 14px;
+        height: 14px;
+        flex: none;
+        color: var(--lime);
+      }
+
+      .menu-check svg {
+        width: 12px;
+        height: 12px;
+      }
+
+      .menu-item.has-sub {
+        position: relative;
+        cursor: default;
+      }
+
+      .menu-sub {
+        position: absolute;
+        top: -6px;
+        right: calc(100% + 4px);
+        width: 246px;
+        max-height: 330px;
+        overflow-y: auto;
+        padding: 4px;
+        background: var(--obsidian);
+        border: 1px solid var(--graphite);
+        border-radius: var(--radius-lg);
+        box-shadow:
+          0 10px 28px rgb(0 0 0 / 45%),
+          0 2px 6px rgb(0 0 0 / 35%);
+        z-index: 60;
+        display: none;
+      }
+
+      .menu-item.has-sub:hover > .menu-sub,
+      .menu-item.has-sub.open > .menu-sub {
+        display: block;
+      }
+
+      .checkbox {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 16px;
+        height: 16px;
+        flex: none;
+        border: 1px solid var(--smoke);
+        border-radius: 4px;
+        color: transparent;
+        background: transparent;
+      }
+
+      .checkbox.on {
+        background: var(--lime);
+        border-color: var(--lime);
+        color: var(--void);
+      }
+
+      .checkbox svg {
+        width: 11px;
+        height: 11px;
+      }
+
+      /* source multi-select */
+      .source-item {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        width: 100%;
+        height: 30px;
+        padding: 0 8px;
+        border: 0;
+        border-radius: 5px;
+        background: transparent;
+        color: var(--mist);
+        font-size: var(--text-md);
+        text-align: left;
+      }
+
+      .source-item:hover {
+        background: var(--graphite);
+        color: var(--paper);
+      }
+
+      .source-item.off {
+        color: var(--ash);
+      }
+
+      .source-item.off .source-dot {
+        opacity: 0.35;
+      }
+
+      .source-dot {
+        width: 8px;
+        height: 8px;
+        border-radius: 50%;
+        flex: none;
+      }
+
+      .source-item .sub {
+        margin-left: auto;
+        color: var(--ash);
+        font-family: var(--font-mono);
+        font-size: 10px;
+      }
+
+      .source-item .check {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 14px;
+        height: 14px;
+        flex: none;
+        color: var(--lime);
+        visibility: hidden;
+      }
+
+      .source-item .check.on {
+        visibility: visible;
+      }
+
+      .source-item .check svg {
+        width: 12px;
+        height: 12px;
+      }
+
+      .source-actions {
+        display: flex;
+        gap: 14px;
+        margin-top: 4px;
+        padding: 7px 8px 4px;
+        border-top: 1px solid var(--graphite);
+      }
+
+      .link-btn {
+        border: 0;
+        background: none;
+        padding: 0;
+        font: inherit;
+        font-size: var(--text-sm);
+        color: var(--mist);
+        text-decoration: underline;
+        cursor: pointer;
+      }
+
+      .link-btn:hover:not(:disabled) {
+        color: var(--paper);
+      }
+
+      .link-btn:disabled {
+        color: var(--ash);
+        cursor: default;
+        text-decoration: none;
+      }
+
+      /* ---------- logs (src/styles/logs.css) ---------- */
+      .g-log {
+        margin: 0;
+        background: var(--void);
+        border: 1px solid var(--graphite);
+        border-radius: var(--radius-lg);
+        padding: 12px 0;
+        height: calc(100vh - 454px);
+        min-height: 280px;
+        overflow: hidden auto;
+        color: var(--mist);
+        font-family: var(--font-mono);
+        font-feature-settings: var(--font-mono-features);
+        font-size: var(--text-sm);
+        line-height: 1.75;
+        letter-spacing: -0.013em;
+        white-space: pre-wrap;
+        word-break: break-word;
+        overflow-wrap: anywhere;
+      }
+
+      .g-log.nowrap {
+        overflow-x: auto;
+        white-space: pre;
+        word-break: normal;
+        overflow-wrap: normal;
+      }
+
+      .g-row {
+        padding: 0 12px;
+        display: flex;
+        gap: 10px;
+        min-width: 0;
+      }
+
+      .g-log.nowrap .g-row {
+        width: max-content;
+        min-width: 100%;
+      }
+
+      .g-row > .msg {
+        flex: 1;
+        min-width: 0;
+        overflow-wrap: anywhere;
+        word-break: break-word;
+      }
+
+      .g-log.nowrap .g-row > .msg {
+        overflow-wrap: normal;
+        word-break: normal;
+      }
+
+      .g-ts,
+      .g-tag {
+        background: none;
+        border: 0;
+        padding: 0;
+        font: inherit;
+        letter-spacing: inherit;
+      }
+
+      .g-ts {
+        color: var(--ash);
+        cursor: pointer;
+        flex: 0 0 auto;
+        white-space: nowrap;
+      }
+
+      .g-ts:hover {
+        color: var(--mist);
+        text-decoration: underline;
+      }
+
+      .g-tag {
+        flex: 0 0 130px;
+        cursor: pointer;
+        border-left: 2px solid;
+        padding-left: 8px;
+        text-align: left;
+      }
+
+      .g-tag:hover {
+        text-decoration: underline;
+      }
+
+      .truncate {
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+
+      .g-lvl {
+        flex: 0 0 46px;
+      }
+
+      .g-info {
+        color: var(--mist);
+      }
+
+      .g-warn {
+        color: var(--amber);
+      }
+
+      .g-error {
+        color: var(--coral);
+      }
+
+      .g-near {
+        background: color-mix(in srgb, var(--teal) 7%, transparent);
+      }
+
+      .g-anchor {
+        background: color-mix(in srgb, var(--teal) 16%, transparent);
+      }
+
+      .g-split {
+        display: grid;
+        grid-auto-flow: column;
+        grid-auto-columns: minmax(520px, 1fr);
+        gap: 8px;
+        overflow-x: auto;
+        padding-bottom: 4px;
+        height: calc(100vh - 454px);
+        min-height: 280px;
+      }
+
+      .g-col {
+        display: flex;
+        flex-direction: column;
+        min-width: 0;
+        overflow: hidden;
+        background: var(--void);
+        border: 1px solid var(--graphite);
+        border-radius: var(--radius-lg);
+      }
+
+      .g-col-h {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        padding: 5px 8px 5px 12px;
+        border-bottom: 1px solid var(--graphite);
+        font-size: var(--text-md);
+        white-space: nowrap;
+        flex: none;
+      }
+
+      .g-col-h .spacer {
+        flex: 1;
+      }
+
+      .g-col-h .col-name {
+        color: var(--paper);
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+
+      .g-col .g-log {
+        flex: 1;
+        min-height: 0;
+        height: auto;
+        border: 0;
+        border-radius: 0;
+        padding: 10px 0;
+      }
+
+      .state-dot {
+        width: 6px;
+        height: 6px;
+        border-radius: 50%;
+        background: var(--green);
+        flex: none;
+      }
+
+      .state-dot.exited {
+        background: var(--ash);
+      }
+
+      .mono {
+        font-family: var(--font-mono);
+        font-feature-settings: var(--font-mono-features);
+        font-size: var(--text-md);
+        letter-spacing: -0.013em;
+      }
+
+      .dim {
+        color: var(--ash);
+      }
+
+      .lg-json-wrap {
+        display: inline;
+      }
+
+      .lg-json {
+        display: inline;
+        list-style: none;
+        background: none;
+        border: 0;
+        padding: 0;
+        font: inherit;
+        color: inherit;
+        text-align: left;
+        cursor: pointer;
+        white-space: inherit;
+        word-break: inherit;
+      }
+
+      .lg-json::-webkit-details-marker {
+        display: none;
+      }
+
+      .lg-json:hover {
+        color: var(--paper);
+      }
+
+      .lg-field {
+        color: var(--ash);
+      }
+
+      .lg-pretty {
+        margin: 4px 0 6px 46px;
+        padding: 8px 10px;
+        background: var(--carbon);
+        border: 1px solid var(--graphite);
+        border-radius: var(--radius-md);
+        color: var(--mist);
+        font: inherit;
+        white-space: pre-wrap;
+      }
+
+      .lg-hidden {
+        margin-bottom: 8px;
+        font-size: var(--text-sm);
+      }
+
+      .hl {
+        background: color-mix(in srgb, var(--lime) 22%, transparent);
+        color: var(--paper);
+        border-radius: 2px;
+      }
+
+      .logs-footer {
+        margin-top: 10px;
+      }
+
+      .footer-summary {
+        font-size: var(--text-sm);
+      }
+
+      .anchor-note {
+        font-size: var(--text-sm);
+        color: var(--teal);
+      }
+
+      /* ---------- toast ---------- */
+      .toast {
+        position: fixed;
+        right: 20px;
+        bottom: 42px;
+        z-index: 100;
+        padding: 9px 13px;
+        border-radius: var(--radius-lg);
+        border: 1px solid var(--graphite);
+        background: var(--obsidian);
+        color: var(--bone);
+        font-size: var(--text-sm);
+        box-shadow: 0 10px 30px rgb(0 0 0 / 45%);
+        opacity: 0;
+        transform: translateY(6px);
+        pointer-events: none;
+        transition:
+          opacity 0.18s ease,
+          transform 0.18s ease;
+      }
+
+      .toast.show {
+        opacity: 1;
+        transform: translateY(0);
+      }
+
+      @media (max-width: 1360px) {
+        .search-wrap {
+          max-width: 284px;
+        }
+
+        .w-level {
+          width: 116px;
+        }
+
+        .w-source {
+          width: 132px;
+        }
+
+        .w-tail {
+          width: 128px;
+        }
+
+        .logs-toolbar {
+          gap: 6px;
+        }
+
+        .search-kbd {
+          display: none;
+        }
+      }
+
+      @media (max-width: 1120px) {
+        .page {
+          padding: 18px;
+          gap: 16px;
+        }
+
+        .page-sub {
+          display: none;
+        }
+
+        .page-head {
+          align-items: center;
+        }
+
+        .head-status {
+          margin-top: 0;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="app-shell">
+      <header class="topbar">
+        <div class="topbar-brand">
+          <svg width="22" height="18" viewBox="0 0 22 18" aria-hidden="true">
+            <g fill="#e5e5e6">
+              <rect x="2" y="5.2" width="4" height="3" rx="0.6" />
+              <rect x="7" y="5.2" width="4" height="3" rx="0.6" />
+              <rect x="12" y="5.2" width="4" height="3" rx="0.6" />
+              <rect x="7" y="1.4" width="4" height="3" rx="0.6" />
+            </g>
+            <path
+              d="M1.5 11.2c1.8 2.5 5 3.7 9.5 3.7s7.7-1.2 9.5-3.7"
+              fill="none"
+              stroke="#8a8f98"
+              stroke-width="1.6"
+              stroke-linecap="round"
+            />
+          </svg>
+          <span class="brand-name">container-gui</span>
+        </div>
+        <div class="topbar-right">
+          <button class="command-btn" type="button" title="Command palette">
+            <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6">
+              <circle cx="7" cy="7" r="4.2" />
+              <path d="m10.2 10.2 3.3 3.3" stroke-linecap="round" />
+            </svg>
+            <span>Search commands</span>
+            <span class="kbd">Ctrl K</span>
+          </button>
+          <div class="win-controls">
+            <button class="win-btn" type="button" aria-label="Minimize">
+              <svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.4">
+                <path d="M2 6h8" />
+              </svg>
+            </button>
+            <button class="win-btn" type="button" aria-label="Maximize">
+              <svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.3">
+                <rect x="2.2" y="2.2" width="7.6" height="7.6" rx="1" />
+              </svg>
+            </button>
+            <button class="win-btn close" type="button" aria-label="Close">
+              <svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.4">
+                <path d="m2.5 2.5 7 7m0-7-7 7" stroke-linecap="round" />
+              </svg>
+            </button>
+          </div>
+        </div>
+      </header>
+
+      <aside class="side">
+        <a class="nav-item" href="#" onclick="return false">
+          <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round">
+            <path d="M8 1.8 13.4 4.8v6.4L8 14.2 2.6 11.2V4.8L8 1.8Z" />
+            <path d="M2.6 4.8 8 7.8l5.4-3M8 7.8v6.4" />
+          </svg>
+          <span>Containers</span>
+        </a>
+        <a class="nav-item active" href="#" aria-current="page" onclick="return false">
+          <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="2" y="2.8" width="12" height="10.4" rx="2" />
+            <path d="m4.8 6 2.0 2-2.0 2M8.6 10h2.6" />
+          </svg>
+          <span>Logs</span>
+          <span class="nav-live" title="Streaming"></span>
+        </a>
+        <a class="nav-item" href="#" onclick="return false">
+          <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round">
+            <path d="M8 2 14 5.3 8 8.6 2 5.3 8 2Z" />
+            <path d="m2 8.3 6 3.3 6-3.3M2 11.1l6 3.3 6-3.3" />
+          </svg>
+          <span>Images</span>
+        </a>
+        <a class="nav-item" href="#" onclick="return false">
+          <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round">
+            <path d="M2.6 9.4 4 3.8h8l1.4 5.6v2.8h-11V9.4Z" />
+            <path d="M2.6 9.4h10.8" />
+            <circle cx="11.6" cy="11.2" r="0.7" fill="currentColor" stroke="none" />
+          </svg>
+          <span>Volumes</span>
+        </a>
+        <a class="nav-item" href="#" onclick="return false">
+          <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4">
+            <polygon points="8,2.6 12.3,5.1 13.3,9.4 10.3,13 5.7,13 2.7,9.4 3.7,5.1" stroke-linejoin="round" />
+            <path d="M8 2.6v3M12.3 5.1 9.8 7M13.3 9.4h-3.2M10.3 13l-1-3M5.7 13l1-3M2.7 9.4h3.2M3.7 5.1 6.2 7" />
+          </svg>
+          <span>Kubernetes</span>
+        </a>
+        <div class="side-spacer"></div>
+        <a class="nav-item" href="#" onclick="return false">
+          <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round">
+            <path d="M2.5 4.5h12M2.5 8h12M2.5 11.5h12" />
+            <circle cx="5.2" cy="4.5" r="1.5" fill="var(--carbon)" />
+            <circle cx="10.4" cy="8" r="1.5" fill="var(--carbon)" />
+            <circle cx="6.6" cy="11.5" r="1.5" fill="var(--carbon)" />
+          </svg>
+          <span>Settings</span>
+        </a>
+        <div class="side-foot">
+          <div class="engine-card">
+            <span class="live-dot"></span>
+            <div>
+              <div class="engine-title">Docker Engine</div>
+              <div class="engine-sub">localhost:2375</div>
+            </div>
+          </div>
+        </div>
+      </aside>
+
+      <main class="main">
+        <div class="main-body">
+          <div class="page">
+            <header class="page-head">
+              <div>
+                <div class="crumbs">Docker <span>/</span> Logs</div>
+                <h1 class="page-title">Logs <span class="proto-badge">Prototype</span></h1>
+                <p class="page-sub">Live output from every container, merged into a single stream.</p>
+              </div>
+              <div class="head-status">
+                <span class="live-dot"></span>
+                <span id="headStatusText">Streaming · 5 containers</span>
+              </div>
+            </header>
+
+            <div class="metrics">
+              <div class="card metric">
+                <div class="k">Streaming</div>
+                <div class="v"><span id="metricStream">5</span><small id="metricStreamSuffix">of 6 containers</small></div>
+              </div>
+              <div class="card metric">
+                <div class="k">Visible lines</div>
+                <div class="v"><span id="metricRows">0</span><small id="metricRowsSuffix">of 0 buffered</small></div>
+              </div>
+              <div class="card metric warn">
+                <div class="k">Warnings</div>
+                <div class="v"><span id="metricWarn">0</span><small>in view</small></div>
+              </div>
+              <div class="card metric error">
+                <div class="k">Errors</div>
+                <div class="v"><span id="metricError">0</span><small>in view</small></div>
+              </div>
+            </div>
+
+            <div class="card logs-card">
+              <div class="toolbar logs-toolbar">
+                <div class="search-wrap" id="searchWrap">
+                  <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6">
+                    <circle cx="7" cy="7" r="4.2" />
+                    <path d="m10.2 10.2 3.3 3.3" stroke-linecap="round" />
+                  </svg>
+                  <input
+                    id="searchInput"
+                    type="text"
+                    autocomplete="off"
+                    spellcheck="false"
+                    placeholder="Search all containers"
+                  />
+                  <button class="search-clear" id="searchClear" type="button" aria-label="Clear search" hidden>×</button>
+                  <span class="search-suffix">
+                    <span class="kbd search-kbd">Ctrl F</span>
+                    <span class="search-toggles">
+                      <button
+                        type="button"
+                        class="search-toggle"
+                        data-search-opt="caseSensitive"
+                        aria-label="Match Case (Alt+C)"
+                        aria-pressed="false"
+                        title="Match Case (Alt+C)"
+                      >
+                        Aa
+                      </button>
+                      <button
+                        type="button"
+                        class="search-toggle"
+                        data-search-opt="wholeWord"
+                        aria-label="Match Whole Word (Alt+W)"
+                        aria-pressed="false"
+                        title="Match Whole Word (Alt+W)"
+                      >
+                        <span class="search-whole-word">ab</span>
+                      </button>
+                      <button
+                        type="button"
+                        class="search-toggle"
+                        data-search-opt="regex"
+                        aria-label="Use Regular Expression (Alt+R)"
+                        aria-pressed="false"
+                        title="Use Regular Expression (Alt+R)"
+                      >
+                        .*
+                      </button>
+                    </span>
+                  </span>
+                </div>
+
+                <div class="dropdown" data-menu-wrap="levelMenu">
+                  <button class="btn select-btn w-level" type="button" data-menu-btn="levelMenu" aria-haspopup="listbox">
+                    <span id="levelLabel">All levels</span>
+                    <svg class="chev" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+                      <path d="m3 4.5 3 3 3-3" />
+                    </svg>
+                  </button>
+                  <div class="menu-pop level-menu" id="levelMenu" role="listbox">
+                    <button class="menu-item" type="button" data-level="all">All levels</button>
+                    <button class="menu-item" type="button" data-level="info" id="levelOptInfo">Info (0)</button>
+                    <button class="menu-item" type="button" data-level="warn" id="levelOptWarn">Warn (0)</button>
+                    <button class="menu-item" type="button" data-level="error" id="levelOptError">Error (0)</button>
+                  </div>
+                </div>
+
+                <div class="dropdown" data-menu-wrap="sourceMenu">
+                  <button class="btn select-btn w-source" type="button" data-menu-btn="sourceMenu" aria-label="Containers shown" aria-haspopup="listbox">
+                    <span id="sourceLabel">Containers all</span>
+                    <svg class="chev" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+                      <path d="m3 4.5 3 3 3-3" />
+                    </svg>
+                  </button>
+                  <div class="menu-pop source-menu" id="sourceMenu" role="listbox">
+                    <div id="sourceItems"></div>
+                    <div class="source-actions">
+                      <button type="button" class="link-btn" data-sources-all>All</button>
+                      <button type="button" class="link-btn" data-sources-none>None</button>
+                    </div>
+                  </div>
+                </div>
+
+                <div class="dropdown" data-menu-wrap="tailMenu">
+                  <button class="btn select-btn w-tail" type="button" data-menu-btn="tailMenu" aria-haspopup="listbox">
+                    <span id="tailLabel">Last 500 / ctr</span>
+                    <svg class="chev" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+                      <path d="m3 4.5 3 3 3-3" />
+                    </svg>
+                  </button>
+                  <div class="menu-pop tail-menu" id="tailMenu" role="listbox">
+                    <button class="menu-item" type="button" data-tail="100">Last 100 / ctr</button>
+                    <button class="menu-item" type="button" data-tail="500">Last 500 / ctr</button>
+                    <button class="menu-item" type="button" data-tail="since">Since last up</button>
+                    <button class="menu-item" type="button" data-tail="all">All lines</button>
+                  </div>
+                </div>
+
+                <span class="spacer"></span>
+
+                <div class="dropdown" data-menu-wrap="displayMenu">
+                  <button class="btn" type="button" data-menu-btn="displayMenu">
+                    <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5">
+                      <path d="M1.5 8s2.4-4 6.5-4 6.5 4 6.5 4-2.4 4-6.5 4S1.5 8 1.5 8Z" />
+                      <circle cx="8" cy="8" r="1.8" />
+                    </svg>
+                    Display
+                    <svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" style="width: 10px; height: 10px; color: var(--ash)">
+                      <path d="m3 4.5 3 3 3-3" />
+                    </svg>
+                  </button>
+                  <div class="menu-pop display-menu" id="displayMenu">
+                    <div class="menu-section-label">View</div>
+                    <button class="menu-item" type="button" data-view="merged">
+                      <span class="menu-check" id="checkViewMerged"></span>Merged
+                    </button>
+                    <button class="menu-item" type="button" data-view="split">
+                      <span class="menu-check" id="checkViewSplit"></span>Side by side
+                    </button>
+                    <div class="menu-divider"></div>
+                    <div class="menu-item has-sub" id="tzTrigger" data-tz-trigger role="menuitem" tabindex="0">
+                      <span>Timestamps</span>
+                      <span class="menu-extra" id="tzLabel">Local</span>
+                      <div class="menu-sub" id="tzMenu" role="menu"></div>
+                    </div>
+                    <div class="menu-divider"></div>
+                    <button class="menu-item" type="button" data-toggle-opt="wrap">
+                      <span class="checkbox" id="checkWrap"></span>Wrap lines
+                    </button>
+                    <button class="menu-item" type="button" data-toggle-opt="pretty">
+                      <span class="checkbox" id="checkPretty"></span>Pretty JSON
+                    </button>
+                  </div>
+                </div>
+
+                <button
+                  class="btn btn-primary"
+                  type="button"
+                  id="followBtn"
+                  data-action="follow"
+                  title="Following: the view stays on the newest line as output arrives. Click or scroll up to pause."
+                >
+                  <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M8 2.5v8M4.8 7.5 8 10.7l3.2-3.2M2.5 13.5h11" />
+                  </svg>
+                  Follow
+                </button>
+                <button
+                  class="btn btn-icon"
+                  type="button"
+                  id="clearBtn"
+                  data-action="clear"
+                  aria-label="Clear"
+                  title="Clear - hides current lines from this view"
+                >
+                  <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M3 11.5 9.6 4.9l2.5 2.5L5.5 14H3v-2.5Z" />
+                    <path d="M8.3 6.2 11 8.9M9.5 3.5l3 3" />
+                  </svg>
+                </button>
+                <button
+                  class="btn btn-icon"
+                  type="button"
+                  id="downloadBtn"
+                  data-action="download"
+                  aria-label="Save logs"
+                  title="Save visible logs to file"
+                >
+                  <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M8 2.5v7.5M5 7.3 8 10.3l3-3M2.5 13.2h11" />
+                  </svg>
+                </button>
+              </div>
+
+              <div id="clearedNotice"></div>
+              <div id="logArea"></div>
+
+              <div class="toolbar logs-footer">
+                <span class="dim footer-summary" id="summary"></span>
+                <span class="spacer"></span>
+                <span id="footerNote"></span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </main>
+
+      <footer class="statusbar">
+        <span class="statusbar-item"><span class="status-dot"></span> Connected</span>
+        <span class="statusbar-item">Docker Engine 27.3.1</span>
+        <span class="statusbar-item">6 containers · 5 running</span>
+        <span class="statusbar-item">v0.9.2</span>
+      </footer>
+    </div>
+
+    <div class="toast" id="toast" role="status"></div>
+
+    <script>
+      "use strict";
+
+      // ---------- helpers ----------
+      const $ = (sel, root = document) => root.querySelector(sel);
+      const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
+      const escapeHtml = (s) =>
+        String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+      const escapeRegExp = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+      const pad2 = (n) => String(n).padStart(2, "0");
+
+      let rngState = 0x2f6e2b1;
+      function rnd() {
+        rngState = (rngState * 1664525 + 1013904223) >>> 0;
+        return rngState / 0x100000000;
+      }
+      const randInt = (min, max) => Math.floor(rnd() * (max - min + 1)) + min;
+      const pickGen = (arr, weights) => {
+        if (!weights) return arr[Math.floor(rnd() * arr.length)];
+        const total = weights.reduce((a, b) => a + b, 0);
+        let r = rnd() * total;
+        for (let i = 0; i < arr.length; i++) {
+          r -= weights[i];
+          if (r < 0) return arr[i];
+        }
+        return arr[arr.length - 1];
+      };
+      const hex = (n) => {
+        let out = "";
+        for (let i = 0; i < n; i++) out += "0123456789abcdef"[Math.floor(rnd() * 16)];
+        return out;
+      };
+
+      const CHECK_SVG =
+        '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3.2 8.4 6.3 11.5 12.8 4.6"/></svg>';
+
+      // ---------- time zones (logParse.ts) ----------
+      const LOCAL_TZ = Intl.DateTimeFormat().resolvedOptions().timeZone;
+      const ZONES = [
+        ["Pacific/Honolulu", "Honolulu"],
+        ["America/Los_Angeles", "Los Angeles, Vancouver"],
+        ["America/Denver", "Denver, Calgary"],
+        ["America/Chicago", "Chicago, Dallas"],
+        ["America/New_York", "New York, Toronto"],
+        ["America/Sao_Paulo", "São Paulo, Buenos Aires"],
+        ["Europe/London", "London, Dublin, Lisbon"],
+        ["Europe/Paris", "Paris, Berlin, Rome"],
+        ["Europe/Athens", "Athens, Helsinki, Kyiv"],
+        ["Asia/Dubai", "Dubai, Baku"],
+        ["Asia/Kolkata", "Mumbai, New Delhi"],
+        ["Asia/Singapore", "Singapore, Beijing, Perth"],
+        ["Asia/Tokyo", "Tokyo, Seoul"],
+        ["Australia/Sydney", "Sydney, Melbourne"],
+        ["Pacific/Auckland", "Auckland"],
+      ];
+      const ZONE_CITIES = new Map(ZONES);
+
+      const stampFormats = new Map();
+      function formatStamp(ms, tz) {
+        if (Number.isNaN(ms)) return "";
+        let fmt = stampFormats.get(tz);
+        if (!fmt) {
+          fmt = new Intl.DateTimeFormat("en-CA", {
+            timeZone: tz,
+            year: "numeric",
+            month: "2-digit",
+            day: "2-digit",
+            hour: "2-digit",
+            minute: "2-digit",
+            second: "2-digit",
+            fractionalSecondDigits: 3,
+            hourCycle: "h23",
+          });
+          stampFormats.set(tz, fmt);
+        }
+        const parts = {};
+        for (const part of fmt.formatToParts(ms)) parts[part.type] = part.value;
+        return `${parts.year}-${parts.month}-${parts.day} ${parts.hour}:${parts.minute}:${parts.second}.${parts.fractionalSecond}`;
+      }
+      const formatTimestamp = (ts, tz) => formatStamp(new Date(ts).getTime(), tz);
+
+      const offsetCache = new Map();
+      function zoneOffset(tz) {
+        if (offsetCache.has(tz)) return offsetCache.get(tz);
+        const name =
+          new Intl.DateTimeFormat("en-US", { timeZone: tz, timeZoneName: "longOffset" })
+            .formatToParts(new Date())
+            .find((part) => part.type === "timeZoneName")?.value ?? "";
+        const offset = name.replace("GMT", "") || "+00:00";
+        offsetCache.set(tz, offset);
+        return offset;
+      }
+      function offsetMinutes(offset) {
+        const [h = 0, m = 0] = offset.slice(1).split(":").map(Number);
+        return (offset.startsWith("-") ? -1 : 1) * (h * 60 + m);
+      }
+      function resolveZone(stamps) {
+        if (stamps === "off") return null;
+        if (stamps === "local") return LOCAL_TZ;
+        try {
+          new Intl.DateTimeFormat("en", { timeZone: stamps });
+          return stamps;
+        } catch {
+          return LOCAL_TZ;
+        }
+      }
+      function stampsLabelOf(stamps, zone) {
+        if (zone === null) return "Hidden";
+        if (stamps === "local") return "Local";
+        if (zone === "UTC") return "UTC";
+        return `UTC${zoneOffset(zone)}`;
+      }
+
+      // ---------- data ----------
+      const SOURCES = [
+        { id: "api", label: "api", secondary: "api", color: "#02b8cc", state: "running" },
+        { id: "worker", label: "worker", secondary: "worker", color: "#d9a441", state: "running" },
+        { id: "postgres", label: "postgres", secondary: "db", color: "#8b5cf6", state: "running" },
+        { id: "redis", label: "redis", secondary: "cache", color: "#eb5757", state: "running" },
+        { id: "nginx", label: "nginx", secondary: "proxy", color: "#27a644", state: "running" },
+        { id: "migrate", label: "migrate", secondary: "init", color: "#8a8f98", state: "exited" },
+      ];
+      const SOURCE_MAP = new Map(SOURCES.map((s) => [s.id, s]));
+      const SOURCE_WEIGHTS = [
+        ["api", 26],
+        ["nginx", 24],
+        ["worker", 20],
+        ["postgres", 15],
+        ["redis", 15],
+      ];
+      const TAIL_LABELS = { 100: "Last 100 / ctr", 500: "Last 500 / ctr", since: "Since last up", all: "All lines" };
+
+      function weightedSource() {
+        let r = rnd() * 100;
+        for (const [id, weight] of SOURCE_WEIGHTS) {
+          r -= weight;
+          if (r < 0) return id;
+        }
+        return "api";
+      }
+
+      const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+      function nginxAccessDate(ms) {
+        const d = new Date(ms);
+        return `${pad2(d.getUTCDate())}/${MONTHS[d.getUTCMonth()]}/${d.getUTCFullYear()}:${pad2(d.getUTCHours())}:${pad2(d.getUTCMinutes())}:${pad2(d.getUTCSeconds())} +0000`;
+      }
+      function nginxErrorDate(ms) {
+        const d = new Date(ms);
+        return `${d.getUTCFullYear()}/${pad2(d.getUTCMonth() + 1)}/${pad2(d.getUTCDate())} ${pad2(d.getUTCHours())}:${pad2(d.getUTCMinutes())}:${pad2(d.getUTCSeconds())}`;
+      }
+      const redisTime = (ms) => {
+        const d = new Date(ms);
+        return `${pad2(d.getUTCDate())} ${MONTHS[d.getUTCMonth()]} ${d.getUTCFullYear()} ${pad2(d.getUTCHours())}:${pad2(d.getUTCMinutes())}:${pad2(d.getUTCSeconds())}.${String(d.getUTCMilliseconds()).padStart(3, "0")}`;
+      };
+
+      const GENERATORS = {
+        api: [
+          () => ({ level: "info", text: `GET /v1/orders 200 ${randInt(5, 28)}ms requestId=${hex(6)}` }),
+          () => ({ level: "info", text: `GET /v1/products?page=${randInt(1, 9)} 200 ${randInt(8, 41)}ms requestId=${hex(6)}` }),
+          () => ({ level: "info", text: `POST /v1/checkout 201 ${randInt(42, 180)}ms requestId=${hex(6)}` }),
+          () => ({ level: "warn", text: `Rate limit nearing for client 203.0.113.${randInt(2, 240)} (${randInt(81, 97)}/100)` }),
+          () => ({ level: "warn", text: `Slow query: SELECT * FROM orders WHERE status = $1 took ${randInt(1200, 2800)}ms` }),
+          () => ({
+            level: "error",
+            text: `\x1b[31mPaymentProviderError\x1b[0m: upstream timeout after 5000ms (order=ord_${randInt(10000, 99999)})`,
+          }),
+          () => ({ level: "debug", text: `cache hit key=session:${hex(8)} ttl=${randInt(60, 3600)}s` }),
+          () => ({
+            level: "info",
+            json: {
+              msg: "order fulfilled",
+              fields: { orderId: `ord_${randInt(10000, 99999)}`, durationMs: randInt(18, 220), items: randInt(1, 6) },
+            },
+          }),
+          () => ({
+            level: "warn",
+            json: {
+              msg: "slow upstream response",
+              fields: { service: "inventory", durationMs: randInt(820, 2400), status: 503 },
+            },
+          }),
+        ],
+        worker: [
+          () => ({ level: "info", text: `Task billing.charge[${hex(4)}] succeeded in 0.${randInt(12, 94)}s` }),
+          () => ({ level: "info", text: `Processed ${randInt(12, 180)} jobs in batch ${randInt(200, 999)}` }),
+          () => ({ level: "warn", text: `Retry ${randInt(1, 4)}/5 for task email.send after ${randInt(2, 16)}s` }),
+          () => ({ level: "error", text: `\x1b[31mTask email.send raised ConnectionError\x1b[0m: SMTP host unreachable` }),
+          () => ({ level: "debug", text: `DEBUG claiming queue=default prefetch=8` }),
+          () => ({
+            level: "info",
+            json: { msg: "job completed", fields: { jobId: `job_${randInt(1000, 9999)}`, queue: "billing", durationMs: randInt(30, 900) } },
+          }),
+          () => ({
+            level: "warn",
+            json: { msg: "retrying job", fields: { jobId: `job_${randInt(1000, 9999)}`, attempt: 2, delayMs: 4000 } },
+          }),
+        ],
+        postgres: [
+          () => ({ level: "info", text: `LOG:  checkpoint complete: wrote ${randInt(80, 340)} buffers (1.3%); 0 WAL file(s) added` }),
+          () => ({ level: "info", text: `LOG:  connection authorized: user=app database=shop` }),
+          () => ({ level: "warn", text: `WARNING:  there is already a transaction in progress` }),
+          () => ({
+            level: "error",
+            text: `\x1b[31mERROR:  duplicate key value violates unique constraint "users_email_key"\x1b[0m`,
+          }),
+          () => ({
+            level: "info",
+            text: `LOG:  duration: ${randInt(0, 4)}.${randInt(100, 999)} ms  statement: SELECT id, email FROM users WHERE id = $1`,
+          }),
+          () => ({ level: "debug", text: `LOG:  statement: SELECT o.id, o.total FROM orders o WHERE o.status = $1 LIMIT 50` }),
+        ],
+        redis: [
+          (ms) => ({ level: "info", text: `1:M ${redisTime(ms)} * Background saving started by pid 42` }),
+          () => ({ level: "info", text: `1:M * DB saved on disk` }),
+          () => ({ level: "warn", text: `# Client id=${randInt(1000, 9999)} addr=172.18.0.${randInt(2, 9)}:${randInt(40000, 60000)} closed connection` }),
+          () => ({ level: "error", text: `\x1b[31mOOM command not allowed when used memory > 'maxmemory'.\x1b[0m` }),
+          () => ({ level: "info", text: `1:M * Ready to accept connections tcp` }),
+          () => ({ level: "debug", text: `1:M * ${randInt(2, 24)} clients connected (0 replicas)` }),
+        ],
+        nginx: [
+          (ms) => ({
+            level: "info",
+            text: `172.18.0.1 - - [${nginxAccessDate(ms)}] "GET /api/orders HTTP/1.1" 200 ${randInt(600, 2400)} "-" "Mozilla/5.0"`,
+          }),
+          (ms) => ({
+            level: "info",
+            text: `172.18.0.1 - - [${nginxAccessDate(ms)}] "POST /api/checkout HTTP/1.1" 201 ${randInt(180, 600)} "-" "Mozilla/5.0"`,
+          }),
+          (ms) => ({
+            level: "info",
+            text: `172.18.0.1 - - [${nginxAccessDate(ms)}] "GET /healthz HTTP/1.1" 200 2 "-" "kube-probe/1.31"`,
+          }),
+          (ms) => ({
+            level: "warn",
+            text: `${nginxErrorDate(ms)} [warn] 29#29: *${randInt(100, 999)} upstream response is buffered to a temporary file`,
+          }),
+          (ms) => ({
+            level: "error",
+            text: `\x1b[31m${nginxErrorDate(ms)} [error] 29#29: *${randInt(100, 999)} upstream timed out (110: Connection timed out) while reading response header from upstream\x1b[0m, client: 172.18.0.1, server: _, request: "POST /api/checkout HTTP/1.1"`,
+          }),
+        ],
+        migrate: [
+          () => ({ level: "info", text: `Running migration 20261230_add_orders_index` }),
+          () => ({ level: "info", text: `Migration 20261230_add_orders_index applied in 182ms` }),
+          () => ({ level: "info", text: `No pending migrations.` }),
+        ],
+      };
+
+      // Weights keep the stream mostly info, with occasional warnings, errors and debug lines.
+      const GEN_WEIGHTS = {
+        api: [8, 8, 7, 2, 2, 1, 2, 5, 2],
+        worker: [8, 6, 3, 1, 2, 5, 2],
+        postgres: [5, 6, 2, 1, 6, 2],
+        redis: [5, 5, 2, 1, 4, 2],
+        nginx: [8, 7, 4, 2, 1],
+      };
+
+      // ---------- state ----------
+      const state = {
+        query: "",
+        searchOptions: { caseSensitive: false, wholeWord: false, regex: false },
+        level: "all",
+        hidden: new Set(),
+        tail: "500",
+        stamps: "local",
+        wrap: true,
+        pretty: true,
+        follow: true,
+        view: "merged",
+        anchor: null,
+        clearedSeq: -1,
+        openJson: new Set(),
+      };
+
+      let lines = [];
+      let seqCounter = 0;
+      let lastGeneratedMs = 0;
+
+      // ---------- ANSI (AnsiText.tsx) ----------
+      const ANSI_COLORS = {
+        30: "var(--graphite)",
+        31: "var(--coral)",
+        32: "var(--green)",
+        33: "var(--amber)",
+        34: "var(--violet)",
+        35: "var(--lav)",
+        36: "var(--teal)",
+        37: "var(--mist)",
+        90: "var(--ash)",
+        91: "var(--coral)",
+        92: "var(--green)",
+        93: "var(--amber)",
+        94: "var(--violet)",
+        95: "var(--lav)",
+        96: "var(--teal)",
+        97: "var(--paper)",
+      };
+
+      function parseAnsi(text) {
+        if (!text.includes("\x1b[")) return [{ content: text }];
+        const chunks = [];
+        const re = /\x1b\[([0-9;]*)m/g;
+        let last = 0;
+        let style = {};
+        const push = (content) => {
+          if (content) chunks.push({ ...style, content });
+        };
+        let m;
+        while ((m = re.exec(text))) {
+          push(text.slice(last, m.index));
+          const codes = (m[1] || "0").split(";").map(Number);
+          for (const code of codes) {
+            if (code === 0) style = {};
+            else if (code === 1) style.bold = true;
+            else if (code === 2) style.dim = true;
+            else if (code === 3) style.italic = true;
+            else if (code === 4) style.underline = true;
+            else if (code === 22) {
+              style.bold = false;
+              style.dim = false;
+            } else if (code === 23) style.italic = false;
+            else if (code === 24) style.underline = false;
+            else if (code === 39) style.color = null;
+            else if (ANSI_COLORS[code]) style.color = ANSI_COLORS[code];
+          }
+          last = re.lastIndex;
+        }
+        push(text.slice(last));
+        return chunks;
+      }
+
+      function ansiHtml(text, matcher) {
+        return parseAnsi(text)
+          .map((chunk) => {
+            const inner = matcher.highlight(chunk.content);
+            if (!chunk.color && !chunk.bold && !chunk.dim && !chunk.italic && !chunk.underline) return inner;
+            const css = [];
+            if (chunk.color) css.push(`color:${chunk.color}`);
+            if (chunk.bold) css.push("font-weight:600");
+            if (chunk.dim) css.push("opacity:.55");
+            if (chunk.italic) css.push("font-style:italic");
+            if (chunk.underline) css.push("text-decoration:underline");
+            return `<span style="${css.join(";")}">${inner}</span>`;
+          })
+          .join("");
+      }
+
+      // ---------- line construction ----------
+      function buildLine(sourceId, spec, tsMs) {
+        const ts = new Date(tsMs).toISOString();
+        if (spec.json) {
+          const raw = { time: ts, level: spec.level, msg: spec.json.msg, ...spec.json.fields };
+          const fields = Object.entries(spec.json.fields).map(([k, v]) => [k, typeof v === "string" ? v : JSON.stringify(v)]);
+          const text = JSON.stringify(raw);
+          return {
+            seq: ++seqCounter,
+            ts,
+            ms: tsMs,
+            sourceId,
+            stream: spec.level === "error" ? "stderr" : "stdout",
+            level: spec.level,
+            text,
+            plain: text,
+            json: { msg: spec.json.msg, fields, raw },
+          };
+        }
+        const plain = spec.text.replace(/\x1b\[[0-9;]*m/g, "");
+        return {
+          seq: ++seqCounter,
+          ts,
+          ms: tsMs,
+          sourceId,
+          stream: spec.level === "error" ? "stderr" : "stdout",
+          level: spec.level,
+          text: spec.text,
+          plain,
+        };
+      }
+
+      const SHOWCASE = [
+        ["api", () => ({ level: "info", json: { msg: "order fulfilled", fields: { orderId: "ord_92817", durationMs: 142, items: 3 } } })],
+        ["nginx", (ms) => ({ level: "info", text: `172.18.0.1 - - [${nginxAccessDate(ms)}] "GET /api/orders HTTP/1.1" 200 1421 "-" "Mozilla/5.0"` })],
+        ["worker", () => ({ level: "warn", json: { msg: "retrying job", fields: { jobId: "job_4821", attempt: 2, delayMs: 4000 } } })],
+        ["postgres", () => ({ level: "info", text: "LOG:  duration: 1.284 ms  statement: SELECT id, email FROM users WHERE id = $1" })],
+        ["redis", () => ({ level: "warn", text: "# Client id=4821 addr=172.18.0.4:52110 closed connection" })],
+        ["api", () => ({ level: "warn", text: "Slow query: SELECT * FROM orders WHERE status = $1 took 1840ms" })],
+        [
+          "nginx",
+          (ms) => ({
+            level: "error",
+            text: `\x1b[31m${nginxErrorDate(ms)} [error] 29#29: *812 upstream timed out (110: Connection timed out) while reading response header from upstream\x1b[0m, client: 172.18.0.1, server: _, request: "POST /api/checkout HTTP/1.1"`,
+          }),
+        ],
+        ["worker", () => ({ level: "error", text: "\x1b[31mTask email.send raised ConnectionError\x1b[0m: SMTP host unreachable" })],
+      ];
+
+      function seedLines() {
+        lines = [];
+        seqCounter = 0;
+        state.clearedSeq = -1;
+        state.anchor = null;
+        state.openJson.clear();
+        const target = state.tail === "100" ? 42 : state.tail === "since" ? 58 : state.tail === "all" ? 140 : 100;
+        const now = Date.now();
+        let t = now - 145000;
+        const push = (sourceId, spec, tsMs) => {
+          const ts = Math.max(tsMs, t + randInt(30, 260));
+          t = ts;
+          const line = buildLine(sourceId, spec, ts);
+          lines.push(line);
+          return line;
+        };
+
+        for (const gen of GENERATORS.migrate) push("migrate", gen(t), t);
+
+        const startup = {
+          api: { level: "info", text: "\x1b[32mready\x1b[0m - api listening on :3000" },
+          worker: { level: "info", text: "\x1b[32mready\x1b[0m - worker consuming queues: default, billing, email" },
+          postgres: { level: "info", text: "LOG:  database system is ready to accept connections" },
+          redis: { level: "info", text: "1:M * Ready to accept connections tcp" },
+          nginx: { level: "info", text: "nginx: configuration file /etc/nginx/nginx.conf test is successful" },
+        };
+        for (const id of ["postgres", "redis", "api", "worker", "nginx"]) {
+          push(id, startup[id], t);
+        }
+
+        const showcaseStart = now - 5200;
+        const randomCount = Math.max(12, target - lines.length - SHOWCASE.length);
+        const spanStart = t + 80;
+        const spanEnd = showcaseStart - 120;
+        for (let i = 0; i < randomCount; i++) {
+          const progress = (i + rnd()) / randomCount;
+          let ts = Math.round(spanStart + progress * Math.max(1000, spanEnd - spanStart));
+          if (ts <= t) ts = t + randInt(40, 220);
+          t = ts;
+          const src = weightedSource();
+          lines.push(buildLine(src, pickGen(GENERATORS[src], GEN_WEIGHTS[src])(ts), ts));
+        }
+
+        t = Math.max(t + 150, showcaseStart);
+        for (const [src, specOrFn] of SHOWCASE) {
+          const ts = Math.min(now - 80, t + randInt(340, 560));
+          t = Math.max(t + 20, ts);
+          const spec = typeof specOrFn === "function" ? specOrFn(t) : specOrFn;
+          lines.push(buildLine(src, spec, t));
+        }
+        lastGeneratedMs = lines[lines.length - 1]?.ms ?? now;
+      }
+
+      function appendRandomLine() {
+        const now = Date.now();
+        const ts = Math.max(now, lastGeneratedMs + randInt(8, 40));
+        lastGeneratedMs = ts;
+        const src = weightedSource();
+        lines.push(buildLine(src, pickGen(GENERATORS[src], GEN_WEIGHTS[src])(ts), ts));
+      }
+
+      // ---------- search ----------
+      function buildMatcher() {
+        const q = state.query;
+        if (!q) return { active: false, invalid: false, test: () => true, highlight: escapeHtml };
+        let source = state.searchOptions.regex ? q : escapeRegExp(q);
+        if (state.searchOptions.wholeWord) source = `\\b(?:${source})\\b`;
+        const flags = state.searchOptions.caseSensitive ? "g" : "gi";
+        let re;
+        try {
+          re = new RegExp(source, flags);
+        } catch {
+          return { active: true, invalid: true, test: () => true, highlight: escapeHtml };
+        }
+        const testRe = new RegExp(re.source, re.flags.replace("g", ""));
+        const highlight = (text) => {
+          re.lastIndex = 0;
+          let out = "";
+          let last = 0;
+          let m;
+          while ((m = re.exec(text))) {
+            if (m[0] === "") {
+              re.lastIndex++;
+              if (re.lastIndex > text.length) break;
+              continue;
+            }
+            out += escapeHtml(text.slice(last, m.index)) + `<mark class="hl">${escapeHtml(m[0])}</mark>`;
+            last = m.index + m[0].length;
+          }
+          return out + escapeHtml(text.slice(last));
+        };
+        return { active: true, invalid: false, test: (text) => testRe.test(text), highlight };
+      }
+
+      function computeFiltered() {
+        const matcher = buildMatcher();
+        const base = lines.filter(
+          (l) => !state.hidden.has(l.sourceId) && !(state.clearedSeq >= 0 && l.seq <= state.clearedSeq),
+        );
+        const counts = { debug: 0, info: 0, warn: 0, error: 0 };
+        for (const l of base) counts[l.level]++;
+        const rows = base.filter((l) => {
+          if (state.level !== "all" && l.level !== state.level) return false;
+          return matcher.test(l.plain);
+        });
+        const hasJson = rows.some((l) => l.json);
+        const filtered =
+          matcher.active || state.level !== "all" || state.hidden.size > 0 || state.clearedSeq >= 0;
+        return { rows, counts, matcher, base, hasJson, filtered };
+      }
+
+      // ---------- row rendering ----------
+      function middleEllipsis(label) {
+        return label.length > 26 ? `${label.slice(0, 13)}…${label.slice(-12)}` : label;
+      }
+
+      function jsonHtml(line, matcher) {
+        const j = line.json;
+        const open = state.openJson.has(line.seq);
+        let html = `<details class="lg-json-wrap"${open ? " open" : ""}><summary class="lg-json" data-json-seq="${line.seq}">`;
+        if (j.msg) html += matcher.highlight(j.msg);
+        j.fields.forEach(([k, v], i) => {
+          html += `<span class="lg-field">${j.msg || i > 0 ? " " : ""}${escapeHtml(k)}=${matcher.highlight(v)}</span>`;
+        });
+        html += "</summary>";
+        if (open) html += `<pre class="lg-pretty">${escapeHtml(JSON.stringify(j.raw, null, 2))}</pre>`;
+        html += "</details>";
+        return html;
+      }
+
+      function rowHtml(line, withTag, zone, matcher) {
+        const source = SOURCE_MAP.get(line.sourceId);
+        const label = source?.label ?? line.sourceId;
+        const isAnchor = Boolean(state.anchor && line.ts && state.anchor === line.ts);
+        const isNear =
+          !isAnchor &&
+          Boolean(
+            state.anchor &&
+              line.ts &&
+              Math.abs(new Date(line.ts).getTime() - new Date(state.anchor).getTime()) <= 2000,
+          );
+        const cls = `g-row g-${line.level}${isAnchor ? " g-anchor" : isNear ? " g-near" : ""}`;
+        let html = `<div class="${cls}"${line.stream === "stderr" ? ' title="stderr"' : ""}>`;
+        if (zone) {
+          html += `<button type="button" class="g-ts" data-anchor-ts="${line.ts}" title="${line.ts} (UTC) - click to highlight everything within ±2s across sources">${escapeHtml(formatStamp(line.ms, zone))}</button>`;
+        }
+        if (withTag) {
+          const color = source?.color ?? "var(--ash)";
+          html += `<button type="button" class="g-tag truncate" data-solo-src="${line.sourceId}" style="color:${color};border-color:${color}" title="${escapeHtml(label)} - click to show only this">${escapeHtml(middleEllipsis(label))}</button>`;
+        }
+        html += `<span class="g-lvl">${line.level.toUpperCase()}</span>`;
+        const msg = line.json && state.pretty ? jsonHtml(line, matcher) : ansiHtml(line.text, matcher);
+        html += `<span class="msg">${msg}</span></div>`;
+        return html;
+      }
+
+      // ---------- log area painting ----------
+      const logArea = $("#logArea");
+
+      let scrollSyncGuard = false;
+      function onMergedScroll(e) {
+        if (scrollSyncGuard) return;
+        const el = e.currentTarget;
+        const atBottom = el.scrollHeight - el.scrollTop - el.clientHeight < 8;
+        if (atBottom !== state.follow) {
+          state.follow = atBottom;
+          paintFollowButton();
+          paintFooterNote();
+        }
+      }
+      function onPaneScroll(e) {
+        const el = e.currentTarget;
+        const atBottom = el.scrollHeight - el.scrollTop - el.clientHeight < 8;
+        if (atBottom !== state.follow) {
+          state.follow = atBottom;
+          paintFollowButton();
+          paintFooterNote();
+        }
+      }
+
+      function paintLog(computed) {
+        const { rows, matcher, filtered } = computed;
+        const prev = {};
+        $$(".g-log", logArea).forEach((el) => {
+          prev[el.dataset.pane || "merged"] = el.scrollTop;
+        });
+        const zone = resolveZone(state.stamps);
+        const emptyText = filtered ? "No log lines match the current filter." : "Waiting for log output.";
+        const wrapCls = state.wrap ? "" : " nowrap";
+
+        if (state.view === "merged") {
+          const content = rows.length
+            ? rows.map((l) => rowHtml(l, true, zone, matcher)).join("")
+            : `<span class="dim" style="padding:0 12px">${escapeHtml(emptyText)}</span>`;
+          logArea.innerHTML = `<div class="g-log panel${wrapCls}" id="mergedLog" role="log" aria-live="off">${content}</div>`;
+          const el = $("#mergedLog");
+          el.addEventListener("scroll", onMergedScroll, { passive: true });
+          scrollSyncGuard = true;
+          if (state.follow) el.scrollTop = el.scrollHeight;
+          else if (prev.merged != null) el.scrollTop = prev.merged;
+          scrollSyncGuard = false;
+          return;
+        }
+
+        const shown = SOURCES.filter((s) => !state.hidden.has(s.id));
+        if (!shown.length) {
+          logArea.innerHTML = `<div class="g-log panel${wrapCls}" role="log"><span class="dim" style="padding:0 12px">${escapeHtml(emptyText)}</span></div>`;
+          return;
+        }
+        logArea.innerHTML = `<div class="g-split">${shown
+          .map((src) => {
+            const mine = rows.filter((r) => r.sourceId === src.id);
+            const label = escapeHtml(src.label);
+            const secondary = src.secondary && !src.label.endsWith(`/${src.secondary}`) ? src.secondary : "";
+            return `<div class="g-col panel"><div class="g-col-h" style="border-top:2px solid ${src.color}"><span class="state-dot${src.state === "running" ? "" : " exited"}"></span><span class="col-name" title="${label}">${label}</span>${secondary ? `<span class="mono dim">${escapeHtml(secondary)}</span>` : ""}<span class="spacer"></span><span class="mono dim">${mine.length}</span></div><div class="g-log${wrapCls}" data-pane="${src.id}">${mine.length ? mine.map((l) => rowHtml(l, false, zone, matcher)).join("") : '<span class="dim" style="padding:0 12px">No matching lines.</span>'}</div></div>`;
+          })
+          .join("")}</div>`;
+
+        scrollSyncGuard = true;
+        $$(".g-log[data-pane]", logArea).forEach((el) => {
+          el.addEventListener("scroll", onPaneScroll, { passive: true });
+          if (state.follow) el.scrollTop = el.scrollHeight;
+          else if (prev[el.dataset.pane] != null) el.scrollTop = prev[el.dataset.pane];
+        });
+        scrollSyncGuard = false;
+      }
+
+      // ---------- chrome painting ----------
+      function paintFollowButton() {
+        const followBtn = $("#followBtn");
+        followBtn.classList.toggle("btn-primary", state.follow);
+        followBtn.title = state.follow
+          ? "Following: the view stays on the newest line as output arrives. Click or scroll up to pause."
+          : "Paused: click to jump to the newest line and keep up with new output.";
+      }
+
+      function paintFooterNote() {
+        const noteEl = $("#footerNote");
+        if (state.anchor) {
+          const zone = resolveZone(state.stamps) ?? "UTC";
+          noteEl.innerHTML = `<span class="anchor-note">Highlighting ±2s around ${escapeHtml(formatTimestamp(state.anchor, zone))}<button type="button" class="link-btn" data-action="clear-anchor" style="margin-left:8px">clear</button></span>`;
+        } else {
+          noteEl.innerHTML = `<span class="dim" style="font-size:12px">${state.follow ? "Tip: click a timestamp to line up what every container did at that moment." : "Paused - new lines keep arriving below."}</span>`;
+        }
+      }
+
+      function paintTzMenu() {
+        const item = (value, label, extra) =>
+          `<button class="menu-item" type="button" data-tz="${value}"><span class="menu-check">${state.stamps === value ? CHECK_SVG : ""}</span><span>${escapeHtml(label)}</span>${extra ? `<span class="menu-extra">${escapeHtml(extra)}</span>` : ""}</button>`;
+        const zones = ZONES.map(([tz, cities]) => ({ tz, cities, offset: zoneOffset(tz) })).sort(
+          (a, b) => offsetMinutes(a.offset) - offsetMinutes(b.offset),
+        );
+        $("#tzMenu").innerHTML = [
+          item("off", "Hidden"),
+          item("local", "Local time", `UTC${zoneOffset(LOCAL_TZ)}`),
+          item("UTC", "UTC", "UTC+00:00"),
+          '<div class="menu-divider"></div>',
+          ...zones.map((z) => item(z.tz, z.cities, `UTC${z.offset}`)),
+        ].join("");
+      }
+
+      function paintSourceItems() {
+        $("#sourceItems").innerHTML = SOURCES.map((src) => {
+          const on = !state.hidden.has(src.id);
+          return `<button type="button" class="source-item${on ? "" : " off"}" data-source-toggle="${src.id}" role="option" aria-selected="${on}"><span class="source-dot" style="background:${src.color}"></span><span>${escapeHtml(src.label)}</span><span class="sub">${escapeHtml(src.secondary ?? "")}</span><span class="check${on ? " on" : ""}">${CHECK_SVG}</span></button>`;
+        }).join("");
+      }
+
+      function paintChrome(computed) {
+        const { rows, counts, matcher, hasJson } = computed;
+
+        $("#searchWrap").classList.toggle("error", matcher.invalid);
+        $("#searchInput").title = matcher.invalid ? "Invalid regular expression" : "";
+        $("#searchClear").hidden = state.query.length === 0;
+        $$("[data-search-opt]").forEach((btn) => {
+          const on = Boolean(state.searchOptions[btn.dataset.searchOpt]);
+          btn.classList.toggle("on", on);
+          btn.setAttribute("aria-pressed", String(on));
+        });
+
+        const cap = (s) => s[0].toUpperCase() + s.slice(1);
+        $("#levelLabel").textContent =
+          state.level === "all" ? "All levels" : `${cap(state.level)} (${counts[state.level]})`;
+        $("#levelOptInfo").textContent = `Info (${counts.info})`;
+        $("#levelOptWarn").textContent = `Warn (${counts.warn})`;
+        $("#levelOptError").textContent = `Error (${counts.error})`;
+        $$("#levelMenu [data-level]").forEach((el) =>
+          el.classList.toggle("selected", el.dataset.level === state.level),
+        );
+
+        const shown = SOURCES.filter((s) => !state.hidden.has(s.id));
+        $("#sourceLabel").textContent =
+          shown.length === SOURCES.length ? "Containers all" : `Containers ${shown.length}/${SOURCES.length}`;
+        paintSourceItems();
+        $("[data-sources-all]").disabled = shown.length === SOURCES.length;
+        $("[data-sources-none]").disabled = shown.length === 0;
+
+        $("#tailLabel").textContent = TAIL_LABELS[state.tail];
+        $$("#tailMenu [data-tail]").forEach((el) => el.classList.toggle("selected", el.dataset.tail === state.tail));
+
+        const zone = resolveZone(state.stamps);
+        $("#checkViewMerged").innerHTML = state.view === "merged" ? CHECK_SVG : "";
+        $("#checkViewSplit").innerHTML = state.view === "split" ? CHECK_SVG : "";
+        $("#tzLabel").textContent = stampsLabelOf(state.stamps, zone);
+        paintTzMenu();
+        $("#checkWrap").classList.toggle("on", state.wrap);
+        $("#checkWrap").innerHTML = state.wrap ? CHECK_SVG : "";
+        $("#checkPretty").classList.toggle("on", state.pretty && hasJson);
+        $("#checkPretty").innerHTML = state.pretty && hasJson ? CHECK_SVG : "";
+        $('[data-toggle-opt="pretty"]').classList.toggle("disabled", !hasJson);
+
+        paintFollowButton();
+        $("#clearBtn").disabled = lines.length === 0;
+        $("#downloadBtn").disabled = rows.length === 0;
+
+        const clearedCount = lines.filter((l) => state.clearedSeq >= 0 && l.seq <= state.clearedSeq).length;
+        $("#clearedNotice").innerHTML =
+          clearedCount > 0
+            ? `<div class="dim lg-hidden">${clearedCount} earlier line${clearedCount === 1 ? "" : "s"} hidden by Clear - <button type="button" class="link-btn" data-action="unclear">Show</button></div>`
+            : "";
+
+        const summaryZone = zone
+          ? ` · times in UTC${zoneOffset(zone)}${state.stamps === "local" ? " (local time)" : ZONE_CITIES.has(zone) ? ` (${ZONE_CITIES.get(zone)})` : ""}`
+          : "";
+        $("#summary").textContent = `${rows.length} lines from ${shown.length} of ${SOURCES.length} containers${summaryZone}`;
+        paintFooterNote();
+
+        const runningCount = SOURCES.filter((s) => s.state === "running").length;
+        $("#metricStream").textContent = String(runningCount);
+        $("#metricStreamSuffix").textContent = `of ${SOURCES.length} containers`;
+        $("#headStatusText").textContent = `Streaming · ${runningCount} containers`;
+        $("#metricRows").textContent = String(rows.length);
+        $("#metricRowsSuffix").textContent = `of ${lines.length} buffered`;
+        $("#metricWarn").textContent = String(counts.warn);
+        $("#metricError").textContent = String(counts.error);
+      }
+
+      function renderAll() {
+        const computed = computeFiltered();
+        paintLog(computed);
+        paintChrome(computed);
+      }
+
+      // ---------- interactions ----------
+      let toastTimer;
+      function showToast(message) {
+        const el = $("#toast");
+        el.textContent = message;
+        el.classList.add("show");
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => el.classList.remove("show"), 2200);
+      }
+
+      function closeAllMenus() {
+        $$(".dropdown.open").forEach((el) => el.classList.remove("open"));
+        $("#tzTrigger")?.classList.remove("open");
+      }
+
+      function toggleMenu(id) {
+        const wrap = document.querySelector(`[data-menu-wrap="${id}"]`);
+        const wasOpen = wrap.classList.contains("open");
+        closeAllMenus();
+        if (!wasOpen) wrap.classList.add("open");
+      }
+
+      function soloSource(id) {
+        const others = SOURCES.filter((s) => s.id !== id).map((s) => s.id);
+        const alreadySolo =
+          state.hidden.size === others.length && others.every((o) => state.hidden.has(o)) && !state.hidden.has(id);
+        state.hidden = alreadySolo ? new Set() : new Set(others);
+        renderAll();
+      }
+
+      function downloadLogs() {
+        const { rows } = computeFiltered();
+        const zone = resolveZone(state.stamps);
+        const text = rows
+          .map((line) => {
+            const parts = [];
+            if (zone && line.ts) parts.push(formatTimestamp(line.ts, zone));
+            parts.push(`[${SOURCE_MAP.get(line.sourceId)?.label ?? line.sourceId}]`);
+            parts.push(line.plain);
+            return parts.join(" ");
+          })
+          .join("\n");
+        const d = new Date();
+        const stamp = `${d.getFullYear()}${pad2(d.getMonth() + 1)}${pad2(d.getDate())}-${pad2(d.getHours())}${pad2(d.getMinutes())}${pad2(d.getSeconds())}`;
+        const filename = `containers-${stamp}.log`;
+        const blob = new Blob([text], { type: "text/plain;charset=utf-8" });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = filename;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+        showToast(`Saved ${filename}`);
+      }
+
+      function handleAction(action) {
+        if (action === "follow") {
+          state.follow = !state.follow;
+          renderAll();
+          return;
+        }
+        if (action === "clear") {
+          if (!lines.length) return;
+          state.clearedSeq = lines.reduce((max, line) => Math.max(max, line.seq), 0);
+          renderAll();
+          return;
+        }
+        if (action === "unclear") {
+          state.clearedSeq = -1;
+          renderAll();
+          return;
+        }
+        if (action === "download") {
+          downloadLogs();
+          return;
+        }
+        if (action === "clear-anchor") {
+          state.anchor = null;
+          renderAll();
+        }
+      }
+
+      document.addEventListener("click", (e) => {
+        const t = e.target;
+        if (!(t instanceof Element)) return;
+
+        const menuBtn = t.closest("[data-menu-btn]");
+        if (menuBtn) {
+          toggleMenu(menuBtn.dataset.menuBtn);
+          return;
+        }
+        const searchToggle = t.closest("[data-search-opt]");
+        if (searchToggle) {
+          const key = searchToggle.dataset.searchOpt;
+          state.searchOptions[key] = !state.searchOptions[key];
+          renderAll();
+          return;
+        }
+        const levelBtn = t.closest("[data-level]");
+        if (levelBtn) {
+          state.level = levelBtn.dataset.level;
+          closeAllMenus();
+          renderAll();
+          return;
+        }
+        const tailBtn = t.closest("[data-tail]");
+        if (tailBtn) {
+          const next = tailBtn.dataset.tail;
+          closeAllMenus();
+          if (state.tail !== next) {
+            state.tail = next;
+            seedLines();
+            showToast(`Stream restarted · ${TAIL_LABELS[state.tail]}`);
+            renderAll();
+          }
+          return;
+        }
+        const srcToggle = t.closest("[data-source-toggle]");
+        if (srcToggle) {
+          const id = srcToggle.dataset.sourceToggle;
+          if (state.hidden.has(id)) state.hidden.delete(id);
+          else state.hidden.add(id);
+          renderAll();
+          return;
+        }
+        if (t.closest("[data-sources-all]")) {
+          state.hidden.clear();
+          renderAll();
+          return;
+        }
+        if (t.closest("[data-sources-none]")) {
+          state.hidden = new Set(SOURCES.map((s) => s.id));
+          renderAll();
+          return;
+        }
+        const viewBtn = t.closest("[data-view]");
+        if (viewBtn) {
+          state.view = viewBtn.dataset.view;
+          closeAllMenus();
+          renderAll();
+          return;
+        }
+        const tzBtn = t.closest("[data-tz]");
+        if (tzBtn) {
+          state.stamps = tzBtn.dataset.tz;
+          closeAllMenus();
+          renderAll();
+          return;
+        }
+        if (t.closest("[data-tz-trigger]")) {
+          $("#tzTrigger").classList.toggle("open");
+          return;
+        }
+        const optBtn = t.closest("[data-toggle-opt]");
+        if (optBtn) {
+          if (optBtn.classList.contains("disabled")) return;
+          const key = optBtn.dataset.toggleOpt;
+          state[key] = !state[key];
+          renderAll();
+          return;
+        }
+        const actionEl = t.closest("[data-action]");
+        if (actionEl) {
+          handleAction(actionEl.dataset.action);
+          return;
+        }
+        const jsonBtn = t.closest("[data-json-seq]");
+        if (jsonBtn) {
+          e.preventDefault();
+          const seq = Number(jsonBtn.dataset.jsonSeq);
+          if (state.openJson.has(seq)) state.openJson.delete(seq);
+          else state.openJson.add(seq);
+          renderAll();
+          return;
+        }
+        const anchorBtn = t.closest("[data-anchor-ts]");
+        if (anchorBtn) {
+          const ts = anchorBtn.dataset.anchorTs;
+          state.anchor = state.anchor === ts ? null : ts;
+          renderAll();
+          return;
+        }
+        const soloBtn = t.closest("[data-solo-src]");
+        if (soloBtn) {
+          soloSource(soloBtn.dataset.soloSrc);
+          return;
+        }
+        if (!t.closest(".dropdown.open")) closeAllMenus();
+        else if (!t.closest("#tzTrigger")) $("#tzTrigger").classList.remove("open");
+      });
+
+      $("#searchClear").addEventListener("click", () => {
+        state.query = "";
+        const input = $("#searchInput");
+        input.value = "";
+        input.focus();
+        renderAll();
+      });
+
+      $("#searchInput").addEventListener("input", (e) => {
+        state.query = e.target.value;
+        renderAll();
+      });
+
+      document.addEventListener("keydown", (e) => {
+        if (e.key === "Escape") {
+          closeAllMenus();
+          return;
+        }
+        if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "f") {
+          e.preventDefault();
+          const input = $("#searchInput");
+          input.focus();
+          input.select();
+          return;
+        }
+        if (e.altKey && !e.ctrlKey && !e.metaKey) {
+          const map = { c: "caseSensitive", w: "wholeWord", r: "regex" };
+          const key = map[e.key.toLowerCase()];
+          if (key) {
+            e.preventDefault();
+            state.searchOptions[key] = !state.searchOptions[key];
+            renderAll();
+          }
+        }
+      });
+
+      // ---------- stream ----------
+      function scheduleTick() {
+        const delay = 420 + Math.random() * 760;
+        setTimeout(() => {
+          if (!document.hidden) {
+            const count = Math.random() < 0.16 ? 2 : 1;
+            for (let i = 0; i < count; i++) appendRandomLine();
+            if (lines.length > 1800) lines.splice(0, lines.length - 1800);
+            renderAll();
+          }
+          scheduleTick();
+        }, delay);
+      }
+
+      seedLines();
+      renderAll();
+      scheduleTick();
+    </script>
+  </body>
+</html>
