@@ -1,4 +1,4 @@
-import { Alert, Button, Checkbox, Input, Popover, Tag } from "antd";
+import { Alert, Button, Checkbox, Input, Popover, Space, Tag } from "antd";
 import { Fragment, useMemo, useRef, useState } from "react";
 import { DownOutlined, RightOutlined, SearchOutlined } from "../../components/icons";
 import {
@@ -8,6 +8,8 @@ import {
   toggleMemberIds,
   type UnifiedLogSource,
 } from "./model";
+
+const linkBtnStyle = { padding: 0, height: "auto", fontSize: 12 } as const;
 
 interface SourceScopePickerProps {
   sources: UnifiedLogSource[];
@@ -93,17 +95,16 @@ export function SourceScopePicker({
         onChange={() => applyMemberToggle([src.id])}
         aria-label={`Show logs from ${src.origin}`}
       />
-      <button
-        type="button"
+      <Button
+        type="text"
         className="lg-tree-main"
-        style={{ fontWeight: 400, color: "var(--mist)" }}
         title={`${src.origin} · ${src.state ?? ""}`}
         onClick={() => applyMemberToggle([src.id])}
       >
         <span className="lg-kind-dot" style={{ background: src.color }} />
         <span className="truncate">{src.label}</span>
         <span className="lg-tree-sub">{src.pickerSub}</span>
-      </button>
+      </Button>
     </div>
   );
 
@@ -146,11 +147,20 @@ export function SourceScopePicker({
               <Fragment key={group.key}>
                 {sep}
                 <div className="lg-tree-row">
-                  <button
-                    type="button"
+                  <Button
+                    type="text"
                     className="lg-tree-caret"
                     aria-expanded={expanded}
                     aria-label={`${expanded ? "Collapse" : "Expand"} ${group.title}`}
+                    icon={
+                      <RightOutlined
+                        style={{
+                          fontSize: 11,
+                          transform: expanded ? "rotate(90deg)" : undefined,
+                          transition: "transform 0.12s ease",
+                        }}
+                      />
+                    }
                     onClick={() =>
                       setCollapsed((prevSet) => {
                         const next = new Set(prevSet);
@@ -159,21 +169,13 @@ export function SourceScopePicker({
                         return next;
                       })
                     }
-                  >
-                    <RightOutlined
-                      style={{
-                        fontSize: 11,
-                        transform: expanded ? "rotate(90deg)" : undefined,
-                        transition: "transform 0.12s ease",
-                      }}
-                    />
-                  </button>
+                  />
                   <Checkbox
                     {...checkboxState(memberIds)}
                     onChange={() => applyMemberToggle(memberIds)}
                     aria-label={`Toggle ${group.chip} ${group.title}`}
                   />
-                  <button type="button" className="lg-tree-main" onClick={() => applyMemberToggle(memberIds)}>
+                  <Button type="text" className="lg-tree-main" onClick={() => applyMemberToggle(memberIds)}>
                     <span className="truncate" style={{ fontWeight: 500 }}>
                       {group.title}
                     </span>
@@ -196,7 +198,7 @@ export function SourceScopePicker({
                       ) : null}
                       {onCount}/{group.members.length}
                     </span>
-                  </button>
+                  </Button>
                 </div>
                 {expanded ? (
                   <div className="lg-tree-children">{group.members.map((m) => renderLeaf(m))}</div>
@@ -241,19 +243,25 @@ export function SourceScopePicker({
       </div>
 
       <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
-        <span style={{ display: "inline-flex", gap: 12 }}>
-          <button type="button" className="link-btn" onClick={() => applyPreset("all")}>
+        <Space size={12}>
+          <Button type="link" size="small" style={linkBtnStyle} onClick={() => applyPreset("all")}>
             All
-          </button>
-          <button type="button" className="link-btn" onClick={() => onApplyHidden(sources.map((s) => s.id))}>
+          </Button>
+          <Button
+            type="link"
+            size="small"
+            style={linkBtnStyle}
+            onClick={() => onApplyHidden(sources.map((s) => s.id))}
+          >
             None
-          </button>
-        </span>
-        <span style={{ display: "inline-flex", gap: 12 }}>
+          </Button>
+        </Space>
+        <Space size={12}>
           {searching && model.visibleMembers.length > 0 ? (
-            <button
-              type="button"
-              className="link-btn"
+            <Button
+              type="link"
+              size="small"
+              style={linkBtnStyle}
               onClick={() => {
                 const mergedHidden = new Set(hiddenSet);
                 for (const m of model.visibleMembers) mergedHidden.delete(m.id);
@@ -261,14 +269,20 @@ export function SourceScopePicker({
               }}
             >
               Select {model.visibleMembers.length} matches
-            </button>
+            </Button>
           ) : null}
           {model.expandableKeys.length > 0 ? (
-            <button type="button" className="link-btn" disabled={searching} onClick={handleCollapseAll}>
+            <Button
+              type="link"
+              size="small"
+              style={linkBtnStyle}
+              disabled={searching}
+              onClick={handleCollapseAll}
+            >
               {allCollapsed ? "Expand all" : "Collapse all"}
-            </button>
+            </Button>
           ) : null}
-        </span>
+        </Space>
       </div>
     </div>
   );

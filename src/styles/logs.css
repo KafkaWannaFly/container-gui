@@ -423,42 +423,25 @@
   border-radius: var(--radius-sm);
 }
 
-.lg-tree-row:hover {
-  background: color-mix(in srgb, var(--paper) 5%, transparent);
-}
-
 .lg-tree-caret {
   width: 22px;
+  min-width: 22px;
   height: 24px;
   flex: none;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
   padding: 0;
-  border: 0;
-  background: transparent;
-  color: var(--ash);
-  cursor: pointer;
-}
-
-.lg-tree-caret:hover {
-  color: var(--paper);
 }
 
 .lg-tree-main {
   flex: 1;
   min-width: 0;
-  display: flex;
+  height: 28px;
+  display: inline-flex;
   align-items: center;
+  justify-content: flex-start;
   gap: 7px;
   padding: 0;
-  border: 0;
-  background: transparent;
-  color: var(--bone);
-  font: inherit;
   font-size: var(--text-md);
   text-align: left;
-  cursor: pointer;
 }
 
 .lg-tree-children {
