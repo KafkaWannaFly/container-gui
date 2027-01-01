@@ -11,6 +11,10 @@ export interface LogSource {
   state?: string | null | undefined;
   /** Resolved colour for `state`, when the caller has one. */
   stateColor?: string | null | undefined;
+  /** Runtime badge shown on tags/pane headers when mixing Docker and Kubernetes streams. */
+  kind?: "docker" | "k8s" | undefined;
+  /** Full origin shown on hover (e.g. compose project or K8s namespace/pod/container). */
+  origin?: string | undefined;
 }
 
 export type LogLineLevel = Level | "event";

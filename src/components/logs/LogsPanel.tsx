@@ -41,6 +41,8 @@ export interface LogsPanelProps {
   setView: (value: LogViewMode) => void;
   showViewToggle?: boolean | undefined;
   showSourceFilter?: boolean | undefined;
+  /** Custom source picker replacing the default flat SourceFilter. */
+  sourceFilterNode?: ReactNode;
   showSourceTag?: boolean | undefined;
   sourceNoun: string;
   sourceNounLower?: string | undefined;
@@ -110,6 +112,7 @@ export function LogsPanel({
   setView,
   showViewToggle,
   showSourceFilter,
+  sourceFilterNode,
   showSourceTag,
   sourceNoun,
   sourceNounLower = sourceNoun.toLowerCase(),
@@ -196,6 +199,7 @@ export function LogsPanel({
         actionsInMenu={actionsInMenu}
         download={download}
         filterVisible={filterVisible}
+        sourceFilterNode={sourceFilterNode}
         viewToggleVisible={viewToggleVisible}
         hasSecondToolbar={hasSecondToolbar}
         sources={sources}
@@ -292,6 +296,16 @@ export function LogsPanel({
               return (
                 <div key={src.id} className="g-col panel">
                   <div className="g-col-h" style={{ borderTop: `2px solid ${src.color}` }}>
+                    {src.kind ? (
+                      <span
+                        className={
+                          src.kind === "k8s" ? "g-kind-badge g-kind-k8s" : "g-kind-badge g-kind-docker"
+                        }
+                        aria-hidden="true"
+                      >
+                        {src.kind === "k8s" ? "K" : "D"}
+                      </span>
+                    ) : null}
                     {src.state ? (
                       <StateDot
                         state={src.state}
@@ -404,6 +418,7 @@ function LogsPanelToolbar({
   hiddenSources,
   setHiddenSources,
   sourceNoun,
+  sourceFilterNode,
   events,
   previous,
   view,
@@ -432,6 +447,7 @@ function LogsPanelToolbar({
   actionsInMenu: boolean;
   download: LogsPanelProps["download"];
   filterVisible: boolean;
+  sourceFilterNode?: ReactNode | undefined;
   viewToggleVisible: boolean;
   hasSecondToolbar: boolean;
   sources: LogSource[];
@@ -458,14 +474,15 @@ function LogsPanelToolbar({
           style={{ width: 368 }}
         />
         <LogLevelSelect value={level} onChange={setLevel} counts={countsForSelect} />
-        {filterVisible ? (
-          <SourceFilter
-            sources={sources}
-            hidden={hiddenSources}
-            setHidden={setHiddenSources}
-            noun={sourceNoun}
-          />
-        ) : null}
+        {sourceFilterNode ??
+          (filterVisible ? (
+            <SourceFilter
+              sources={sources}
+              hidden={hiddenSources}
+              setHidden={setHiddenSources}
+              noun={sourceNoun}
+            />
+          ) : null)}
         <Select value={tail} onChange={setTail} style={{ width: tailWidth }} options={tailOptions} />
         <span className="spacer" />
         <LogDisplayMenu

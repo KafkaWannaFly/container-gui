@@ -96,6 +96,48 @@
   text-decoration: underline;
 }
 
+.g-tag-provider {
+  flex: 0 0 196px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.g-tag-provider:hover .lg-tag-text {
+  text-decoration: underline;
+}
+
+.lg-tag-text {
+  min-width: 0;
+}
+
+.g-kind-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 17px;
+  height: 16px;
+  flex: none;
+  border-radius: 4px;
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 600;
+  line-height: 1;
+}
+
+.g-kind-docker {
+  color: #4db2ff;
+  background: rgb(36 150 237 / 16%);
+  border: 1px solid rgb(36 150 237 / 32%);
+}
+
+.g-kind-k8s {
+  color: #b79bff;
+  background: rgb(139 92 246 / 17%);
+  border: 1px solid rgb(139 92 246 / 34%);
+}
+
 .g-lvl {
   flex: 0 0 46px;
 }
@@ -332,4 +374,131 @@
   flex: 1;
   min-width: 180px;
   contain: inline-size;
+}
+
+/* Grouped Docker + Kubernetes source picker */
+.lg-picker-panel {
+  width: 392px;
+  max-width: calc(100vw - 40px);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.lg-picker-panel .ant-segmented-item {
+  flex: 1;
+  min-width: 0;
+}
+
+.lg-picker-panel .ant-segmented-item:first-child {
+  flex: 1.5;
+}
+
+.lg-picker-alert {
+  padding: 6px 8px;
+  font-size: var(--text-xs);
+}
+
+.lg-picker-tree {
+  max-height: 360px;
+  min-height: 100px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.lg-tree-sep {
+  height: 1px;
+  margin: 5px 8px 5px 28px;
+  background: var(--graphite);
+}
+
+.lg-tree-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 28px;
+  padding-right: 6px;
+  border-radius: var(--radius-sm);
+}
+
+.lg-tree-row:hover {
+  background: color-mix(in srgb, var(--paper) 5%, transparent);
+}
+
+.lg-tree-caret {
+  width: 22px;
+  height: 24px;
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--ash);
+  cursor: pointer;
+}
+
+.lg-tree-caret:hover {
+  color: var(--paper);
+}
+
+.lg-tree-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--bone);
+  font: inherit;
+  font-size: var(--text-md);
+  text-align: left;
+  cursor: pointer;
+}
+
+.lg-tree-children {
+  margin-left: 11px;
+  border-left: 1px solid var(--graphite);
+}
+
+.lg-kind-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  display: inline-block;
+  flex: none;
+}
+
+.lg-tree-sub {
+  margin-left: auto;
+  max-width: 118px;
+  flex: none;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--ash);
+  font-family: var(--font-mono);
+  font-size: 10px;
+}
+
+.lg-tree-count {
+  margin-left: auto;
+  flex: none;
+  padding-left: 6px;
+  color: var(--ash);
+  font-family: var(--font-mono);
+  font-size: 10px;
+}
+
+.lg-budget-track {
+  flex: 1;
+  height: 3px;
+  border-radius: 99px;
+  background: var(--graphite);
+  overflow: hidden;
 }

@@ -3,6 +3,7 @@ import {
   BlockOutlined,
   CodeOutlined,
   CodeSandboxOutlined,
+  FileTextOutlined,
   HddOutlined,
   SettingOutlined,
 } from "../../components/icons";
@@ -10,6 +11,7 @@ import { KubernetesGlyph } from "../../components/ui";
 
 const NAV = [
   { key: "/containers", label: "Containers", icon: CodeSandboxOutlined },
+  { key: "/logs", label: "Logs", icon: FileTextOutlined },
   { key: "/images", label: "Images", icon: BlockOutlined },
   { key: "/volumes", label: "Volumes", icon: HddOutlined },
   { key: "/kubernetes", label: "Kubernetes", icon: KubernetesGlyph },

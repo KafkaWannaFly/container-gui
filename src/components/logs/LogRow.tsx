@@ -60,15 +60,31 @@ export function LogRow({
       {withTag ? (
         <button
           type="button"
-          className="g-tag truncate"
+          className={source?.kind ? "g-tag g-tag-provider" : "g-tag truncate"}
           style={{
             color: source?.color ?? "var(--ash)",
             borderColor: source?.color ?? "var(--ash)",
           }}
-          title={`${label} - click to show only this`}
+          title={
+            source?.origin
+              ? `${source.origin} - click to show only this source`
+              : `${label} - click to show only this`
+          }
           onClick={() => opts.onSolo(line.sourceId)}
         >
-          {middleEllipsis(label)}
+          {source?.kind ? (
+            <span
+              className={source.kind === "k8s" ? "g-kind-badge g-kind-k8s" : "g-kind-badge g-kind-docker"}
+              aria-hidden="true"
+            >
+              {source.kind === "k8s" ? "K" : "D"}
+            </span>
+          ) : null}
+          {source?.kind ? (
+            <span className="truncate lg-tag-text">{middleEllipsis(label, 22)}</span>
+          ) : (
+            middleEllipsis(label)
+          )}
         </button>
       ) : null}
       <span className="g-lvl">{isEvent ? "?" : line.level.toUpperCase()}</span>
