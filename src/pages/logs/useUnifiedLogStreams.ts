@@ -173,7 +173,7 @@ export function useUnifiedLogStreams({
                 if (!sourceId) continue;
                 storeRef.current.lines.push({
                   ...parseLine(
-                    { ts: line.timestamp ?? "", stream: "stdout", text: line.text },
+                    { ts: line.timestamp ?? new Date().toISOString(), stream: "stdout", text: line.text },
                     seqRef.current++,
                     { deferJson: true },
                   ),

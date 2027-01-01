@@ -28,6 +28,7 @@ export interface LogsPanelProps {
   setTail: (value: string) => void;
   tailOptions: { value: string; label: string }[];
   tailWidth?: number | undefined;
+  searchWidth?: number | undefined;
   stamps: Stamps;
   zone: string | null;
   wrap: boolean;
@@ -99,6 +100,7 @@ export function LogsPanel({
   setTail,
   tailOptions,
   tailWidth = 150,
+  searchWidth = 368,
   stamps,
   zone,
   wrap,
@@ -182,6 +184,7 @@ export function LogsPanel({
         setTail={setTail}
         tailOptions={tailOptions}
         tailWidth={tailWidth}
+        searchWidth={searchWidth}
         level={level}
         setLevel={setLevel}
         counts={counts}
@@ -395,6 +398,7 @@ function LogsPanelToolbar({
   setTail,
   tailOptions,
   tailWidth,
+  searchWidth,
   level,
   setLevel,
   counts,
@@ -430,6 +434,7 @@ function LogsPanelToolbar({
   setTail: (value: string) => void;
   tailOptions: { value: string; label: string }[];
   tailWidth: number;
+  searchWidth: number;
   level: LogLevelFilter;
   setLevel: (value: LogLevelFilter) => void;
   counts: Record<Level, number>;
@@ -471,7 +476,7 @@ function LogsPanelToolbar({
           {...searchInputProps}
           placeholder={searchPlaceholder}
           prefix={<SearchOutlined style={{ color: "var(--smoke)" }} />}
-          style={{ width: 368 }}
+          style={{ width: searchWidth }}
         />
         <LogLevelSelect value={level} onChange={setLevel} counts={countsForSelect} />
         {sourceFilterNode ??

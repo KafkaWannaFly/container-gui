@@ -305,7 +305,7 @@ function UnifiedLogsWorkspace({
 
       <div className="card">
         <LogsPanel
-          sources={selectedSources}
+          sources={catalog}
           rows={rows}
           counts={counts}
           searchInputProps={search.inputProps}
@@ -316,6 +316,8 @@ function UnifiedLogsWorkspace({
           tail={tail}
           setTail={setTail}
           tailOptions={TAIL_OPTIONS}
+          tailWidth={162}
+          searchWidth={240}
           stamps={stamps}
           zone={zone}
           wrap={wrap}

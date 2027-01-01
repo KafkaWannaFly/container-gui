@@ -306,10 +306,7 @@ export function defaultHiddenIds(
 }
 
 /** Groups the picker tree by Compose project / K8s Namespace (plus Ungrouped Docker), narrowed by `query`. */
-export function buildSourcePickerModel(
-  sources: readonly UnifiedLogSource[],
-  query: string,
-): SourcePickerModel {
+export function buildSourcePickerModel(sources: readonly UnifiedLogSource[], query = ""): SourcePickerModel {
   const q = query.trim().toLowerCase();
   const matchSrc = (src: UnifiedLogSource) => !q || src.pickerSearch.includes(q);
   const allVisibleMembers: UnifiedLogSource[] = [];
