@@ -385,60 +385,6 @@
   height: calc(100vh - 265px);
 }
 
-/* Dropdown triggers (Sources, Display) styled to match the antd Select controls beside them,
-   since theme CSS turns .ant-btn into pills with stronger borders. */
-.lg-select-trigger {
-  display: inline-flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 6px;
-  padding: 5px 11px;
-  border: 1px solid var(--ant-color-border, var(--graphite));
-  border-radius: var(--ant-border-radius, var(--radius-md));
-  background: color-mix(in srgb, var(--paper) 2%, transparent);
-  color: var(--ant-color-text, var(--mist));
-  font-family: var(--font-ui);
-  font-size: var(--text-md);
-  font-weight: 400;
-  line-height: 1.5;
-  white-space: nowrap;
-  cursor: pointer;
-  transition:
-    border-color 0.12s ease,
-    color 0.12s ease,
-    background-color 0.12s ease;
-}
-
-.lg-select-trigger:hover {
-  border-color: var(--smoke);
-  color: var(--paper);
-}
-
-.lg-select-trigger:focus-visible,
-.lg-select-trigger[aria-expanded="true"] {
-  border-color: var(--mist);
-  outline: none;
-}
-
-.lg-select-trigger > svg {
-  flex: none;
-}
-
-.lg-select-trigger .lg-chev {
-  font-size: 11px;
-  color: var(--ash);
-}
-
-.lg-picker-trigger {
-  width: 160px;
-}
-
-.lg-picker-trigger .truncate {
-  flex: 1;
-  min-width: 0;
-  text-align: left;
-}
-
 /* Grouped Docker + Kubernetes source picker */
 .lg-picker-panel {
   width: 392px;

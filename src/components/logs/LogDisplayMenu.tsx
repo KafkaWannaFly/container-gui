@@ -1,4 +1,4 @@
-import { Checkbox, Dropdown, type MenuProps, Tooltip } from "antd";
+import { Button, Checkbox, Dropdown, type MenuProps, Tooltip } from "antd";
 import { useMemo, useState } from "react";
 import { CheckOutlined, DownOutlined, EyeOutlined } from "../icons";
 import {
@@ -159,11 +159,9 @@ export function LogDisplayMenu({
         ],
       }}
     >
-      <button type="button" className="lg-select-trigger" aria-haspopup="menu" aria-expanded={displayOpen}>
-        <EyeOutlined />
-        <span>Display</span>
-        <DownOutlined className="lg-chev" />
-      </button>
+      <Button icon={<EyeOutlined />}>
+        Display <DownOutlined style={{ fontSize: 12 }} />
+      </Button>
     </Dropdown>
   );
 }

@@ -283,9 +283,8 @@ export function SourceScopePicker({
       onOpenChange={handleOpenChange}
       classNames={{ root: "lg-picker-popover" }}
     >
-      <button
-        type="button"
-        className="lg-select-trigger lg-picker-trigger"
+      <Button
+        style={{ width: 160, justifyContent: "space-between" }}
         aria-label="Log sources shown"
         aria-haspopup="listbox"
         aria-expanded={open}
@@ -293,8 +292,8 @@ export function SourceScopePicker({
         <span className="truncate">
           {allOn ? "Sources all" : `Sources ${enabledCount}/${sources.length}`}
         </span>
-        <DownOutlined className="lg-chev" />
-      </button>
+        <DownOutlined style={{ fontSize: 11, color: "var(--ash)" }} />
+      </Button>
     </Popover>
   );
 }
