@@ -43,6 +43,13 @@ impl IStreamRegistry for InMemoryStreamRegistry {
         }
     }
 
+    fn cancel_all(&self) {
+        let entries: Vec<_> = self.streams.lock().unwrap().drain().collect();
+        for (_, (_, cancel)) in entries {
+            let _ = cancel.send(());
+        }
+    }
+
     fn finish(&self, stream_id: &str, token: u64) {
         let mut streams = self.streams.lock().unwrap();
         if streams
@@ -85,5 +92,18 @@ mod tests {
         registry.finish("logs", first.token);
         registry.cancel("logs");
         assert!(second.cancelled.try_recv().is_ok());
+    }
+
+    #[test]
+    fn cancel_all_cancels_every_registered_stream() {
+        let registry = InMemoryStreamRegistry::default();
+        let mut first = registry.register("logs-a".into());
+        let mut second = registry.register("logs-b".into());
+        registry.cancel_all();
+        assert!(first.cancelled.try_recv().is_ok());
+        assert!(second.cancelled.try_recv().is_ok());
+        // Entries are removed immediately, and finish on an old token is a no-op.
+        registry.finish("logs-a", first.token);
+        assert!(registry.streams.lock().unwrap().is_empty());
     }
 }

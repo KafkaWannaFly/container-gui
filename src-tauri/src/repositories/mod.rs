@@ -97,6 +97,8 @@ pub trait IStreamRegistry: Send + Sync {
     /// Register `stream_id`. Re-registering an id cancels the previous task.
     fn register(&self, stream_id: String) -> StreamTicket;
     fn cancel(&self, stream_id: &str);
+    /// Cancel every in-flight stream (e.g. when the webview reloads and drops all JS channels).
+    fn cancel_all(&self);
     /// Drop the entry once the task ends, unless a newer task re-registered
     /// the same id in the meantime.
     fn finish(&self, stream_id: &str, token: u64);

@@ -82,10 +82,20 @@ pub fn run() {
             Ok(())
         })
         .on_page_load(|webview, payload| {
-            // A load that finished while hidden (autostart into tray, or a
-            // reload) still needs its webview suspended now that it is idle.
-            if matches!(payload.event(), tauri::webview::PageLoadEvent::Finished) {
-                services::infrastructure::tray::suspend_if_hidden(webview.app_handle());
+            match payload.event() {
+                tauri::webview::PageLoadEvent::Started => {
+                    // A page reload replaces all JS Channel callback tables without
+                    // unmounting React; cancel the previous page's log/exec streams so
+                    // they don't keep streaming into dead callback ids.
+                    if let Some(state) = webview.app_handle().try_state::<app::AppState>() {
+                        state.streams.cancel_all();
+                    }
+                }
+                tauri::webview::PageLoadEvent::Finished => {
+                    // A load that finished while hidden (autostart into tray, or a
+                    // reload) still needs its webview suspended now that it is idle.
+                    services::infrastructure::tray::suspend_if_hidden(webview.app_handle());
+                }
             }
         })
         .on_window_event(|window, event| match event {

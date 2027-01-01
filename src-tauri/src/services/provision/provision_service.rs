@@ -480,6 +480,9 @@ mod tests {
         fn cancel(&self, stream_id: &str) {
             self.inner.cancel(stream_id);
         }
+        fn cancel_all(&self) {
+            self.inner.cancel_all();
+        }
         fn finish(&self, stream_id: &str, token: u64) {
             self.finished.lock().unwrap().push(stream_id.to_string());
             self.inner.finish(stream_id, token);
