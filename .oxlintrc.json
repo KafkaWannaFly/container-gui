@@ -36,7 +36,8 @@
       "files": ["e2e/**"],
       "rules": {
         "react/rules-of-hooks": "off",
-        "eslint/no-await-in-loop": "off"
+        "eslint/no-await-in-loop": "off",
+        "eslint/no-empty-pattern": ["error", { "allowObjectPatternsAsParameters": true }]
       }
     }
   ],

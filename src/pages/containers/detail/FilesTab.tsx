@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ArrowUpOutlined, DownloadOutlined, ReloadOutlined } from "../../../components/icons";
 import { Mono, useSearch } from "../../../components/ui";
 import { usePageCommands } from "../../../hooks/usePageCommands";
@@ -44,10 +44,12 @@ export default function FilesTab({ ctr, onCopy, onOpenTab }: TabProps) {
   const shownPath = nav.open ?? nav.cwd;
 
   // Scroll back to the top when switching what's shown.
+  const prevShownPathRef = useRef<string | null>(null);
   useEffect(() => {
+    if (prevShownPathRef.current === shownPath) return;
+    prevShownPathRef.current = shownPath;
     bodyRef.current?.scrollTo(0, 0);
-    // oxlint-disable-next-line react/exhaustive-effect-dependencies -- `cwd` and `open` intentionally trigger scroll reset
-  }, [nav.cwd, nav.open, bodyRef]);
+  }, [shownPath, bodyRef]);
 
   const refresh = () => {
     void reloadDirs();

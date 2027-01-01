@@ -11,7 +11,6 @@ type TestFixtures = {
 
 export const test = base.extend<TestFixtures, WorkerFixtures>({
   cdpBrowser: [
-    // oxlint-disable-next-line no-empty-pattern
     async ({}, use) => {
       const browser = await chromium.connectOverCDP(CDP_URL);
       await use(browser);

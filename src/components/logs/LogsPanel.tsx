@@ -162,11 +162,10 @@ export function LogsPanel({
   const resolvedPrettyMode = prettyMode ?? "always";
 
   useEffect(() => {
-    if (!follow) return;
+    if (!follow || rows.length === 0) return;
     if (view === "split") {
       for (const handle of splitRefs.current.values()) handle?.scrollToIndex({ index: "LAST" });
     } else listRef.current?.scrollToIndex({ index: "LAST" });
-    // oxlint-disable-next-line react/exhaustive-effect-dependencies -- `rows` intentionally triggers auto-scroll on new lines
   }, [rows, follow, view]);
 
   const soloSource = (id: string) => {

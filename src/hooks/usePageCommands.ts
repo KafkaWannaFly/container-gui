@@ -10,6 +10,7 @@ export function usePageCommands(commands: PaletteCommand[]) {
   const registerPageCommands = useCommandPaletteStore((state) => state.registerPageCommands);
   const unregisterPageCommands = useCommandPaletteStore((state) => state.unregisterPageCommands);
   const latestRef = useRef(commands);
+  const registeredSigRef = useRef<string | null>(null);
   const sig = commands
     .map(
       (c) =>
@@ -17,20 +18,21 @@ export function usePageCommands(commands: PaletteCommand[]) {
     )
     .join("|");
 
+  // Callers pass inline arrays with fresh action/icon identities every render;
+  // re-register only when command metadata (sig) changes, while actions keep
+  // delegating to the latest render's closures through latestRef.
   useEffect(() => {
     latestRef.current = commands;
-  });
-
-  useEffect(() => {
+    if (registeredSigRef.current === sig) return;
+    registeredSigRef.current = sig;
     registerPageCommands(
       source,
-      latestRef.current.map((cmd, idx) => ({
+      commands.map((cmd, idx) => ({
         ...cmd,
         action: () => latestRef.current[idx]?.action(),
       })),
     );
-    // oxlint-disable-next-line react/exhaustive-effect-dependencies -- `sig` intentionally gates updates to command metadata changes
-  }, [sig, registerPageCommands, source]);
+  });
 
   useEffect(() => () => unregisterPageCommands(source), [unregisterPageCommands, source]);
 }

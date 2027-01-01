@@ -1,9 +1,9 @@
 import { useQuery } from "@tanstack/react-query";
-import { FitAddon } from "@xterm/addon-fit";
-import { Terminal } from "@xterm/xterm";
+import type { Terminal } from "@xterm/xterm";
 import { Button, Empty, Result, Select, Spin, Tooltip } from "antd";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { AppErrorBoundary } from "../../../components/boundaries";
+import { ExecTerminal } from "../../../components/ExecTerminal";
 import {
   CodeOutlined,
   CopyOutlined,
@@ -29,9 +29,7 @@ const shellLabel = (s: string) => s.split("/").pop() ?? s;
 function ExecTabInner({ ctr, onCopy }: TabProps) {
   const theme = useAppearanceStore((state) => getTheme(state.themeId));
   const termTheme = useMemo(() => buildTermTheme(theme.palette), [theme.palette]);
-  const termThemeRef = useRef(termTheme);
   const termFont = theme.fonts.mono;
-  const termFontRef = useRef(termFont);
   const id = ctr.Id;
   const running = !!ctr.State?.Running && !ctr.State.Paused;
   const [shell, setShell] = useState<string | null>(null);
@@ -40,9 +38,7 @@ function ExecTabInner({ ctr, onCopy }: TabProps) {
   const { cheatsheet: showSheet, setExec } = useExecPreferences();
   const search = useSearch();
   const [session, setSession] = useState(0);
-  const hostRef = useRef<HTMLDivElement>(null);
   const termRef = useRef<Terminal | null>(null);
-  const fitRef = useRef<FitAddon | null>(null);
   const execRef = useRef<ExecSession | null>(null);
 
   const probe = useQuery({
@@ -58,92 +54,6 @@ function ExecTabInner({ ctr, onCopy }: TabProps) {
   }, [ctr.Config?.User, probe.data?.users]);
   const activeShell = shell ?? shells[0] ?? null;
   const activeUser = user ?? users[0];
-
-  // One xterm per session; the exec is started with the terminal's size.
-  useEffect(() => {
-    const host = hostRef.current;
-    if (!host || !running || !activeShell) return;
-    const term = new Terminal({
-      theme: termThemeRef.current,
-      fontFamily: termFontRef.current,
-      fontSize: 12,
-      lineHeight: 1.25,
-      cursorBlink: true,
-      scrollback: 5000,
-    });
-    const fit = new FitAddon();
-    term.loadAddon(fit);
-    term.open(host);
-    fit.fit();
-    termRef.current = term;
-    fitRef.current = fit;
-
-    const exec = startExec(
-      id,
-      {
-        cmd: [activeShell, "-l"],
-        ...(activeUser !== undefined ? { user: activeUser } : {}),
-        tty: true,
-        cols: term.cols,
-        rows: term.rows,
-        // Level-1 setup: colour, a readable prompt, history that survives
-        // reconnects (kept in the container's /tmp).
-        env: ["COLORTERM=truecolor", "PS1=\\u@\\h:\\w\\$ ", "HISTFILE=/tmp/.cgui_history"],
-      },
-      (event) => {
-        if (event.kind === "output") term.write(event.data);
-        else {
-          term.write(
-            `\r\n\x1b[36m[session ended${event.code != null ? `, exit ${event.code}` : ""}${event.error ? `: ${event.error}` : ""}]\x1b[0m\r\n`,
-          );
-          setStatus("ended");
-        }
-      },
-    );
-    execRef.current = exec;
-    setStatus("attached");
-    const input = term.onData((data) => exec.write(data));
-    const resize = term.onResize(({ cols, rows }) => exec.resize(cols, rows));
-    const observer = new ResizeObserver(() => fit.fit());
-    observer.observe(host);
-    term.focus();
-
-    return () => {
-      observer.disconnect();
-      input.dispose();
-      resize.dispose();
-      exec.close();
-      term.dispose();
-      termRef.current = null;
-      fitRef.current = null;
-      execRef.current = null;
-    };
-    // oxlint-disable-next-line react/exhaustive-effect-dependencies -- `session` counter intentionally triggers reconnect
-  }, [id, running, activeShell, activeUser, session]);
-
-  useEffect(() => {
-    termThemeRef.current = termTheme;
-    if (termRef.current) {
-      termRef.current.options.theme = termTheme;
-    }
-  }, [termTheme]);
-
-  useEffect(() => {
-    termFontRef.current = termFont;
-    if (!termRef.current) return;
-    let cancelled = false;
-    const apply = () => {
-      if (cancelled || !termRef.current) return;
-      termRef.current.options.fontFamily = termFont;
-      fitRef.current?.fit();
-    };
-    apply();
-    // Re-measure once the newly selected theme's webfont finishes loading.
-    void document.fonts?.load(`12px ${termFont}`).then(apply, () => {});
-    return () => {
-      cancelled = true;
-    };
-  }, [termFont]);
 
   const disconnect = () => {
     execRef.current?.close();
@@ -286,7 +196,33 @@ function ExecTabInner({ ctr, onCopy }: TabProps) {
       </div>
 
       <div className={`exec-wrap${showSheet ? " with-sheet" : ""}`}>
-        <div className="term-host panel" ref={hostRef} />
+        {activeShell ? (
+          <ExecTerminal
+            key={`${id}:${activeShell}:${activeUser ?? ""}:${session}`}
+            enabled={running}
+            termTheme={termTheme}
+            termFont={termFont}
+            termRef={termRef}
+            execRef={execRef}
+            onStatusChange={setStatus}
+            connect={({ cols, rows }, onEvent) =>
+              startExec(
+                id,
+                {
+                  cmd: [activeShell, "-l"],
+                  ...(activeUser !== undefined ? { user: activeUser } : {}),
+                  tty: true,
+                  cols,
+                  rows,
+                  // Level-1 setup: colour, a readable prompt, history that survives
+                  // reconnects (kept in the container's /tmp).
+                  env: ["COLORTERM=truecolor", "PS1=\\u@\\h:\\w\\$ ", "HISTFILE=/tmp/.cgui_history"],
+                },
+                onEvent,
+              )
+            }
+          />
+        ) : null}
         {showSheet ? (
           <aside className="sheet panel">
             <SearchInput

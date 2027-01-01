@@ -1,8 +1,8 @@
-import { FitAddon } from "@xterm/addon-fit";
-import { Terminal } from "@xterm/xterm";
+import type { Terminal } from "@xterm/xterm";
 import { Alert, Button, Empty, Select, Tooltip } from "antd";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { AppErrorBoundary } from "../../../components/boundaries";
+import { ExecTerminal } from "../../../components/ExecTerminal";
 import {
   CopyOutlined,
   DisconnectOutlined,
@@ -78,9 +78,7 @@ const KUBE_CHEAT_SHEET: CheatGroup[] = [
 function ExecTabInner({ detail, cluster, onCopy, onOpenTab, initialContainer }: KubeDetailTabProps) {
   const theme = useAppearanceStore((state) => getTheme(state.themeId));
   const termTheme = useMemo(() => buildTermTheme(theme.palette), [theme.palette]);
-  const termThemeRef = useRef(termTheme);
   const termFont = theme.fonts.mono;
-  const termFontRef = useRef(termFont);
 
   const { cheatsheet: showSheet, setExec } = useExecPreferences();
   const search = useSearch();
@@ -88,9 +86,7 @@ function ExecTabInner({ detail, cluster, onCopy, onOpenTab, initialContainer }: 
   const [status, setStatus] = useState<"idle" | "attached" | "ended">("idle");
   const [session, setSession] = useState(0);
 
-  const hostRef = useRef<HTMLDivElement>(null);
   const termRef = useRef<Terminal | null>(null);
-  const fitRef = useRef<FitAddon | null>(null);
   const execRef = useRef<ExecSession | null>(null);
 
   const podInfo = useMemo(() => {
@@ -160,105 +156,6 @@ function ExecTabInner({ detail, cluster, onCopy, onOpenTab, initialContainer }: 
     canExec &&
     Boolean(activeContainer) &&
     (!podInfo.hasStatuses || podInfo.runningSet.has(activeContainer ?? ""));
-
-  // Open one xterm + exec session per (cluster, pod, container, shell, session).
-  useEffect(() => {
-    const host = hostRef.current;
-    if (!host || !containerRunning || !activeContainer) return;
-
-    const term = new Terminal({
-      theme: termThemeRef.current,
-      fontFamily: termFontRef.current,
-      fontSize: 12,
-      lineHeight: 1.25,
-      cursorBlink: true,
-      scrollback: 5000,
-    });
-    const fit = new FitAddon();
-    term.loadAddon(fit);
-    term.open(host);
-    fit.fit();
-    termRef.current = term;
-    fitRef.current = fit;
-
-    const exec = startKubeExec(
-      {
-        endpoint: cluster.endpoint,
-        context: cluster.context,
-        distro: cluster.distro,
-        namespace,
-        pod: podName,
-        container: activeContainer,
-        command: [shell],
-        cols: term.cols,
-        rows: term.rows,
-      },
-      (event) => {
-        if (event.kind === "output") {
-          term.write(event.data);
-        } else {
-          term.write(
-            `\r\n\x1b[36m[session ended${event.code != null ? `, exit ${event.code}` : ""}${event.error ? `: ${event.error}` : ""}]\x1b[0m\r\n`,
-          );
-          setStatus("ended");
-        }
-      },
-    );
-
-    execRef.current = exec;
-    setStatus("attached");
-    const input = term.onData((data) => exec.write(data));
-    const resize = term.onResize(({ cols, rows }) => exec.resize(cols, rows));
-    const observer = new ResizeObserver(() => fit.fit());
-    observer.observe(host);
-    term.focus();
-
-    return () => {
-      observer.disconnect();
-      input.dispose();
-      resize.dispose();
-      exec.close();
-      term.dispose();
-      termRef.current = null;
-      fitRef.current = null;
-      execRef.current = null;
-    };
-  }, [
-    activeContainer,
-    cluster.context,
-    cluster.distro,
-    cluster.endpoint,
-    containerRunning,
-    namespace,
-    podName,
-    shell,
-    // oxlint-disable-next-line react/exhaustive-effect-dependencies -- `session` counter intentionally triggers reconnect
-    session,
-  ]);
-
-  useEffect(() => {
-    termThemeRef.current = termTheme;
-    if (termRef.current) {
-      termRef.current.options.theme = termTheme;
-    }
-  }, [termTheme]);
-
-  useEffect(() => {
-    termFontRef.current = termFont;
-    if (!termRef.current) return;
-    let cancelled = false;
-    const apply = () => {
-      if (cancelled || !termRef.current) return;
-      termRef.current.options.fontFamily = termFont;
-      fitRef.current?.fit();
-    };
-    apply();
-    // Re-measure once the newly selected theme's webfont finishes loading.
-    void document.fonts?.load(`12px ${termFont}`).then(apply, () => {});
-    return () => {
-      cancelled = true;
-    };
-  }, [termFont]);
 
   const disconnect = () => {
     execRef.current?.close();
@@ -470,7 +367,33 @@ function ExecTabInner({ detail, cluster, onCopy, onOpenTab, initialContainer }: 
       ) : null}
 
       <div className={`exec-wrap${showSheet ? " with-sheet" : ""}`}>
-        <div className="term-host panel" ref={hostRef} />
+        {activeContainer ? (
+          <ExecTerminal
+            key={`${cluster.endpoint}:${cluster.context}:${cluster.distro ?? ""}:${namespace}:${podName}:${activeContainer}:${shell}:${session}`}
+            enabled={containerRunning}
+            termTheme={termTheme}
+            termFont={termFont}
+            termRef={termRef}
+            execRef={execRef}
+            onStatusChange={setStatus}
+            connect={({ cols, rows }, onEvent) =>
+              startKubeExec(
+                {
+                  endpoint: cluster.endpoint,
+                  context: cluster.context,
+                  distro: cluster.distro,
+                  namespace,
+                  pod: podName,
+                  container: activeContainer,
+                  command: [shell],
+                  cols,
+                  rows,
+                },
+                onEvent,
+              )
+            }
+          />
+        ) : null}
         {showSheet ? (
           <aside className="sheet panel">
             <SearchInput

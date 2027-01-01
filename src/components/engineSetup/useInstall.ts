@@ -46,8 +46,13 @@ export function useInstall() {
 
   useUnmount(() => disposeRef.current?.());
   useEffect(() => {
-    if (consoleRef.current) consoleRef.current.scrollTop = consoleRef.current.scrollHeight;
-    // oxlint-disable-next-line react/exhaustive-effect-dependencies -- `lines` and `download` intentionally trigger console auto-scroll
+    const el = consoleRef.current;
+    if (!el) return;
+    if (lines.length === 0 && download == null) {
+      el.scrollTop = 0;
+      return;
+    }
+    el.scrollTop = el.scrollHeight;
   }, [lines, download]);
 
   const stop = () => {

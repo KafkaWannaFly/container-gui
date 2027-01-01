@@ -14,24 +14,24 @@ import type { FsEntry } from "../../../../types/docker";
 import { ancestors, classify, isSensitive, parentOf, resolveLink } from "../fsPath";
 import { changedDirsFrom, type DirState, MAX_PAGE, type Opened, PAGE } from "./model";
 
+const MAX_SYMLINK_HOPS = 8;
+
 /** Read a path, following up to 8 symlinks; stops early at kernel paths. */
-export async function readResolved(id: string, start: string): Promise<Opened> {
-  const chain: string[] = [];
-  let path = start;
-  for (let hop = 0; hop < 8; hop += 1) {
+export function readResolved(id: string, start: string): Promise<Opened> {
+  // Each hop depends on the previous link's target, so resolve sequentially.
+  async function hop(path: string, chain: string[], remaining: number): Promise<Opened> {
+    if (remaining === 0) throw new Error(`Too many symlinks starting at ${start}`);
     const special = classify(path);
     if (special) return { kind: "special", special, path, chain };
-    // oxlint-disable-next-line eslint/no-await-in-loop -- sequential symlink hop resolution
     const file = await readContainerFile(id, path);
     if (file.kind === "link" && file.linkTarget) {
-      chain.push(path);
-      path = resolveLink(path, file.linkTarget);
-      continue;
+      return hop(resolveLink(path, file.linkTarget), [...chain, path], remaining - 1);
     }
     if (file.kind === "dir") return { kind: "dir", path, chain };
     return { kind: "content", file, path, chain };
   }
-  throw new Error(`Too many symlinks starting at ${start}`);
+
+  return hop(start, [], MAX_SYMLINK_HOPS);
 }
 
 /** Track an element's height for antd's virtual Tree/Table, which need a number. */

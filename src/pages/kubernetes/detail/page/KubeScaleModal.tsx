@@ -32,11 +32,11 @@ export function KubeScaleModal({
       okButtonProps={{ disabled: scaleValue == null }}
       confirmLoading={confirmLoading}
       onCancel={onClose}
-      // oxlint-disable-next-line typescript/no-misused-promises -- antd awaits the promise for its loading state
-      onOk={async () => {
+      onOk={() => {
         if (scaleValue == null) return;
-        const ok = await runAction({ kind: "scale", replicas: scaleValue });
-        if (ok) onClose();
+        void runAction({ kind: "scale", replicas: scaleValue }).then((ok) => {
+          if (ok) onClose();
+        });
       }}
     >
       <p className="muted" style={{ marginTop: 0 }}>

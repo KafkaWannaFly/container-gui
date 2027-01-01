@@ -161,10 +161,8 @@ function openStream<T>(
   onError?: (err: Error) => void,
   streamId: string = crypto.randomUUID(),
 ): () => void {
-  const channel = new Channel();
   let active = true;
-  // oxlint-disable-next-line unicorn/prefer-add-event-listener -- Tauri Channel only exposes onmessage
-  channel.onmessage = (raw) => {
+  const channel = new Channel((raw) => {
     recordChannelMessage(cmd, raw);
     if (!active) return;
     const parsed = schema.safeParse(raw);
@@ -184,7 +182,7 @@ function openStream<T>(
         onError?.(new Error(`Malformed ${kind} event from ${cmd}`));
       }
     }
-  };
+  });
   timedInvoke(cmd, { ...args, streamId, [channelArg]: channel }, { stream: true }).catch((err) => {
     if (active) onError?.(toError(err));
   });
@@ -273,15 +271,13 @@ export function pullImage(
   onProgress: (progress: ImagePullProgress) => void,
   onEnd?: (error?: Error) => void,
 ): () => void {
-  const channel = new Channel();
   let active = true;
-  // oxlint-disable-next-line unicorn/prefer-add-event-listener -- Tauri Channel only exposes onmessage
-  channel.onmessage = (raw) => {
+  const channel = new Channel((raw) => {
     recordChannelMessage("pull_image", raw);
     if (!active) return;
     const parsed = ImagePullProgressSchema.safeParse(raw);
     if (parsed.success) onProgress(parsed.data);
-  };
+  });
   timedInvoke("pull_image", { imageName, onProgress: channel }, { stream: true }).then(
     () => {
       if (active) onEnd?.();
