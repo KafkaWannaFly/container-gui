@@ -66,7 +66,7 @@ export { expect };
  */
 export async function navigateToSection(
   page: Page,
-  section: "Containers" | "Images" | "Volumes" | "Kubernetes" | "Settings",
+  section: "Containers" | "Logs" | "Images" | "Volumes" | "Kubernetes" | "Settings",
 ): Promise<void> {
   await page.locator("aside.side").getByRole("link", { name: section, exact: true }).click();
 }
