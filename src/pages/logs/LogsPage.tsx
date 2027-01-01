@@ -23,7 +23,6 @@ import { usePageCommands } from "../../hooks/usePageCommands";
 import { useSaveFile } from "../../hooks/useSaveFile";
 import { queryKeys } from "../../lib/queryClient";
 import { getDockerStatus, getKubeSnapshot, listContainers, saveTextToFile } from "../../services/tauriApi";
-import { useKubernetesStore } from "../../stores/kubernetesStore";
 import { useLogsFilterStore } from "../../stores/logsFilterStore";
 import { useLogsPreferences } from "../../stores/preferencesStore";
 import {
@@ -146,8 +145,6 @@ function UnifiedLogsWorkspace({
   );
 
   const kubeId = cluster?.id ?? "";
-  const preferredNamespaces = useKubernetesStore((s) => s.namespaces[kubeId]);
-  const kubePrefNamespaces = useMemo(() => preferredNamespaces ?? [], [preferredNamespaces]);
 
   const snapshotQuery = useQuery({
     queryKey: queryKeys.kubeSnapshot(kubeId, null),
@@ -169,10 +166,7 @@ function UnifiedLogsWorkspace({
 
   const catalog = useMemo(() => buildUnifiedCatalog(containers, kubeSnapshot), [containers, kubeSnapshot]);
 
-  const defaultHidden = useMemo(
-    () => defaultHiddenIds(catalog, kubePrefNamespaces),
-    [catalog, kubePrefNamespaces],
-  );
+  const defaultHidden = useMemo(() => defaultHiddenIds(catalog, maxStreams), [catalog, maxStreams]);
   const defaultSelectedIds = useMemo(() => {
     const hidden = new Set(defaultHidden);
     return catalog.filter((s) => !hidden.has(s.id)).map((s) => s.id);

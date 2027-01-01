@@ -180,8 +180,17 @@ describe("LogsPage (unified Docker + Kubernetes logs)", () => {
     const ipc = setupUnifiedIpc();
     await renderWithProviders(<LogsPage />, { initialEntries: ["/logs"] });
 
-    // Defaults: Compose project `shop` (2 containers) and K8s namespace `shop` (2 pod targets, 1 stream).
-    await waitForStreams(ipc.dockerStreams, 2);
+    // Default selection is Docker only (all 3 Docker containers, no K8s streams).
+    await waitForStreams(ipc.dockerStreams, 3);
+    await expect
+      .element(page.getByRole("button", { name: "Log sources shown" }))
+      .toHaveTextContent("Sources 3/6");
+    expect(ipc.kubeStreams).toHaveLength(0);
+
+    // Enable the K8s namespace `shop` (2 pod targets, one stream) so both runtimes merge.
+    await page.getByRole("button", { name: "Log sources shown" }).click();
+    await expect.element(page.getByRole("checkbox", { name: "Toggle Namespace shop" })).toBeVisible();
+    await page.getByRole("checkbox", { name: "Toggle Namespace shop" }).click();
     await waitForStreams(ipc.kubeStreams, 1);
     expect(ipc.kubeStreams[0]?.args.request).toMatchObject({ namespace: "shop" });
 
@@ -210,8 +219,7 @@ describe("LogsPage (unified Docker + Kubernetes logs)", () => {
     expect(document.querySelectorAll(".g-kind-docker").length).toBeGreaterThanOrEqual(1);
     expect(document.querySelectorAll(".g-kind-k8s").length).toBeGreaterThanOrEqual(1);
 
-    // Toggle off the whole K8s namespace from the grouped picker.
-    await page.getByRole("button", { name: "Log sources shown" }).click();
+    // Toggle off the whole K8s namespace (picker is still open).
     await expect.element(page.getByRole("checkbox", { name: "Toggle Namespace shop" })).toBeVisible();
     await page.getByRole("checkbox", { name: "Toggle Namespace shop" }).click();
 
@@ -226,8 +234,11 @@ describe("LogsPage (unified Docker + Kubernetes logs)", () => {
   it("opens a newly checked source without restarting existing streams, and supports search in the picker", async () => {
     const ipc = setupUnifiedIpc();
     await renderWithProviders(<LogsPage />, { initialEntries: ["/logs"] });
-    await waitForStreams(ipc.dockerStreams, 2);
-    await waitForStreams(ipc.kubeStreams, 1);
+    await waitForStreams(ipc.dockerStreams, 3);
+    await expect
+      .element(page.getByRole("button", { name: "Log sources shown" }))
+      .toHaveTextContent("Sources 3/6");
+    expect(ipc.kubeStreams).toHaveLength(0);
     const originalStreamIds = ipc.dockerStreams.map((s) => s.streamId).toSorted();
 
     await page.getByRole("button", { name: "Log sources shown" }).click();
@@ -238,12 +249,11 @@ describe("LogsPage (unified Docker + Kubernetes logs)", () => {
     await expect.element(page.getByRole("button", { name: /Select 1 matches/ })).toBeVisible();
     await page.getByRole("button", { name: /Select 1 matches/ }).click();
 
-    // K8s namespaces `shop` and `observability` each have their own stream: a second stream opens,
-    // and Docker streams are left completely untouched.
-    await waitForStreams(ipc.kubeStreams, 2);
-    expect(
-      ipc.kubeStreams.map((s) => (s.args.request as { namespace: string }).namespace).toSorted(),
-    ).toEqual(["observability", "shop"]);
+    // A K8s stream for namespace `observability` opens alongside Docker, and Docker streams stay untouched.
+    await waitForStreams(ipc.kubeStreams, 1);
+    expect(ipc.kubeStreams.map((s) => (s.args.request as { namespace: string }).namespace)).toEqual([
+      "observability",
+    ]);
     expect(ipc.stopped).toEqual([]);
     expect(ipc.dockerStreams.map((s) => s.streamId).toSorted()).toEqual(originalStreamIds);
 
@@ -259,14 +269,14 @@ describe("LogsPage (unified Docker + Kubernetes logs)", () => {
     await renderWithProviders(<LogsPage />, { initialEntries: ["/logs"] });
     await expect
       .element(page.getByRole("button", { name: "Log sources shown" }))
-      .toHaveTextContent("Sources 4/6");
+      .toHaveTextContent("Sources 3/6");
 
-    // Toggle off the K8s namespace group so only 2 Docker sources remain selected.
+    // Add the K8s namespace group on top of the Docker-only default (3 + 2 = 5 selected).
     await page.getByRole("button", { name: "Log sources shown" }).click();
     await page.getByRole("checkbox", { name: "Toggle Namespace shop" }).click();
     await expect
       .element(page.getByRole("button", { name: "Log sources shown" }))
-      .toHaveTextContent("Sources 2/6");
+      .toHaveTextContent("Sources 5/6");
 
     // Type a search query using the native input setter so React receives input.
     const searchInput = document.querySelector<HTMLInputElement>(".card input");
@@ -283,7 +293,7 @@ describe("LogsPage (unified Docker + Kubernetes logs)", () => {
 
     await expect
       .element(page.getByRole("button", { name: "Log sources shown" }))
-      .toHaveTextContent("Sources 2/6");
+      .toHaveTextContent("Sources 5/6");
     await expect.poll(() => document.querySelector<HTMLInputElement>(".card input")?.value).toBe("worker");
   });
 });

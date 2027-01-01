@@ -131,16 +131,33 @@ describe("unified log model", () => {
     expect(new Set(apps.map((s) => s.label)).size).toBe(2);
   });
 
-  it("picks running defaults from the first Compose project and one non-system namespace", () => {
+  it("defaults to Docker only sources, clamping to the first N when over the stream limit", () => {
     const { containers, snapshot } = sampleInputs();
     const catalog = buildUnifiedCatalog(containers, snapshot);
-    const hidden = defaultHiddenIds(catalog, ["shop"]);
-    const hiddenSet = new Set(hidden);
 
-    // shop project has 2 running (api, worker); shop namespace has 3 running pod containers.
-    expect(countEnabledSources(catalog, hiddenSet)).toBe(5);
-    expect(hiddenSet.has("docker:c3")).toBe(true); // standalone stays unselected by default
-    expect(catalog.filter((s) => !hiddenSet.has(s.id)).every((s) => s.running)).toBe(true);
+    // Default limit (30): all 4 Docker sources selected, every K8s source hidden.
+    const allDockerHidden = new Set(defaultHiddenIds(catalog));
+    const selectedDefault = catalog.filter((s) => !allDockerHidden.has(s.id));
+    expect(selectedDefault).toHaveLength(4);
+    expect(selectedDefault.every((s) => s.kind === "docker")).toBe(true);
+
+    // Limit 2: only the first 2 Docker sources in catalog order are selected.
+    const firstTwo = catalog
+      .filter((s) => s.kind === "docker")
+      .slice(0, 2)
+      .map((s) => s.id);
+    const cappedHidden = new Set(defaultHiddenIds(catalog, 2));
+    expect(catalog.filter((s) => !cappedHidden.has(s.id)).map((s) => s.id)).toEqual(firstTwo);
+
+    // No limit (null): all Docker sources still selected, never K8s.
+    const unlimitedHidden = new Set(defaultHiddenIds(catalog, null));
+    expect(countEnabledSources(catalog, unlimitedHidden)).toBe(4);
+
+    // No Docker sources on the engine: falls back to running sources up to the limit.
+    const k8sOnly = catalog.filter((s) => s.kind === "k8s");
+    const k8sOnlySelected = k8sOnly.filter((s) => !new Set(defaultHiddenIds(k8sOnly, 2)).has(s.id));
+    expect(k8sOnlySelected.length).toBeLessThanOrEqual(2);
+    expect(k8sOnlySelected.every((s) => s.kind === "k8s")).toBe(true);
   });
 
   it("groups by Project/Namespace without collapsing same-named Compose project and namespace", () => {

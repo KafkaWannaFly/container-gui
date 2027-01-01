@@ -4,11 +4,8 @@ import type { ContainerSummary } from "../../types/docker";
 import type { KubePodLogTarget, KubeSnapshot } from "../../types/kubernetes";
 import { stateColor as kubeStateColor, workloadOfPod } from "../kubernetes/model";
 
-/** Soft cap on simultaneously open log targets (Docker channels + K8s pod/container streams). */
+/** Default soft cap on simultaneously open log targets (configurable in Settings). */
 export const MAX_STREAM_BUDGET = 30;
-/** Initial default selection tries to stay around this many targets. */
-const INITIAL_SELECTION_TARGET = 12;
-const MAX_PER_DEFAULT_SCOPE = 8;
 
 export const MAX_LINES = 20_000;
 export const DROP_CHUNK = 2_000;
@@ -110,10 +107,6 @@ export function k8sSourceId(namespace: string, pod: string, container: string): 
 
 function dockerDisplayName(ctr: ContainerSummary): string {
   return (ctr.names[0] ?? ctr.id.slice(0, 12)).replace(/^\//, "");
-}
-
-function isSystemNamespace(name: string): boolean {
-  return name.startsWith("kube-");
 }
 
 /** Combines Docker container summaries and a Kubernetes snapshot into one flat source catalog. */
@@ -259,50 +252,31 @@ export function countEnabledSources(
   return sources.reduce((n, s) => n + (hidden.has(s.id) ? 0 : 1), 0);
 }
 
-/** Default hidden IDs: stream the first Compose project and one user/non-system namespace. */
+/**
+ * Default hidden IDs: Docker sources only (matching the Docker only preset). When more Docker
+ * sources exist than the stream limit, the first N in catalog order are chosen. Falls back to
+ * running sources (capped at 12 under No limit) when there are no Docker containers.
+ */
 export function defaultHiddenIds(
   sources: readonly UnifiedLogSource[],
-  preferredNamespaces: readonly string[] = [],
+  maxStreams: number | null = MAX_STREAM_BUDGET,
 ): string[] {
-  const selected = new Set<string>();
-  const dockerRunning = sources.filter((s) => s.kind === "docker" && s.running);
-  const firstProject = dockerRunning.find((s) => s.scopeKind === "compose")?.scopeName;
-  if (firstProject) {
-    for (const s of dockerRunning
-      .filter((d) => d.scopeName === firstProject)
-      .slice(0, MAX_PER_DEFAULT_SCOPE)) {
-      selected.add(s.id);
-    }
-  } else {
-    for (const s of dockerRunning.slice(0, MAX_PER_DEFAULT_SCOPE)) selected.add(s.id);
+  const dockerSources = sources.filter((s) => s.kind === "docker");
+  const limit = maxStreams !== null && maxStreams >= 1 ? maxStreams : null;
+
+  if (dockerSources.length > 0) {
+    return hiddenFromSelected(
+      sources,
+      dockerSources.slice(0, limit ?? dockerSources.length).map((s) => s.id),
+    );
   }
 
-  const k8sRunning = sources.filter((s) => s.kind === "k8s" && s.running);
-  const namespaces = [...new Set(k8sRunning.map((s) => s.namespace ?? ""))].filter(Boolean);
-  const preferred = new Set(preferredNamespaces.filter((n) => n !== "__all" && namespaces.includes(n)));
-  const sortedNamespaces = [...namespaces].toSorted((a, b) => {
-    const aPref = preferred.has(a) ? 0 : isSystemNamespace(a) ? 2 : 1;
-    const bPref = preferred.has(b) ? 0 : isSystemNamespace(b) ? 2 : 1;
-    if (aPref !== bPref) return aPref - bPref;
-    if (a === "default") return -1;
-    if (b === "default") return 1;
-    return a.localeCompare(b);
-  });
-  const k8sNamespace = sortedNamespaces[0];
-  if (k8sNamespace) {
-    for (const s of k8sRunning.filter((k) => k.namespace === k8sNamespace).slice(0, MAX_PER_DEFAULT_SCOPE)) {
-      selected.add(s.id);
-    }
-  }
-
-  if (selected.size === 0 && sources.length > 0) {
-    // Fallback when the preferred project/namespace have nothing running.
-    const running = sources.filter((s) => s.running);
-    const fallback = running.length > 0 ? running : [...sources];
-    for (const s of fallback.slice(0, INITIAL_SELECTION_TARGET)) selected.add(s.id);
-  }
-  const capped = [...selected].slice(0, MAX_STREAM_BUDGET);
-  return hiddenFromSelected(sources, capped);
+  const running = sources.filter((s) => s.running);
+  const fallback = running.length > 0 ? running : sources;
+  return hiddenFromSelected(
+    sources,
+    fallback.slice(0, limit ?? 12).map((s) => s.id),
+  );
 }
 
 /** Groups the picker tree by Compose project / K8s Namespace (plus Ungrouped Docker), narrowed by `query`. */
