@@ -126,9 +126,9 @@ describe("unified log model", () => {
     });
     expect(sidecar?.label).toContain("envoy");
 
-    // Workload label for scaled pods keeps the pod hash suffix + container so they stay distinct.
+    // Compact labels for scaled pods keep the pod hash suffix so replicas stay distinct.
     const apps = catalog.filter((s) => s.workload === "checkout" && s.container === "app");
-    expect(new Set(apps.map((s) => s.workloadLabel)).size).toBe(2);
+    expect(new Set(apps.map((s) => s.label)).size).toBe(2);
   });
 
   it("picks running defaults from the first Compose project and one non-system namespace", () => {
@@ -146,34 +146,25 @@ describe("unified log model", () => {
   it("groups by Project/Namespace without collapsing same-named Compose project and namespace", () => {
     const { containers, snapshot } = sampleInputs();
     const catalog = buildUnifiedCatalog(containers, snapshot);
-    const model = buildSourcePickerModel(catalog, "scope", "");
+    const model = buildSourcePickerModel(catalog, "");
 
     const titles = model.groups.map((g) => `${g.title}:${g.chip}`);
     expect(titles).toContain("shop:Compose");
     expect(titles).toContain("shop:Namespace");
     expect(titles).toContain("Standalone:Ungrouped");
     expect(model.expandableKeys).toHaveLength(model.groups.length);
-
-    const workloadModel = buildSourcePickerModel(catalog, "workload", "");
-    const checkoutGroup = workloadModel.groups.find((g) => g.title === "checkout" && g.kind === "k8s");
-    expect(checkoutGroup?.chip).toBe("Deployment");
-    expect(checkoutGroup?.members).toHaveLength(3); // 2 app replicas + envoy sidecar
-
-    const flat = buildSourcePickerModel(catalog, "flat", "");
-    expect(flat.groups).toHaveLength(0);
-    expect(flat.flatSources).toHaveLength(catalog.length);
   });
 
   it("filters picker sources by namespace, project or container and keeps group self-matches whole", () => {
     const { containers, snapshot } = sampleInputs();
     const catalog = buildUnifiedCatalog(containers, snapshot);
 
-    const byContainer = buildSourcePickerModel(catalog, "scope", "envoy");
+    const byContainer = buildSourcePickerModel(catalog, "envoy");
     expect(byContainer.groups).toHaveLength(1);
     expect(byContainer.visibleMembers).toHaveLength(1);
     expect(byContainer.visibleMembers[0]?.container).toBe("envoy");
 
-    const byGroupTitle = buildSourcePickerModel(catalog, "scope", "infra");
+    const byGroupTitle = buildSourcePickerModel(catalog, "infra");
     const infra = byGroupTitle.groups.find((g) => g.title === "infra");
     expect(infra?.members).toHaveLength(1); // group self-match includes all its members
   });

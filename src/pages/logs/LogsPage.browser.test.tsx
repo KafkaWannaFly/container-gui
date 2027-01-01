@@ -244,10 +244,10 @@ describe("LogsPage (unified Docker + Kubernetes logs)", () => {
     expect(ipc.stopped).toEqual([]);
     expect(ipc.dockerStreams.map((s) => s.streamId).toSorted()).toEqual(originalStreamIds);
 
-    // Group by Workload shows controller names and chips (Standalone containers get Container chip).
+    // Picker sticks to Project/Namespace groups with no group-by switcher.
     await page.getByRole("textbox", { name: "Filter log sources" }).clear();
-    await page.getByText("Workload", { exact: true }).click();
-    await expect.element(page.getByText("Service", { exact: true }).first()).toBeVisible();
-    await expect.element(page.getByText("Deployment", { exact: true }).first()).toBeVisible();
+    expect(document.querySelector(".lg-picker-panel .ant-segmented")).toBeNull();
+    await expect.element(page.getByText("Compose", { exact: true }).first()).toBeVisible();
+    await expect.element(page.getByText("Namespace", { exact: true }).first()).toBeVisible();
   });
 });

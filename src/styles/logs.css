@@ -385,15 +385,6 @@
   gap: 8px;
 }
 
-.lg-picker-panel .ant-segmented-item {
-  flex: 1;
-  min-width: 0;
-}
-
-.lg-picker-panel .ant-segmented-item:first-child {
-  flex: 1.5;
-}
-
 .lg-picker-alert {
   padding: 6px 8px;
   font-size: var(--text-xs);

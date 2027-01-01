@@ -1,10 +1,9 @@
-import { Alert, Button, Checkbox, Input, Popover, Segmented, Tag } from "antd";
+import { Alert, Button, Checkbox, Input, Popover, Tag } from "antd";
 import { Fragment, useMemo, useRef, useState } from "react";
 import { DownOutlined, RightOutlined, SearchOutlined } from "../../components/icons";
 import {
   buildSourcePickerModel,
   defaultCollapsedGroups,
-  type GroupByMode,
   MAX_STREAM_BUDGET,
   toggleMemberIds,
   type UnifiedLogSource,
@@ -18,12 +17,6 @@ interface SourceScopePickerProps {
   onApplyHidden: (nextHidden: string[]) => void;
 }
 
-const GROUP_OPTIONS = [
-  { label: "Project / Namespace", value: "scope" },
-  { label: "Workload", value: "workload" },
-  { label: "Flat", value: "flat" },
-];
-
 export function SourceScopePicker({
   sources,
   hiddenSources,
@@ -32,13 +25,12 @@ export function SourceScopePicker({
   onApplyHidden,
 }: SourceScopePickerProps) {
   const [open, setOpen] = useState(false);
-  const [groupBy, setGroupBy] = useState<GroupByMode>("scope");
   const [query, setQuery] = useState("");
   const [collapsed, setCollapsed] = useState<Set<string>>(new Set());
   const initializedRef = useRef(false);
 
   const hiddenSet = useMemo(() => new Set(hiddenSources), [hiddenSources]);
-  const model = useMemo(() => buildSourcePickerModel(sources, groupBy, query), [sources, groupBy, query]);
+  const model = useMemo(() => buildSourcePickerModel(sources, query), [sources, query]);
   const searching = Boolean(model.query);
 
   const applyMemberToggle = (memberIds: string[]) => {
@@ -54,15 +46,9 @@ export function SourceScopePicker({
   const handleOpenChange = (nextOpen: boolean) => {
     if (nextOpen && !initializedRef.current) {
       initializedRef.current = true;
-      setCollapsed(defaultCollapsedGroups(sources, hiddenSet, "scope"));
+      setCollapsed(defaultCollapsedGroups(sources, hiddenSet));
     }
     setOpen(nextOpen);
-  };
-
-  const handleGroupByChange = (value: string) => {
-    const next = value as GroupByMode;
-    setGroupBy(next);
-    if (next !== "flat") setCollapsed(defaultCollapsedGroups(sources, hiddenSet, next));
   };
 
   const isExpanded = (key: string) => searching || !collapsed.has(key);
@@ -98,49 +84,26 @@ export function SourceScopePicker({
     k8sIds.every((id) => !hiddenSet.has(id)) &&
     dockerIds.every((id) => hiddenSet.has(id));
 
-  const renderLeaf = (src: UnifiedLogSource, flat: boolean) => {
-    const label = model.mode === "workload" ? src.workloadLabel : src.label;
-    const sub = flat
-      ? src.kind === "docker"
-        ? src.scopeKind === "compose"
-          ? `compose:${src.scopeName}`
-          : "standalone"
-        : `ns:${src.namespace}`
-      : model.mode === "workload"
-        ? src.kind === "docker"
-          ? src.pickerSub
-          : (src.namespace ?? "")
-        : src.pickerSub;
-    return (
-      <div key={src.id} className="lg-tree-row" style={{ paddingLeft: flat ? 28 : 16 }}>
-        <Checkbox
-          {...checkboxState([src.id])}
-          onChange={() => applyMemberToggle([src.id])}
-          aria-label={`Show logs from ${src.origin}`}
-        />
-        <button
-          type="button"
-          className="lg-tree-main"
-          style={{ fontWeight: 400, color: "var(--mist)" }}
-          title={`${src.origin} · ${src.state ?? ""}`}
-          onClick={() => applyMemberToggle([src.id])}
-        >
-          {flat ? (
-            <span
-              className={`g-kind-badge ${src.kind === "k8s" ? "g-kind-k8s" : "g-kind-docker"}`}
-              aria-hidden="true"
-            >
-              {src.kind === "k8s" ? "K" : "D"}
-            </span>
-          ) : (
-            <span className="lg-kind-dot" style={{ background: src.color }} />
-          )}
-          <span className="truncate">{label}</span>
-          <span className="lg-tree-sub">{sub}</span>
-        </button>
-      </div>
-    );
-  };
+  const renderLeaf = (src: UnifiedLogSource) => (
+    <div key={src.id} className="lg-tree-row" style={{ paddingLeft: 16 }}>
+      <Checkbox
+        {...checkboxState([src.id])}
+        onChange={() => applyMemberToggle([src.id])}
+        aria-label={`Show logs from ${src.origin}`}
+      />
+      <button
+        type="button"
+        className="lg-tree-main"
+        style={{ fontWeight: 400, color: "var(--mist)" }}
+        title={`${src.origin} · ${src.state ?? ""}`}
+        onClick={() => applyMemberToggle([src.id])}
+      >
+        <span className="lg-kind-dot" style={{ background: src.color }} />
+        <span className="truncate">{src.label}</span>
+        <span className="lg-tree-sub">{src.pickerSub}</span>
+      </button>
+    </div>
+  );
 
   const content = (
     <div className="lg-picker-panel">
@@ -152,14 +115,6 @@ export function SourceScopePicker({
         placeholder="Filter containers, pods, scopes…"
         prefix={<SearchOutlined style={{ color: "var(--ash)" }} />}
         aria-label="Filter log sources"
-      />
-      <Segmented
-        size="small"
-        block
-        value={groupBy}
-        onChange={handleGroupByChange}
-        options={GROUP_OPTIONS}
-        aria-label="Group log sources by"
       />
       <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: 4 }}>
         <Button size="small" type={allOn ? "primary" : "default"} onClick={() => applyPreset("all")}>
@@ -178,15 +133,7 @@ export function SourceScopePicker({
       ) : null}
 
       <div className="lg-picker-tree">
-        {model.mode === "flat" ? (
-          model.flatSources.length > 0 ? (
-            model.flatSources.map((src) => renderLeaf(src, true))
-          ) : (
-            <span className="dim" style={{ padding: 16, textAlign: "center", fontSize: 12 }}>
-              No sources match “{query}”.
-            </span>
-          )
-        ) : model.groups.length > 0 ? (
+        {model.groups.length > 0 ? (
           model.groups.map((group, idx) => {
             const expanded = isExpanded(group.key);
             const memberIds = group.members.map((m) => m.id);
@@ -250,7 +197,7 @@ export function SourceScopePicker({
                   </button>
                 </div>
                 {expanded ? (
-                  <div className="lg-tree-children">{group.members.map((m) => renderLeaf(m, false))}</div>
+                  <div className="lg-tree-children">{group.members.map((m) => renderLeaf(m))}</div>
                 ) : null}
               </Fragment>
             );

@@ -23,7 +23,6 @@ export const TAIL_OPTIONS = [
 
 export type UnifiedKind = "docker" | "k8s";
 export type ScopeKind = "compose" | "standalone" | "namespace";
-export type GroupByMode = "scope" | "workload" | "flat";
 
 export interface UnifiedLogSource extends LogSource {
   kind: UnifiedKind;
@@ -32,7 +31,6 @@ export interface UnifiedLogSource extends LogSource {
   scopeName: string;
   workload: string;
   workloadKind: string;
-  workloadLabel: string;
   origin: string;
   exportTag: string;
   pickerSub: string;
@@ -55,10 +53,8 @@ export interface SourcePickerGroup {
 }
 
 export interface SourcePickerModel {
-  mode: GroupByMode;
   query: string;
   groups: SourcePickerGroup[];
-  flatSources: UnifiedLogSource[];
   expandableKeys: string[];
   visibleMembers: UnifiedLogSource[];
 }
@@ -116,12 +112,6 @@ function dockerDisplayName(ctr: ContainerSummary): string {
   return (ctr.names[0] ?? ctr.id.slice(0, 12)).replace(/^\//, "");
 }
 
-function k8sWorkloadLeafLabel(pod: string, container: string): string {
-  const last = pod.split("-").pop() ?? pod;
-  const podPart = last.length <= 5 && /[a-z]/.test(last) ? last : pod;
-  return `${podPart}/${container}`;
-}
-
 function isSystemNamespace(name: string): boolean {
   return name.startsWith("kube-");
 }
@@ -156,7 +146,6 @@ export function buildUnifiedCatalog(
       scopeName: project ?? "Standalone",
       workload: service,
       workloadKind: project ? "Service" : "Container",
-      workloadLabel: name,
       origin,
       exportTag: project ? `docker:${project}/${service}` : `docker:${name}`,
       pickerSub,
@@ -201,7 +190,6 @@ export function buildUnifiedCatalog(
         scopeName: namespace,
         workload,
         workloadKind,
-        workloadLabel: k8sWorkloadLeafLabel(node.name, ctr.name),
         origin,
         exportTag: `k8s:${namespace}/${node.name}/${ctr.name}`,
         pickerSub: `${ctr.name} · ${namespace}`,
@@ -231,7 +219,6 @@ export function buildUnifiedCatalog(
     s.color = PALETTE[i % PALETTE.length] ?? "var(--teal)";
     s.pickerSearch = [
       s.label,
-      s.workloadLabel,
       s.origin,
       s.pickerSub,
       s.workload,
@@ -318,76 +305,42 @@ export function defaultHiddenIds(
   return hiddenFromSelected(sources, capped);
 }
 
-/** Groups the picker tree by Project/Namespace, Workload, or Flat, narrowed by `query`. */
+/** Groups the picker tree by Compose project / K8s Namespace (plus Ungrouped Docker), narrowed by `query`. */
 export function buildSourcePickerModel(
   sources: readonly UnifiedLogSource[],
-  groupBy: GroupByMode,
   query: string,
 ): SourcePickerModel {
   const q = query.trim().toLowerCase();
   const matchSrc = (src: UnifiedLogSource) => !q || src.pickerSearch.includes(q);
   const allVisibleMembers: UnifiedLogSource[] = [];
 
-  if (groupBy === "flat") {
-    const flatSources = sources.filter(matchSrc);
-    allVisibleMembers.push(...flatSources);
-    return {
-      mode: groupBy,
-      query: q,
-      groups: [],
-      flatSources,
-      expandableKeys: [],
-      visibleMembers: allVisibleMembers,
-    };
-  }
-
   const rawGroups: SourcePickerGroup[] = [];
   for (const kind of ["docker", "k8s"] as const) {
     const list = sources.filter((s) => s.kind === kind);
     const map = new Map<string, SourcePickerGroup>();
     for (const src of list) {
-      if (groupBy === "scope") {
-        const keyId = src.scopeKind === "standalone" ? "__standalone" : src.scopeKey;
-        if (!map.has(keyId)) {
-          map.set(keyId, {
-            key: `scope:${kind}:${keyId}`,
-            kind,
-            title: src.scopeName,
-            chip:
-              src.scopeKind === "compose"
-                ? "Compose"
-                : src.scopeKind === "namespace"
-                  ? "Namespace"
-                  : "Ungrouped",
-            meta: "",
-            order: src.scopeKind === "standalone" ? 2 : 0,
-            members: [],
-          });
-        }
-        map.get(keyId)?.members.push(src);
-      } else {
-        const meta = src.kind === "docker" ? src.scopeName : (src.namespace ?? "");
-        const gKey = `${meta}::${src.workload}`;
-        if (!map.has(gKey)) {
-          map.set(gKey, {
-            key: `wl:${kind}:${encodeURIComponent(gKey)}`,
-            kind,
-            title: src.workload,
-            chip: src.workloadKind,
-            meta: src.scopeKind === "standalone" ? "standalone" : meta,
-            order: 0,
-            members: [],
-          });
-        }
-        map.get(gKey)?.members.push(src);
+      const keyId = src.scopeKind === "standalone" ? "__standalone" : src.scopeKey;
+      if (!map.has(keyId)) {
+        map.set(keyId, {
+          key: `scope:${kind}:${keyId}`,
+          kind,
+          title: src.scopeName,
+          chip:
+            src.scopeKind === "compose"
+              ? "Compose"
+              : src.scopeKind === "namespace"
+                ? "Namespace"
+                : "Ungrouped",
+          meta: "",
+          order: src.scopeKind === "standalone" ? 2 : 0,
+          members: [],
+        });
       }
+      map.get(keyId)?.members.push(src);
     }
     const listGroups = [...map.values()];
     for (const g of listGroups) {
-      if (groupBy === "workload") g.order = 0;
-      const hasDefault = g.members.some((m) => m.running && m.scopeKind !== "standalone" && m.workload);
-      if (groupBy === "workload" && hasDefault) g.order = -1;
-      if (groupBy === "scope" && g.order === 0) {
+      if (g.order === 0) {
         const runningCount = g.members.filter((m) => m.running).length;
         g.order = runningCount > 0 ? 0 : 1;
       }
@@ -416,10 +369,8 @@ export function buildSourcePickerModel(
   }
 
   return {
-    mode: groupBy,
     query: q,
     groups,
-    flatSources: [],
     expandableKeys: groups.map((g) => g.key),
     visibleMembers: allVisibleMembers,
   };
@@ -429,9 +380,8 @@ export function buildSourcePickerModel(
 export function defaultCollapsedGroups(
   sources: readonly UnifiedLogSource[],
   hidden: ReadonlySet<string>,
-  groupBy: Exclude<GroupByMode, "flat">,
 ): Set<string> {
-  const model = buildSourcePickerModel(sources, groupBy, "");
+  const model = buildSourcePickerModel(sources, "");
   const collapsed = new Set<string>();
   for (const group of model.groups) {
     if (group.members.every((m) => hidden.has(m.id))) collapsed.add(group.key);
