@@ -100,18 +100,18 @@ export function FileToolbar({
   return (
     <div className="fs-bar">
       <div className="fs-crumb mono">
-        <button type="button" className={`seg${shownPath === "/" ? " cur" : ""}`} onClick={() => onGo("/")}>
+        <Button type="text" className={`seg${shownPath === "/" ? " cur" : ""}`} onClick={() => onGo("/")}>
           /
-        </button>
+        </Button>
         {segs.map((s, i) => {
           const p = `/${segs.slice(0, i + 1).join("/")}`;
           const last = i === segs.length - 1;
           return (
             <Fragment key={p}>
               {i > 0 ? <span className="sep">/</span> : null}
-              <button type="button" className={`seg${last ? " cur" : ""}`} onClick={() => !last && onGo(p)}>
+              <Button type="text" className={`seg${last ? " cur" : ""}`} onClick={() => !last && onGo(p)}>
                 {s}
-              </button>
+              </Button>
             </Fragment>
           );
         })}

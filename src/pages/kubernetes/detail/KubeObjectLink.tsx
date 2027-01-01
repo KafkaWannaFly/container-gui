@@ -1,19 +1,8 @@
+import { Button } from "antd";
 import type { CSSProperties, ReactNode } from "react";
 import { KubeKindIcon } from "../KubeKindIcon";
 import { isClusterScopedKind, kindColor, normalizeKubeKind } from "../model";
 import type { KubeDetailTabProps } from "./types";
-
-const LINK_STYLE: CSSProperties = {
-  display: "inline-flex",
-  alignItems: "center",
-  gap: 6,
-  background: "none",
-  border: 0,
-  padding: 0,
-  font: "inherit",
-  cursor: "pointer",
-  textAlign: "left",
-};
 
 /** Shared clickable object reference, normalizing cluster-scoped kinds. */
 export function KubeObjectLink({
@@ -37,10 +26,10 @@ export function KubeObjectLink({
 }) {
   const shortKind = normalizeKubeKind(kind);
   return (
-    <button
-      type="button"
+    <Button
+      type="text"
       className="row-link"
-      style={{ ...LINK_STYLE, ...style }}
+      style={style}
       onClick={() => {
         if (onClick) onClick();
         else onNavigate?.(shortKind, isClusterScopedKind(shortKind) ? null : namespace, name);
@@ -48,6 +37,6 @@ export function KubeObjectLink({
     >
       <KubeKindIcon kind={shortKind} size={13} color={kindColor(shortKind)} />
       <span className="mono">{children ?? label ?? name}</span>
-    </button>
+    </Button>
   );
 }

@@ -1,4 +1,4 @@
-import { Empty, Tooltip } from "antd";
+import { Button, Empty, Tooltip } from "antd";
 import { type ComponentProps, useMemo, useState } from "react";
 import { AppErrorBoundary } from "../../components/boundaries";
 import { GRAPH_ZOOM_DEFAULT } from "../../stores/kubernetesStore";
@@ -69,14 +69,14 @@ function KubeGraphInner({
   return (
     <>
       {zoom !== GRAPH_ZOOM_DEFAULT ? (
-        <button
-          type="button"
+        <Button
+          type="text"
           className="k8s-zoom-reset"
           onClick={() => applyZoom(GRAPH_ZOOM_DEFAULT)}
           title="Reset graph zoom to 100%"
         >
           Reset zoom · {Math.round(zoom * 100)}%
-        </button>
+        </Button>
       ) : null}
       <div
         className={panning ? "k8s-graph-scroll panning" : "k8s-graph-scroll"}

@@ -1,3 +1,4 @@
+import { Button } from "antd";
 import type { CSSProperties } from "react";
 import {
   ExpandAltOutlined,
@@ -205,8 +206,8 @@ export default function KubernetesWorkspacePage() {
             onClear={() => state.setSelected(null)}
           />
 
-          <button
-            type="button"
+          <Button
+            type="text"
             className="k8s-splitter"
             aria-label={`Resize relationships graph and objects tree (${Math.round(resize.treeWidth)}px, arrow keys to adjust)`}
             title="Drag to resize · double-click to reset"

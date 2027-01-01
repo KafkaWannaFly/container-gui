@@ -2,9 +2,9 @@ import { openUrl } from "@tauri-apps/plugin-opener";
 import { Button, Descriptions, type DescriptionsProps, Table } from "antd";
 import { formatDistanceToNow } from "date-fns";
 import { Link } from "react-router-dom";
-import { CopyOutlined, ExportOutlined } from "../../../components/icons";
+import { ExportOutlined } from "../../../components/icons";
 import { CollapseAllButton, Section, useSections } from "../../../components/Section";
-import { CopyButton, Mono, Pill, StateDot } from "../../../components/ui";
+import { CopyableText, CopyButton, Mono, Pill, StateDot } from "../../../components/ui";
 import { isZeroTime, localTime, nsDuration, shellJoin, uptimeSince } from "../../../lib/format";
 import { formatBytes, type NetworkEndpoint, portUrl, shortId } from "../../../types/docker";
 import { composeOf, cpuLimit, pidsLimit, platformOf, type TabProps } from "./model";
@@ -55,12 +55,7 @@ export default function InfoTab({ ctr, image, onCopy }: TabProps) {
     {
       key: "id",
       label: "Container ID",
-      children: (
-        <button type="button" className="copyable mono" onClick={() => onCopy(ctr.Id, "Container ID")}>
-          {shortId(ctr.Id)}
-          <CopyOutlined />
-        </button>
-      ),
+      children: <CopyableText onCopy={() => onCopy(ctr.Id, "Container ID")}>{shortId(ctr.Id)}</CopyableText>,
     },
     {
       key: "image",

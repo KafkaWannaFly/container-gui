@@ -1,4 +1,4 @@
-import { Alert, App, Button, Segmented, Switch, Tooltip } from "antd";
+import { Alert, App, Button, Input, Segmented, Switch, Tooltip } from "antd";
 import { useMemo, useState } from "react";
 import YAML from "yaml";
 import CodeView from "../../../components/CodeView";
@@ -363,7 +363,8 @@ export default function YamlTab({ detail, cluster, onCopy, onRefresh }: KubeDeta
       ) : null}
 
       {editing ? (
-        <textarea
+        <Input.TextArea
+          variant="borderless"
           className="code-view panel"
           aria-label="Edit Kubernetes manifest"
           spellCheck={false}

@@ -1,3 +1,4 @@
+import { Button } from "antd";
 import { type ComponentProps, useMemo, useState } from "react";
 import { AppErrorBoundary } from "../../../components/boundaries";
 import { Mono, StateDot } from "../../../components/ui";
@@ -159,8 +160,8 @@ function DependencyGraphInner({
           {Object.values(nodes).map((node) => {
             const state = states.get(node.name) ?? "created";
             return (
-              <button
-                type="button"
+              <Button
+                type="text"
                 key={node.name}
                 className={`g-dag-node${related ? (related.has(node.name) ? " on" : " off") : ""}`}
                 style={{
@@ -187,7 +188,7 @@ function DependencyGraphInner({
                     ? `needs ${node.dependsOn.map((dep) => dep.on).join(", ")}`
                     : "no deps"}
                 </span>
-              </button>
+              </Button>
             );
           })}
         </div>

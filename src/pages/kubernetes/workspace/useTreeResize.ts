@@ -27,7 +27,7 @@ export function useTreeResize() {
   const treeWidth =
     dragTreeWidth ?? clampTreeWidth(storedTreeWidth ?? defaultTreeWidth(layoutWidth), layoutWidth);
 
-  const startResize = (event: PointerEvent<HTMLButtonElement>) => {
+  const startResize = (event: PointerEvent<HTMLElement>) => {
     if (event.button !== 0) return;
     event.preventDefault();
     event.currentTarget.setPointerCapture(event.pointerId);
@@ -41,7 +41,7 @@ export function useTreeResize() {
     setDragTreeWidth(treeWidth);
   };
 
-  const moveResize = (event: PointerEvent<HTMLButtonElement>) => {
+  const moveResize = (event: PointerEvent<HTMLElement>) => {
     const drag = resizeRef.current;
     if (!drag || drag.pointerId !== event.pointerId) return;
     // Dragging left widens the tree on the right.
@@ -50,7 +50,7 @@ export function useTreeResize() {
     setDragTreeWidth(next);
   };
 
-  const endResize = (event: PointerEvent<HTMLButtonElement>) => {
+  const endResize = (event: PointerEvent<HTMLElement>) => {
     const drag = resizeRef.current;
     if (!drag || drag.pointerId !== event.pointerId) return;
     resizeRef.current = null;
@@ -62,7 +62,7 @@ export function useTreeResize() {
     setStoredTreeWidth(drag.currentWidth);
   };
 
-  const handleResizeKey = (event: KeyboardEvent<HTMLButtonElement>) => {
+  const handleResizeKey = (event: KeyboardEvent<HTMLElement>) => {
     const step = event.shiftKey ? KEYBOARD_RESIZE_STEP * 2 : KEYBOARD_RESIZE_STEP;
     let next: number;
     switch (event.key) {

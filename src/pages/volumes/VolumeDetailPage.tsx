@@ -13,7 +13,7 @@ import {
 } from "../../components/icons";
 import { Section, useSections } from "../../components/Section";
 import TabTransition from "../../components/TabTransition";
-import { Mono, Pill, StateDot, StateTag } from "../../components/ui";
+import { CopyableText, Mono, Pill, StateDot, StateTag } from "../../components/ui";
 import { usePageCommands } from "../../hooks/usePageCommands";
 import { localTime } from "../../lib/format";
 import { queryKeys } from "../../lib/queryClient";
@@ -173,15 +173,13 @@ export default function VolumeDetailPage() {
   };
   const copyable = (text: string, label: string) =>
     text ? (
-      <button
-        type="button"
-        className="copyable mono volume-value"
-        aria-label={`Copy ${label.toLowerCase()}`}
-        onClick={() => copy(text, label)}
+      <CopyableText
+        className="volume-value"
+        label={`Copy ${label.toLowerCase()}`}
+        onCopy={() => copy(text, label)}
       >
         {text}
-        <CopyOutlined />
-      </button>
+      </CopyableText>
     ) : (
       <span className="dim">Not reported by the engine</span>
     );
@@ -374,15 +372,12 @@ export default function VolumeDetailPage() {
                 {volume.mountpoint ? (
                   <>
                     <span className="dim">·</span>
-                    <button
-                      type="button"
-                      className="copyable mono volume-value"
-                      aria-label="Copy mountpoint"
-                      onClick={() => copy(volume.mountpoint, "Mountpoint")}
+                    <CopyableText
+                      label="Copy mountpoint"
+                      onCopy={() => copy(volume.mountpoint, "Mountpoint")}
                     >
                       {volume.mountpoint}
-                      <CopyOutlined />
-                    </button>
+                    </CopyableText>
                   </>
                 ) : null}
                 <span className="dim">·</span>

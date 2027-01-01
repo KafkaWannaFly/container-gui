@@ -16,7 +16,7 @@ import { Link } from "react-router-dom";
 import CodeView from "../../../components/CodeView";
 import { CopyOutlined, DownloadOutlined, InfoCircleOutlined } from "../../../components/icons";
 import { CollapseAllButton, Section, useSections } from "../../../components/Section";
-import { Mono, Pill } from "../../../components/ui";
+import { CopyableText, Mono, Pill } from "../../../components/ui";
 import { usePageCommands } from "../../../hooks/usePageCommands";
 import { useSaveFile } from "../../../hooks/useSaveFile";
 import { localTime } from "../../../lib/format";
@@ -78,21 +78,15 @@ export default function ImageTab({ ctr, image, onCopy }: TabProps) {
     {
       key: "id",
       label: "Image ID",
-      children: (
-        <button type="button" className="copyable mono" onClick={() => onCopy(ref, "Image ID")}>
-          {ref.slice(0, 19)}
-          <CopyOutlined />
-        </button>
-      ),
+      children: <CopyableText onCopy={() => onCopy(ref, "Image ID")}>{ref.slice(0, 19)}</CopyableText>,
     },
     {
       key: "digest",
       label: "Digest",
       children: digest ? (
-        <button type="button" className="copyable mono" onClick={() => onCopy(digest, "Digest")}>
+        <CopyableText onCopy={() => onCopy(digest, "Digest")}>
           {digest.length > 48 ? `${digest.slice(0, 48)}…` : digest}
-          <CopyOutlined />
-        </button>
+        </CopyableText>
       ) : (
         <span className="dim">none — never pushed to or pulled from a registry</span>
       ),

@@ -1,3 +1,4 @@
+import { Button } from "antd";
 import { type ReactNode, useMemo } from "react";
 import { middleEllipsis } from "../../types/docker";
 import { AnsiText } from "../AnsiText";
@@ -41,8 +42,8 @@ export function LogRow({
   return (
     <div className={cls} title={line.stream === "stderr" ? "stderr" : undefined}>
       {opts.zone ? (
-        <button
-          type="button"
+        <Button
+          type="text"
           className="g-ts"
           disabled={!line.ts}
           title={
@@ -55,11 +56,11 @@ export function LogRow({
           }}
         >
           {line.ts ? formatStamp(line, opts.zone) : "--:--:--.---"}
-        </button>
+        </Button>
       ) : null}
       {withTag ? (
-        <button
-          type="button"
+        <Button
+          type="text"
           className={source?.kind ? "g-tag g-tag-provider" : "g-tag truncate"}
           style={{
             color: source?.color ?? "var(--ash)",
@@ -85,7 +86,7 @@ export function LogRow({
           ) : (
             middleEllipsis(label)
           )}
-        </button>
+        </Button>
       ) : null}
       <span className="g-lvl">{isEvent ? "?" : line.level.toUpperCase()}</span>
       <span className="msg">

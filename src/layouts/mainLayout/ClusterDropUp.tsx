@@ -1,4 +1,4 @@
-import { Dropdown, Spin } from "antd";
+import { Button, Dropdown, Spin } from "antd";
 import { useNavigate } from "react-router-dom";
 import ConnectionDot from "../../components/ConnectionDot";
 import {
@@ -112,8 +112,8 @@ export default function ClusterDropUp() {
           },
         }}
       >
-        <button
-          type="button"
+        <Button
+          type="text"
           className="mono truncate statusbar-endpoint statusbar-endpoint-switch"
           title="Switch Kubernetes cluster"
         >
@@ -133,7 +133,7 @@ export default function ClusterDropUp() {
           )}
           <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{label}</span>
           <DownOutlined style={{ fontSize: 8, flex: "0 0 auto", transform: "rotate(180deg)" }} />
-        </button>
+        </Button>
       </Dropdown>
     </>
   );

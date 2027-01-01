@@ -140,6 +140,37 @@ export function CopyButton({ text, what }: { text: string; what: string }) {
   );
 }
 
+/** Inline monospace value with a trailing copy icon; caller handles copying and feedback. */
+export function CopyableText({
+  children,
+  onCopy,
+  label,
+  title,
+  className,
+  style,
+}: {
+  children: ReactNode;
+  onCopy: () => void;
+  label?: string;
+  title?: string;
+  className?: string;
+  style?: CSSProperties;
+}) {
+  return (
+    <Button
+      type="text"
+      className={`copyable mono${className ? ` ${className}` : ""}`}
+      style={style}
+      aria-label={label}
+      title={title}
+      onClick={onCopy}
+    >
+      {children}
+      <CopyOutlined />
+    </Button>
+  );
+}
+
 export function Mono({ children }: { children: ReactNode }) {
   return <span className="mono">{children}</span>;
 }
@@ -319,8 +350,9 @@ export function SearchInput({
           {!focused ? <ShortcutBadge /> : null}
           <span className="search-toggles">
             <Tooltip title="Match Case (Alt+C)">
-              <button
-                type="button"
+              <Button
+                type="text"
+                size="small"
                 className={`search-toggle${options.caseSensitive ? " on" : ""}`}
                 aria-label="Match Case (Alt+C)"
                 aria-pressed={options.caseSensitive}
@@ -328,11 +360,12 @@ export function SearchInput({
                 onClick={() => toggle("caseSensitive")}
               >
                 Aa
-              </button>
+              </Button>
             </Tooltip>
             <Tooltip title="Match Whole Word (Alt+W)">
-              <button
-                type="button"
+              <Button
+                type="text"
+                size="small"
                 className={`search-toggle${options.wholeWord ? " on" : ""}`}
                 aria-label="Match Whole Word (Alt+W)"
                 aria-pressed={options.wholeWord}
@@ -340,15 +373,16 @@ export function SearchInput({
                 onClick={() => toggle("wholeWord")}
               >
                 <span className="search-whole-word">ab</span>
-              </button>
+              </Button>
             </Tooltip>
             <Tooltip
               title={
                 invalidRegex ? `Invalid regex: ${invalidRegex} (Alt+R)` : "Use Regular Expression (Alt+R)"
               }
             >
-              <button
-                type="button"
+              <Button
+                type="text"
+                size="small"
                 className={`search-toggle${options.regex ? " on" : ""}`}
                 aria-label="Use Regular Expression (Alt+R)"
                 aria-pressed={options.regex}
@@ -356,7 +390,7 @@ export function SearchInput({
                 onClick={() => toggle("regex")}
               >
                 .*
-              </button>
+              </Button>
             </Tooltip>
           </span>
         </span>

@@ -70,6 +70,8 @@
 }
 
 .statusbar-endpoint-switch {
+  height: auto;
+  font-weight: inherit;
   cursor: pointer;
   border: none;
   background: transparent;

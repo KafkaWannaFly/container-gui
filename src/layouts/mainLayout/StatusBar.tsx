@@ -1,3 +1,4 @@
+import { Button } from "antd";
 import whale from "../../assets/whale.png";
 import ConnectionDot from "../../components/ConnectionDot";
 import { DownOutlined } from "../../components/icons";
@@ -52,8 +53,8 @@ export default function StatusBar({
               </div>
             }
           >
-            <button
-              type="button"
+            <Button
+              type="text"
               className="mono truncate statusbar-endpoint statusbar-endpoint-switch"
               title="Switch endpoint"
             >
@@ -73,7 +74,7 @@ export default function StatusBar({
                 {endpointLabel}
               </span>
               <DownOutlined style={{ fontSize: 8, flex: "0 0 auto", transform: "rotate(180deg)" }} />
-            </button>
+            </Button>
           </EndpointDropUp>
         ) : (
           <span className="mono truncate statusbar-endpoint">

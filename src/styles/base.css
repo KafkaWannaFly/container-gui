@@ -153,6 +153,7 @@ h4,
   color: var(--ash);
   font-family: var(--font-mono);
   font-size: var(--text-xs);
+  font-weight: 400;
   line-height: 1;
   letter-spacing: -0.02em;
   cursor: pointer;

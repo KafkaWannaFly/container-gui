@@ -1,4 +1,4 @@
-import { App, Button, Empty, Segmented, Table, Tooltip } from "antd";
+import { App, Button, Checkbox, Empty, Segmented, Table, Tooltip } from "antd";
 import { useCallback, useMemo, useState } from "react";
 import {
   CopyOutlined,
@@ -315,12 +315,17 @@ export default function EnvTab({
       ) : (
         <div className="card">
           <div className="toolbar" style={{ marginBottom: 12 }}>
-            <label className="switch-label">
-              <input type="checkbox" checked={onlyDiff} onChange={() => setOnlyDiff((value) => !value)} />
+            <Checkbox
+              className="switch-label"
+              style={{ gap: 0 }}
+              styles={{ label: { paddingInlineStart: 6, paddingInlineEnd: 0 } }}
+              checked={onlyDiff}
+              onChange={(event) => setOnlyDiff(event.target.checked)}
+            >
               <span className="dim" style={{ fontSize: 12 }}>
                 Only variables that differ
               </span>
-            </label>
+            </Checkbox>
             <span className="spacer" />
             <span className="dim" style={{ fontSize: 12 }}>
               Variables set in 2+ containers · amber = differs from the most common value · HOSTNAME skipped

@@ -67,8 +67,11 @@
 
 .g-ts,
 .g-tag {
+  display: block;
+  height: auto;
   background: none;
   border: 0;
+  border-radius: 0;
   padding: 0;
   font: inherit;
 }
@@ -277,6 +280,7 @@
 }
 
 .lg-chip {
+  height: auto;
   border: 0;
   background: transparent;
   color: var(--fog);
@@ -324,6 +328,7 @@
 }
 
 .link-btn {
+  height: auto;
   background: none;
   border: 0;
   padding: 0;
@@ -350,6 +355,7 @@
 
 /* Published TCP ports: clickable, opens the browser. */
 .port-link {
+  height: auto;
   background: none;
   border: 0;
   padding: 0;
@@ -368,6 +374,19 @@
 
 .row-link:hover {
   color: var(--lime);
+}
+
+button.row-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: auto;
+  background: none;
+  border: 0;
+  padding: 0;
+  font: inherit;
+  cursor: pointer;
+  text-align: left;
 }
 
 .col-ellipsis-box {

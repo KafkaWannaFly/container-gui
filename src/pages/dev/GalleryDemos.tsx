@@ -3,6 +3,7 @@ import { FitAddon } from "@xterm/addon-fit";
 import { Terminal } from "@xterm/xterm";
 import { Button, Select, Tooltip } from "antd";
 import { useEffect, useMemo, useRef, useState } from "react";
+import ChooseEngineStep from "../../components/engineSetup/ChooseEngineStep";
 import {
   CopyOutlined,
   DisconnectOutlined,
@@ -35,7 +36,10 @@ import {
   type FileContent,
   type FsEntry,
   type ImageInspect,
+  type InstallEngine,
+  type WslDistro,
 } from "../../types/docker";
+import type { KubeSnapshot } from "../../types/kubernetes";
 import { cheatSheet } from "../containers/detail/cheatsheet";
 import EnvTab from "../containers/detail/EnvTab";
 import { FileNameCell } from "../containers/detail/files/FileBadges";
@@ -43,9 +47,12 @@ import { FilePreviewPane } from "../containers/detail/files/FilePreviewPane";
 import { FileMetaBar, FileToolbar } from "../containers/detail/files/FileToolbar";
 import { FileTreePane } from "../containers/detail/files/FileTreePane";
 import type { DirState, Opened } from "../containers/detail/files/model";
+import { ContainerFilter } from "../containers/group/components";
 import DependencyGraph from "../containers/group/DependencyGraph";
 import { containerDisplayName } from "../containers/group/logs/groupLogModel";
 import { svcColor, type ServiceInfo, type ServiceState } from "../containers/group/model";
+import KubeTree from "../kubernetes/KubeTree";
+import type { KubeSelection } from "../kubernetes/model";
 
 /* ------------------------------ logs ------------------------------ */
 
@@ -234,6 +241,7 @@ export function GroupLogsDemo() {
   const [pretty, setPretty] = useState(true);
   const [tail, setTail] = useState("500");
   const [hidden, setHidden] = useState<string[]>([]);
+  const [eventsEnabled, setEventsEnabled] = useState(true);
   const [clearedSeq, setClearedSeq] = useState(-1);
   const zone = stamps === "off" ? null : "UTC";
   const sources = useMemo<LogSource[]>(
@@ -294,6 +302,10 @@ export function GroupLogsDemo() {
         showViewToggle
         showSourceFilter
         showSourceTag
+        events={{
+          enabled: eventsEnabled,
+          onToggle: () => setEventsEnabled((value) => !value),
+        }}
         sourceNoun="Containers"
         sourceNounLower="containers"
         hiddenSources={hidden}
@@ -860,4 +872,97 @@ const DEMO_IMAGE = {
 
 export function EnvDemo() {
   return <EnvTab ctr={DEMO_CONTAINER} image={DEMO_IMAGE} onCopy={() => {}} onOpenTab={() => {}} />;
+}
+
+/* ------------------------------ engine setup choice ------------------------------ */
+
+const DEMO_DISTROS: WslDistro[] = [
+  { name: "Ubuntu-24.04", state: "Running", version: 2, hasDocker: false },
+  { name: "Debian", state: "Stopped", version: 2, hasDocker: true },
+];
+
+export function ChooseEngineDemo() {
+  const [engine, setEngine] = useState<InstallEngine>("podman");
+  const [dockerTarget, setDockerTarget] = useState("new");
+  return (
+    <div className="card">
+      <ChooseEngineStep
+        engine={engine}
+        dockerTarget={dockerTarget}
+        localDistros={DEMO_DISTROS}
+        popularDistros={["Ubuntu-24.04", "Debian"]}
+        onSelectEngine={setEngine}
+        onDockerTargetChange={setDockerTarget}
+      />
+    </div>
+  );
+}
+
+/* ------------------------------ container filter chip ------------------------------ */
+
+export function ContainerFilterDemo() {
+  const [hidden, setHidden] = useState<string[]>(["demo-db"]);
+  const svcColorOf = useSvcColor();
+  return (
+    <div className="card">
+      <div className="toolbar">
+        <ContainerFilter
+          containers={GROUP_CONTAINERS}
+          hidden={hidden}
+          setHidden={setHidden}
+          nameOf={(ctr) => containerDisplayName(ctr)}
+          colorOf={(ctr) => svcColorOf(ctr.composeService ?? "")}
+        />
+        <span className="dim" style={{ fontSize: 12 }}>
+          Click the chip to check row Checkboxes and the inline &quot;only&quot; link buttons
+        </span>
+      </div>
+    </div>
+  );
+}
+
+/* ------------------------------ kubernetes tree ------------------------------ */
+
+export function KubeTreeDemo({ snapshot }: { snapshot: KubeSnapshot }) {
+  const search = useSearch();
+  const initialExpanded = useMemo(() => {
+    const ids = new Set<string>();
+    for (const node of snapshot.nodes) {
+      if (node.kind === "Deployment" || node.kind === "ReplicaSet") ids.add(`w:${node.id}`);
+      if (node.kind === "Pod") ids.add(`p:${node.id}`);
+    }
+    return ids;
+  }, [snapshot.nodes]);
+  const [expanded, setExpanded] = useState<Set<string>>(initialExpanded);
+  const selectedPod =
+    snapshot.nodes.find((n) => n.kind === "Pod" && (n.containers?.length ?? 0) > 0) ??
+    snapshot.nodes.find((n) => n.kind === "Pod");
+  const [selected, setSelected] = useState<KubeSelection | null>(
+    selectedPod ? { id: selectedPod.id, container: null } : null,
+  );
+
+  return (
+    <div className="card">
+      <div className="panel" style={{ position: "relative", height: 260 }}>
+        <KubeTree
+          snapshot={snapshot}
+          namespaces={snapshot.namespaces}
+          grouped={false}
+          search={search}
+          selected={selected}
+          expanded={expanded}
+          onToggle={(key) =>
+            setExpanded((prev) => {
+              const next = new Set(prev);
+              if (next.has(key)) next.delete(key);
+              else next.add(key);
+              return next;
+            })
+          }
+          onSelect={setSelected}
+          onOpen={() => {}}
+        />
+      </div>
+    </div>
+  );
 }

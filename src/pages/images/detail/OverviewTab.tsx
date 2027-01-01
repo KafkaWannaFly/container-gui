@@ -1,9 +1,8 @@
 import { Descriptions, type DescriptionsProps, Empty, Table } from "antd";
 import { formatDistanceToNow } from "date-fns";
 import type { ReactNode } from "react";
-import { CopyOutlined } from "../../../components/icons";
 import { Section, useSections } from "../../../components/Section";
-import { Mono, Pill } from "../../../components/ui";
+import { CopyableText, Mono, Pill } from "../../../components/ui";
 import { localTime } from "../../../lib/format";
 import { formatBytes, type ImageInspect } from "../../../types/docker";
 import { formatPlatform, parseEnvEntries, registryPath, resolveManifest } from "./imageDetailUtils";
@@ -71,10 +70,7 @@ function buildSummaryItems({
   const created = image.Created ? new Date(image.Created) : null;
 
   const copyable = (text: string, shown: string, what: string) => (
-    <button type="button" className="copyable mono" onClick={() => onCopy(text, what)}>
-      {shown}
-      <CopyOutlined />
-    </button>
+    <CopyableText onCopy={() => onCopy(text, what)}>{shown}</CopyableText>
   );
 
   return [

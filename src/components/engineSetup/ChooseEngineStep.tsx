@@ -1,4 +1,4 @@
-import { Select } from "antd";
+import { Radio, Select } from "antd";
 import type { ReactNode } from "react";
 import type { InstallEngine, WslDistro } from "../../types/docker";
 import { Pill } from "../ui";
@@ -22,33 +22,39 @@ function EngineCard({
   extra?: ReactNode;
 }) {
   return (
-    <label
+    <Radio
       className="engine-card"
+      name="engine-choice"
+      checked={selected}
+      onChange={onSelect}
       style={{
         border: `1px solid ${selected ? "var(--lime)" : "var(--graphite)"}`,
         background: selected ? "color-mix(in srgb, var(--lime) 6%, var(--obsidian))" : "var(--obsidian)",
+        gap: 0,
+      }}
+      styles={{
+        label: {
+          flex: 1,
+          minWidth: 0,
+          paddingInlineStart: 12,
+          paddingInlineEnd: 0,
+        },
       }}
     >
-      <input type="radio" name="engine-choice" checked={selected} onChange={onSelect} />
-      <span className="engine-card-radio" aria-hidden="true">
-        {selected ? <span className="engine-card-radio-dot" /> : null}
+      <span style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+        <span style={{ fontWeight: 600, color: "var(--bone)" }}>{title}</span>
+        {tags}
       </span>
-      <span style={{ flex: 1, minWidth: 0 }}>
-        <span style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
-          <span style={{ fontWeight: 600, color: "var(--bone)" }}>{title}</span>
-          {tags}
-        </span>
-        <span className="dim" style={{ display: "block", fontSize: 12.5, margin: "5px 0 8px" }}>
-          {desc}
-        </span>
-        <span style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
-          {meta.map((m) => (
-            <Pill key={m}>{m}</Pill>
-          ))}
-        </span>
-        {selected && extra ? <div style={{ width: "100%" }}>{extra}</div> : null}
+      <span className="dim" style={{ display: "block", fontSize: 12.5, margin: "5px 0 8px" }}>
+        {desc}
       </span>
-    </label>
+      <span style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+        {meta.map((m) => (
+          <Pill key={m}>{m}</Pill>
+        ))}
+      </span>
+      {selected && extra ? <div style={{ width: "100%" }}>{extra}</div> : null}
+    </Radio>
   );
 }
 

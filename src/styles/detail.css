@@ -101,12 +101,14 @@
   display: inline-flex;
   align-items: center;
   gap: 6px;
+  height: auto;
   cursor: pointer;
   color: var(--ash);
   background: none;
   border: 0;
   padding: 0;
   font: inherit;
+  white-space: normal;
 }
 
 .copyable:hover {
@@ -179,6 +181,7 @@
   display: inline-flex;
   align-items: center;
   gap: 10px;
+  height: auto;
   background: none;
   border: 0;
   padding: 0;

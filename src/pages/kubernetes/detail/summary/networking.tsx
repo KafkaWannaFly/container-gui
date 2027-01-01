@@ -1,5 +1,4 @@
-import { CopyOutlined } from "../../../../components/icons";
-import { Mono, Pill } from "../../../../components/ui";
+import { CopyableText, Mono, Pill } from "../../../../components/ui";
 import { KubeObjectLink as ObjectRefLink } from "../KubeObjectLink";
 import { formatSelector } from "../model";
 import { asArray, asRecord, asString } from "../types";
@@ -71,14 +70,7 @@ function buildServiceSummary({ detail, spec, ns, onCopy, push }: SummaryContext)
   } else {
     push("ip", "Cluster IP", <Mono>{clusterIP || "None"}</Mono>);
   }
-  push(
-    "dns",
-    "Internal DNS",
-    <button type="button" className="copyable mono" onClick={() => onCopy(dns, "Service DNS")}>
-      {dns}
-      <CopyOutlined />
-    </button>,
-  );
+  push("dns", "Internal DNS", <CopyableText onCopy={() => onCopy(dns, "Service DNS")}>{dns}</CopyableText>);
   push(
     "selector",
     "Selector",

@@ -1,8 +1,8 @@
 import { Button } from "antd";
 import type { ReactNode } from "react";
 import { Link } from "react-router-dom";
-import { ArrowLeftOutlined, CopyOutlined } from "../../../../components/icons";
-import { Mono, Pill, StateDot } from "../../../../components/ui";
+import { ArrowLeftOutlined } from "../../../../components/icons";
+import { CopyableText, Mono, Pill, StateDot } from "../../../../components/ui";
 import type { KubeObjectDetail } from "../../../../types/kubernetes";
 import { KubeKindIcon } from "../../KubeKindIcon";
 import { kindColor, kubeDetailPath, relativeAge } from "../../model";
@@ -90,15 +90,9 @@ export function KubeDetailHeader({
               {uid ? (
                 <>
                   <span className="dim">·</span>
-                  <button
-                    type="button"
-                    className="copyable mono"
-                    title="Copy full UID"
-                    onClick={() => onCopy(uid, "UID")}
-                  >
+                  <CopyableText title="Copy full UID" onCopy={() => onCopy(uid, "UID")}>
                     {uid.slice(0, 8)}…
-                    <CopyOutlined />
-                  </button>
+                  </CopyableText>
                 </>
               ) : null}
               {rv ? (
@@ -113,10 +107,9 @@ export function KubeDetailHeader({
                 <>
                   <span className="dim">·</span>
                   <span className="dim">owned by</span>
-                  <button
-                    type="button"
+                  <Button
+                    type="text"
                     className="row-link mono"
-                    style={{ background: "none", border: 0, padding: 0, cursor: "pointer" }}
                     onClick={() =>
                       onNavigateObject(
                         asString(controllerOwner.kind),
@@ -126,7 +119,7 @@ export function KubeDetailHeader({
                     }
                   >
                     {asString(controllerOwner.kind)}/{asString(controllerOwner.name)}
-                  </button>
+                  </Button>
                 </>
               ) : null}
             </div>

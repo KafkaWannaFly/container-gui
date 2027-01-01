@@ -243,9 +243,9 @@ export function LogsPanel({
       {clearedCount > 0 && onUnclear ? (
         <div className="dim lg-hidden">
           {clearedCount} earlier line{clearedCount === 1 ? "" : "s"} hidden by Clear -{" "}
-          <button type="button" className="link-btn" onClick={onUnclear}>
+          <Button type="link" className="link-btn" onClick={onUnclear}>
             Show
-          </button>
+          </Button>
         </div>
       ) : null}
 
@@ -552,25 +552,25 @@ function LogsPanelToolbar({
       {hasSecondToolbar ? (
         <div className="toolbar" style={{ marginBottom: 12, gap: 6 }}>
           {events ? (
-            <button
-              type="button"
+            <Button
+              type="text"
               className={`g-chip${events.enabled ? "" : " off"}`}
               aria-pressed={events.enabled}
               onClick={events.onToggle}
             >
               {events.label ?? "Lifecycle events"}
-            </button>
+            </Button>
           ) : null}
           {previous ? (
             <Tooltip title={previous.title ?? ""}>
-              <button
-                type="button"
+              <Button
+                type="text"
                 className={`g-chip${previous.enabled ? "" : " off"}`}
                 aria-pressed={previous.enabled}
                 onClick={previous.onToggle}
               >
                 {previous.label ?? "Previous container"}
-              </button>
+              </Button>
             </Tooltip>
           ) : null}
         </div>

@@ -1,3 +1,4 @@
+import { Button } from "antd";
 import type { KeyboardEvent, ReactNode } from "react";
 import {
   ApartmentOutlined,
@@ -125,7 +126,7 @@ export function KubeDetailTabsBar({
   };
   setTab: (key: string) => void;
 }) {
-  const onTabKeyDown = (event: KeyboardEvent<HTMLButtonElement>, currentKey: string) => {
+  const onTabKeyDown = (event: KeyboardEvent<HTMLElement>, currentKey: string) => {
     const nextKey = nextTabKey(tabLayout.all, currentKey, event.key);
     if (!nextKey) return;
     event.preventDefault();
@@ -134,10 +135,10 @@ export function KubeDetailTabsBar({
   };
 
   const renderTabButton = (t: KubeTabDef) => (
-    <button
+    <Button
       key={t.key}
       id={`k8s-tab-${t.key}`}
-      type="button"
+      type="text"
       role="tab"
       aria-selected={tab === t.key}
       aria-controls={`k8s-tabpanel-${t.key}`}
@@ -150,7 +151,7 @@ export function KubeDetailTabsBar({
       {tabIcon(t.icon)}
       <span>{t.label}</span>
       {tabCountBadge(detail, t.key)}
-    </button>
+    </Button>
   );
 
   return (

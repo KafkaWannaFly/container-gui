@@ -1,6 +1,6 @@
 import { useHotkey } from "@tanstack/react-hotkeys";
 import { useQueryClient } from "@tanstack/react-query";
-import { App, Input, type InputRef, Modal } from "antd";
+import { App, Button, Input, type InputRef, Modal } from "antd";
 import { useCallback, useEffect, useMemo, useRef } from "react";
 import { useNavigate } from "react-router-dom";
 import { queryKeys } from "../lib/queryClient";
@@ -416,11 +416,11 @@ export default function CommandPalette() {
                 {items.map(({ cmd, index }) => {
                   const active = index === safeActiveIndex;
                   return (
-                    <button
+                    <Button
+                      type="text"
                       key={cmd.id}
-                      type="button"
-                      disabled={cmd.disabled}
-                      data-cmd-index={index}
+                      disabled={cmd.disabled ?? false}
+                      data-cmd-index={`${index}`}
                       className={`cmd-palette-item${active ? " active" : ""}${cmd.danger ? " danger" : ""}${
                         cmd.disabled ? " disabled" : ""
                       }`}
@@ -432,7 +432,7 @@ export default function CommandPalette() {
                       <span className="cmd-palette-icon">{cmd.icon}</span>
                       <span className="cmd-palette-label">{cmd.label}</span>
                       {cmd.badge ? <span className="cmd-palette-badge mono">{cmd.badge}</span> : null}
-                    </button>
+                    </Button>
                   );
                 })}
               </div>

@@ -32,24 +32,25 @@ function DevStack({ stack }: { stack: string | null }) {
 
   return (
     <div style={{ marginTop: 12, textAlign: "left", width: "100%" }}>
-      <button
-        type="button"
+      <Button
+        type="text"
+        size="small"
         onClick={() => setOpen((prev) => !prev)}
         className="mono dim"
         style={{
           display: "inline-flex",
           alignItems: "center",
           gap: 6,
+          height: "auto",
           background: "transparent",
           border: "none",
           padding: "2px 0",
-          cursor: "pointer",
           fontSize: 12,
         }}
       >
         {open ? <DownOutlined style={{ fontSize: 10 }} /> : <RightOutlined style={{ fontSize: 10 }} />}
         <span>{open ? "Hide stack trace" : "Show stack trace"}</span>
-      </button>
+      </Button>
       {open ? (
         <pre
           className="mono"

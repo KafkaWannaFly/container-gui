@@ -1,7 +1,7 @@
 import { Alert, Button, Descriptions, type DescriptionsProps, Table, Tooltip } from "antd";
 import { CopyOutlined, InfoCircleOutlined } from "../../../components/icons";
 import { CollapseAllButton, Section, useSections } from "../../../components/Section";
-import { Mono, Pill } from "../../../components/ui";
+import { CopyableText, Mono, Pill } from "../../../components/ui";
 import { localTime } from "../../../lib/format";
 import { kindLabel, relativeAge } from "../model";
 import { KubeObjectLink as ObjectRefLink } from "./KubeObjectLink";
@@ -55,12 +55,7 @@ export default function OverviewTab({ detail, onCopy, onNavigateObject }: KubeDe
     {
       key: "name",
       label: "Name",
-      children: (
-        <button type="button" className="copyable mono" onClick={() => onCopy(detail.name, "Name")}>
-          {detail.name}
-          <CopyOutlined />
-        </button>
-      ),
+      children: <CopyableText onCopy={() => onCopy(detail.name, "Name")}>{detail.name}</CopyableText>,
     },
     {
       key: "kind",
@@ -89,10 +84,7 @@ export default function OverviewTab({ detail, onCopy, onNavigateObject }: KubeDe
       key: "uid",
       label: "UID",
       children: uid ? (
-        <button type="button" className="copyable mono" onClick={() => onCopy(uid, "UID")}>
-          {uid}
-          <CopyOutlined />
-        </button>
+        <CopyableText onCopy={() => onCopy(uid, "UID")}>{uid}</CopyableText>
       ) : (
         <span className="dim">—</span>
       ),

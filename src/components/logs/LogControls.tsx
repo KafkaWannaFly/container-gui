@@ -60,9 +60,9 @@ export function AnchorNotice({
   return (
     <span style={{ fontSize: 12, color: "var(--teal)" }}>
       Highlighting ±2s around {formatTimestamp(anchor, zone ?? "UTC")}
-      <button type="button" className="link-btn" style={{ marginLeft: 8 }} onClick={onClear}>
+      <Button type="link" className="link-btn" style={{ marginLeft: 8 }} onClick={onClear}>
         clear
-      </button>
+      </Button>
     </span>
   );
 }

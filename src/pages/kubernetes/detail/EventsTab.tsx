@@ -1,4 +1,4 @@
-import { Empty, Switch, Table, type TableColumnsType, Tooltip } from "antd";
+import { Button, Empty, Switch, Table, type TableColumnsType, Tooltip } from "antd";
 import { useMemo, useState } from "react";
 import { SearchOutlined } from "../../../components/icons";
 import { Mono, Pill, SearchInput, useSearch } from "../../../components/ui";
@@ -14,18 +14,6 @@ interface EventRow extends KubeEvent {
   key: string;
   isChild: boolean;
 }
-
-const OBJ_LINK_STYLE = {
-  display: "inline-flex",
-  alignItems: "center",
-  gap: 6,
-  background: "none",
-  border: 0,
-  padding: 0,
-  cursor: "pointer",
-  font: "inherit",
-  textAlign: "left" as const,
-};
 
 function eventTimestamp(ev: KubeEvent): number {
   const raw = ev.lastSeen ?? ev.firstSeen;
@@ -117,10 +105,9 @@ export default function EventsTab({ detail, onNavigateObject }: KubeDetailTabPro
                 );
               }
               return (
-                <button
-                  type="button"
+                <Button
+                  type="text"
                   className="row-link"
-                  style={OBJ_LINK_STYLE}
                   onClick={() =>
                     onNavigateObject(
                       shortKind,
@@ -131,7 +118,7 @@ export default function EventsTab({ detail, onNavigateObject }: KubeDetailTabPro
                 >
                   <KubeKindIcon kind={shortKind} size={13} color={kindColor(shortKind)} />
                   <Mono>{search.highlight(row.involvedName)}</Mono>
-                </button>
+                </Button>
               );
             },
           },
@@ -172,30 +159,30 @@ export default function EventsTab({ detail, onNavigateObject }: KubeDetailTabPro
     <div className="card">
       <div className="toolbar" style={{ marginBottom: 12 }}>
         <div className="lg-chips">
-          <button
-            type="button"
+          <Button
+            type="text"
             className={`lg-chip${level === "all" ? " on" : ""}`}
             aria-pressed={level === "all"}
             onClick={() => setLevel("all")}
           >
             All ({allEvents.length})
-          </button>
-          <button
-            type="button"
+          </Button>
+          <Button
+            type="text"
             className={`lg-chip${level === "normal" ? " on" : ""}${normalCount === 0 ? " zero" : ""}`}
             aria-pressed={level === "normal"}
             onClick={() => setLevel("normal")}
           >
             Normal ({normalCount})
-          </button>
-          <button
-            type="button"
+          </Button>
+          <Button
+            type="text"
             className={`lg-chip warn${level === "warning" ? " on" : ""}${warningCount === 0 ? " zero" : ""}`}
             aria-pressed={level === "warning"}
             onClick={() => setLevel("warning")}
           >
             Warning ({warningCount})
-          </button>
+          </Button>
         </div>
 
         {hasChildren ? (

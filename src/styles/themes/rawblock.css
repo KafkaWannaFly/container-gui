@@ -7,7 +7,16 @@ html[data-theme="rawblock"] .g-dag-node,
 html[data-theme="rawblock"] .kbd,
 html[data-theme="rawblock"] .endpoint-dropup,
 html[data-theme="rawblock"] .cmd-palette-item,
-html[data-theme="rawblock"] .ant-btn:not(.win-btn),
+html[data-theme="rawblock"]
+  .ant-btn:not(
+    .win-btn,
+    .g-chip,
+    .lg-chip,
+    .search-toggle,
+    .statusbar-endpoint-switch,
+    .k8s-chev,
+    .k8s-topen
+  ),
 html[data-theme="rawblock"] .ant-input,
 html[data-theme="rawblock"] .ant-input-affix-wrapper,
 html[data-theme="rawblock"] .ant-input-number,
@@ -154,9 +163,35 @@ html[data-theme="rawblock"]
   border: 2px solid var(--graphite);
 }
 
-html[data-theme="rawblock"] .ant-btn-link:not(.ant-btn-dangerous, :disabled, .ant-btn-disabled),
 html[data-theme="rawblock"]
-  .ant-btn-text:not(.win-btn, .ant-btn-dangerous, :disabled, .ant-btn-disabled):hover {
+  .ant-btn-link:not(.ant-btn-dangerous, :disabled, .ant-btn-disabled, .link-btn, .port-link),
+html[data-theme="rawblock"]
+  .ant-btn-text:not(
+    .win-btn,
+    .ant-btn-dangerous,
+    :disabled,
+    .ant-btn-disabled,
+    .copyable,
+    .row-link,
+    .g-ts,
+    .g-tag,
+    .g-chip,
+    .lg-chip,
+    .k8s-tab,
+    .search-toggle,
+    .cmd-palette-item,
+    .sec-head,
+    .tag-pill,
+    .seg,
+    .k8s-zoom-reset,
+    .k8s-topen,
+    .k8s-chev,
+    .statusbar-endpoint-switch,
+    .g-dag-node,
+    .k8s-gnode,
+    .k8s-gnode-hit,
+    .nm
+  ):hover {
   color: var(--teal);
   background: transparent;
   text-decoration: underline;

@@ -38,32 +38,65 @@ export function ContainerFilter({
               minWidth: 280,
             }}
           >
-            <label className="g-inactive-row" style={{ cursor: "pointer" }}>
-              <Checkbox
-                checked={hidden.length === 0}
-                indeterminate={hidden.length > 0 && shown.length > 0}
-                onChange={() => setHidden(hidden.length === 0 ? containers.map((ctr) => ctr.id) : [])}
-              />
+            <Checkbox
+              className="g-inactive-row"
+              style={{ cursor: "pointer", margin: 0, gap: 0 }}
+              styles={{
+                label: {
+                  flex: 1,
+                  minWidth: 0,
+                  display: "flex",
+                  alignItems: "center",
+                  paddingInlineStart: 8,
+                  paddingInlineEnd: 0,
+                },
+              }}
+              checked={hidden.length === 0}
+              indeterminate={hidden.length > 0 && shown.length > 0}
+              onChange={() => setHidden(hidden.length === 0 ? containers.map((ctr) => ctr.id) : [])}
+            >
               <span>All containers</span>
               <span className="n mono" style={{ marginLeft: "auto", color: "var(--ash)" }}>
                 {shown.length} / {containers.length}
               </span>
-            </label>
+            </Checkbox>
             {containers.map((ctr) => (
               <div key={ctr.id} className="g-inactive-row">
-                <label style={{ display: "flex", alignItems: "center", gap: 8, flex: 1, cursor: "pointer" }}>
-                  <Checkbox checked={!hidden.includes(ctr.id)} onChange={() => toggle(ctr.id)} />
-                  <span style={{ width: 8, height: 8, borderRadius: 99, background: colorOf(ctr) }} />
-                  <span>{nameOf(ctr)}</span>
-                </label>
-                <button
-                  type="button"
+                <Checkbox
+                  style={{ flex: 1, minWidth: 0, margin: 0, gap: 0, cursor: "pointer" }}
+                  styles={{
+                    label: {
+                      flex: 1,
+                      minWidth: 0,
+                      display: "flex",
+                      alignItems: "center",
+                      gap: 8,
+                      paddingInlineStart: 8,
+                      paddingInlineEnd: 0,
+                    },
+                  }}
+                  checked={!hidden.includes(ctr.id)}
+                  onChange={() => toggle(ctr.id)}
+                >
+                  <span
+                    style={{
+                      width: 8,
+                      height: 8,
+                      borderRadius: 99,
+                      background: colorOf(ctr),
+                      flex: "0 0 auto",
+                    }}
+                  />
+                  <span className="truncate">{nameOf(ctr)}</span>
+                </Checkbox>
+                <Button
+                  type="link"
                   className="link-btn"
                   style={{ marginLeft: "auto", fontSize: 12 }}
                   onClick={() => only(ctr.id)}
                 >
                   only
-                </button>
+                </Button>
               </div>
             ))}
           </div>

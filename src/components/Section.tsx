@@ -48,10 +48,10 @@ export function Section({ id, title, extra, closed, onToggle, children }: Sectio
   return (
     <div className="card">
       <div className="card-head">
-        <button type="button" className="sec-head" aria-expanded={open} onClick={() => onToggle(id)}>
+        <Button type="text" className="sec-head" aria-expanded={open} onClick={() => onToggle(id)}>
           <RightOutlined className="sec-chev" rotate={open ? 90 : 0} />
           <h3 className="section-title">{title}</h3>
-        </button>
+        </Button>
         {extra}
       </div>
       <Collapse open={open}>

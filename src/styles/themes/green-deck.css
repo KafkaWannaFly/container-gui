@@ -21,7 +21,23 @@ html[data-theme="green-deck"] .card.metric:hover {
   background: var(--obsidian);
 }
 
-html[data-theme="green-deck"] .ant-btn:not(.win-btn) {
+html[data-theme="green-deck"]
+  .ant-btn:not(
+    .win-btn,
+    .g-chip,
+    .lg-chip,
+    .g-ts,
+    .g-tag,
+    .statusbar-endpoint-switch,
+    .g-dag-node,
+    .k8s-gnode,
+    .cmd-palette-item,
+    .search-toggle,
+    .k8s-chev,
+    .k8s-topen,
+    .seg,
+    .k8s-zoom-reset
+  ) {
   border-radius: var(--radius-pill);
 }
 

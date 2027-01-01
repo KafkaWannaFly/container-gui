@@ -130,9 +130,9 @@ function ServicePortsCell({ ctr }: { ctr: ContainerSummary }) {
         return (
           <span key={`${port.publicPort}->${port.privatePort}/${port.type}`} className="mono dim port-row">
             <Tooltip title={`Open ${url} in the browser`}>
-              <button type="button" className="port-link" onClick={() => void openUrl(url)}>
+              <Button type="link" className="port-link" onClick={() => void openUrl(url)}>
                 localhost:{port.publicPort}
-              </button>
+              </Button>
             </Tooltip>
             {" → "}
             {port.privatePort}/{port.type}

@@ -147,6 +147,7 @@
 }
 
 .fs-crumb .seg {
+  height: auto;
   padding: 1px 3px;
   border-radius: var(--radius-sm);
   cursor: pointer;

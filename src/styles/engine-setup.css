@@ -18,33 +18,11 @@
   outline-offset: 1px;
 }
 
-.engine-card input[type="radio"] {
-  position: absolute;
-  opacity: 0;
-  width: 0;
-  height: 0;
-  pointer-events: none;
+.engine-card.ant-radio-wrapper {
+  margin-inline-end: 0;
 }
 
-.engine-card-radio {
-  width: 16px;
-  height: 16px;
-  flex: 0 0 auto;
+.engine-card .ant-radio {
+  align-self: flex-start;
   margin-top: 3px;
-  border-radius: var(--radius-pill);
-  border: 2px solid var(--ash);
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-}
-
-.engine-card:focus-within .engine-card-radio {
-  border-color: var(--lime);
-}
-
-.engine-card-radio-dot {
-  width: 7px;
-  height: 7px;
-  border-radius: var(--radius-pill);
-  background: var(--lime);
 }

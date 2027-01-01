@@ -16,6 +16,7 @@
   align-items: center;
   gap: 7px;
   height: 26px;
+  font-weight: 400;
   padding: 0 10px;
   border-radius: var(--radius-pill);
   cursor: pointer;
@@ -126,6 +127,7 @@
   position: absolute;
   display: flex;
   flex-direction: column;
+  align-items: stretch;
   justify-content: center;
   gap: 2px;
   background: var(--obsidian);
@@ -148,6 +150,7 @@
 
 .tag-pill {
   appearance: none;
+  height: auto;
   border: 0;
   padding: 0;
   background: none;

@@ -1,4 +1,4 @@
-import { Tooltip } from "antd";
+import { Button, Tooltip } from "antd";
 import { useMemo } from "react";
 import type { KubeNode, KubeSnapshot } from "../../../types/kubernetes";
 import { KubeKindIcon } from "../KubeKindIcon";
@@ -120,21 +120,21 @@ export function KubeGraphNodeLayer({
                   : { left: box.x, top: box.y, width: box.w, height: box.h }
               }
             >
-              <button
-                type="button"
+              <Button
+                type="text"
                 className="k8s-gnode-hit"
                 aria-label={`Select ${node.kind} ${node.name}`}
                 onClick={() => onSelect(node.id)}
               />
               <KubeKindIcon kind={node.kind} size={16} color={kindColor(node.kind)} />
-              <button
-                type="button"
+              <Button
+                type="text"
                 className="nm mono truncate"
                 aria-label={`Open ${node.kind}/${node.name} details`}
                 onClick={() => onOpen(node)}
               >
                 {truncate(node.name, 28)}
-              </button>
+              </Button>
               <span className="sub truncate">{truncate(node.subtitle ?? kindLabel(node.kind), 34)}</span>
               {node.kind === "Pod" ? (
                 <span

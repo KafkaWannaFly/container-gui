@@ -73,21 +73,10 @@ export function PodsTab({ detail, onNavigateObject }: KubeDetailTabProps) {
         title: "Pod",
         dataIndex: "name",
         render: (name: string, pod) => (
-          <button
-            type="button"
+          <Button
+            type="text"
             className="row-link"
             onClick={() => onNavigateObject("Pod", pod.namespace, pod.name)}
-            style={{
-              display: "inline-flex",
-              alignItems: "center",
-              gap: 6,
-              background: "none",
-              border: 0,
-              padding: 0,
-              font: "inherit",
-              cursor: "pointer",
-              textAlign: "left",
-            }}
           >
             <KubeKindIcon kind="Pod" size={13} color={kindColor("Pod")} />
             <span className="mono">
@@ -100,7 +89,7 @@ export function PodsTab({ detail, onNavigateObject }: KubeDetailTabProps) {
                 search.highlight(name)
               )}
             </span>
-          </button>
+          </Button>
         ),
       },
       {
@@ -146,24 +135,15 @@ export function PodsTab({ detail, onNavigateObject }: KubeDetailTabProps) {
         render: (_, pod) => (
           <span style={{ display: "inline-flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
             {pod.node ? (
-              <button
-                type="button"
+              <Button
+                type="text"
                 className="row-link"
+                style={{ gap: 5 }}
                 onClick={() => onNavigateObject("Node", null, pod.node!)}
-                style={{
-                  display: "inline-flex",
-                  alignItems: "center",
-                  gap: 5,
-                  background: "none",
-                  border: 0,
-                  padding: 0,
-                  font: "inherit",
-                  cursor: "pointer",
-                }}
               >
                 <KubeKindIcon kind="Node" size={12} color={kindColor("Node")} />
                 <span className="mono">{search.highlight(pod.node)}</span>
-              </button>
+              </Button>
             ) : (
               <span className="mono dim">unscheduled</span>
             )}

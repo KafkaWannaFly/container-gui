@@ -1,5 +1,4 @@
-import { CopyOutlined } from "../../../components/icons";
-import { Pill } from "../../../components/ui";
+import { CopyableText, Pill } from "../../../components/ui";
 import type { KubeBackendHealth } from "../../../types/kubernetes";
 import { asNumber, asRecord, asString } from "./types";
 
@@ -17,16 +16,13 @@ export function CopyableValue({
   onCopy: (text: string, label: string) => void;
 }) {
   return (
-    <button
-      type="button"
-      className="copyable mono"
+    <CopyableText
       style={{ maxWidth: "100%", textAlign: "left", wordBreak: "break-all" }}
-      aria-label={`Copy ${label.toLowerCase()}`}
-      onClick={() => onCopy(text, label)}
+      label={`Copy ${label.toLowerCase()}`}
+      onCopy={() => onCopy(text, label)}
     >
       <span>{text}</span>
-      <CopyOutlined />
-    </button>
+    </CopyableText>
   );
 }
 

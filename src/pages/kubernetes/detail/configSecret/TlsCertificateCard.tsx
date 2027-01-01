@@ -1,7 +1,7 @@
 import { Button, Descriptions } from "antd";
 import { useEffect, useMemo, useState } from "react";
 import { CopyOutlined, DownloadOutlined } from "../../../../components/icons";
-import { Mono, Pill } from "../../../../components/ui";
+import { CopyableText, Mono, Pill } from "../../../../components/ui";
 import { formatSize, type ParsedPemInfo, sanitizeFileName } from "./shared";
 
 function useLeafSha256Fingerprint(leafDer: Uint8Array | null): string | null {
@@ -122,15 +122,12 @@ export function TlsCertificateCard({
                     key: "sha256",
                     label: "Leaf SHA-256 Fingerprint",
                     children: (
-                      <button
-                        type="button"
-                        className="copyable mono"
+                      <CopyableText
                         style={{ wordBreak: "break-all", textAlign: "left" }}
-                        onClick={() => onCopy(fingerprint, "SHA-256 fingerprint")}
+                        onCopy={() => onCopy(fingerprint, "SHA-256 fingerprint")}
                       >
                         <span>{fingerprint}</span>
-                        <CopyOutlined />
-                      </button>
+                      </CopyableText>
                     ),
                   },
                 ]

@@ -1,4 +1,4 @@
-import { Empty, Table, Tooltip } from "antd";
+import { Button, Empty, Table, Tooltip } from "antd";
 import { useMemo, useState } from "react";
 import { Section, useSections } from "../../../components/Section";
 import { Mono, Pill } from "../../../components/ui";
@@ -85,18 +85,6 @@ function navNamespace(peer: PeerInfo): string | null {
   }
   return peer.namespace;
 }
-
-const OBJ_LINK_STYLE = {
-  display: "inline-flex",
-  alignItems: "center",
-  gap: 6,
-  background: "none",
-  border: 0,
-  padding: 0,
-  cursor: "pointer",
-  font: "inherit",
-  textAlign: "left" as const,
-};
 
 export default function RelationshipsTab({ detail, onNavigateObject }: KubeDetailTabProps) {
   const { section } = useSections("k8s-detail.relationships", REL_SECTIONS);
@@ -222,15 +210,14 @@ export default function RelationshipsTab({ detail, onNavigateObject }: KubeDetai
             key: "object",
             render: (_, row) => (
               <span style={{ display: "inline-flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
-                <button
-                  type="button"
+                <Button
+                  type="text"
                   className="row-link"
-                  style={OBJ_LINK_STYLE}
                   onClick={() => onNavigateObject(row.peer.kind, navNamespace(row.peer), row.peer.name)}
                 >
                   <KubeKindIcon kind={row.peer.kind} size={14} color={kindColor(row.peer.kind)} />
                   <Mono>{row.peer.name}</Mono>
-                </button>
+                </Button>
                 {row.peer.namespace && row.peer.namespace !== detail.namespace ? (
                   <span className="mono dim" style={{ fontSize: 11.5 }}>
                     ({row.peer.namespace})
@@ -355,8 +342,8 @@ export default function RelationshipsTab({ detail, onNavigateObject }: KubeDetai
                   mouseEnterDelay={0.2}
                   title={`${kindLabel(n.peer.kind)} / ${n.peer.name}${n.edge.mechanism ? ` · ${n.edge.mechanism}` : ""}`}
                 >
-                  <button
-                    type="button"
+                  <Button
+                    type="text"
                     className={`k8s-gnode${hoveredKey === n.key ? " hov" : ""}`}
                     style={{ left: n.x, top: n.y, width: NODE_W, height: NODE_H }}
                     onMouseEnter={() => setHoveredKey(n.key)}
@@ -370,7 +357,7 @@ export default function RelationshipsTab({ detail, onNavigateObject }: KubeDetai
                         ? `${FAMILY_OUTGOING[n.edge.family]}: ${n.edge.mechanism}`
                         : kindLabel(n.peer.kind)}
                     </span>
-                  </button>
+                  </Button>
                 </Tooltip>
               ))}
 
@@ -398,8 +385,8 @@ export default function RelationshipsTab({ detail, onNavigateObject }: KubeDetai
                   mouseEnterDelay={0.2}
                   title={`${kindLabel(n.peer.kind)} / ${n.peer.name}${n.edge.mechanism ? ` · ${n.edge.mechanism}` : ""}`}
                 >
-                  <button
-                    type="button"
+                  <Button
+                    type="text"
                     className={`k8s-gnode${hoveredKey === n.key ? " hov" : ""}`}
                     style={{ left: n.x, top: n.y, width: NODE_W, height: NODE_H }}
                     onMouseEnter={() => setHoveredKey(n.key)}
@@ -413,7 +400,7 @@ export default function RelationshipsTab({ detail, onNavigateObject }: KubeDetai
                         ? `${FAMILY_OUTGOING[n.edge.family]}: ${n.edge.mechanism}`
                         : kindLabel(n.peer.kind)}
                     </span>
-                  </button>
+                  </Button>
                 </Tooltip>
               ))}
             </div>

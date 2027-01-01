@@ -1,9 +1,11 @@
 import {
+  App,
   Alert,
   Button,
   Checkbox,
   Input,
   InputNumber,
+  Radio,
   Segmented,
   Select,
   Switch,
@@ -11,19 +13,27 @@ import {
   Tag,
   Tooltip,
 } from "antd";
-import { CloudDownloadOutlined, DeleteOutlined, ReloadOutlined } from "../../components/icons";
-import { CopyButton, Pill, ShortcutBadge, StateDot, StateTag } from "../../components/ui";
+import { useState } from "react";
+import { CloudDownloadOutlined, CopyOutlined, DeleteOutlined, ReloadOutlined } from "../../components/icons";
+import { Section } from "../../components/Section";
+import { CopyableText, CopyButton, Pill, ShortcutBadge, StateDot, StateTag } from "../../components/ui";
 import { useAppearanceStore } from "../../stores/appearanceStore";
 import { makeKubeEdge, makeKubeNode } from "../../test/fixtures/kube";
 import { getTheme, THEMES } from "../../theme/antdTheme";
 import type { KubeSnapshot } from "../../types/kubernetes";
+import { KubeObjectLink } from "../kubernetes/detail/KubeObjectLink";
 import KubeGraph from "../kubernetes/KubeGraph";
+import { KubeKindIcon } from "../kubernetes/KubeKindIcon";
+import { kindColor } from "../kubernetes/model";
 import {
+  ChooseEngineDemo,
+  ContainerFilterDemo,
   DependenciesDemo,
   EnvDemo,
   ExecDemo,
   FilesDemo,
   GroupLogsDemo,
+  KubeTreeDemo,
   LogsDemo,
   MonitorDemo,
 } from "./GalleryDemos";
@@ -73,8 +83,13 @@ const tableRows = [
 ];
 
 export default function ComponentGallery() {
+  const { message } = App.useApp();
   const themeId = useAppearanceStore((state) => state.themeId);
   const setThemeId = useAppearanceStore((state) => state.setThemeId);
+  const [chipOn, setChipOn] = useState(true);
+  const [eventLevel, setEventLevel] = useState("all");
+  const [demoTab, setDemoTab] = useState("overview");
+  const [sectionClosed, setSectionClosed] = useState<string[]>([]);
   const theme = getTheme(themeId);
   const sortedThemes = [...THEMES].toSorted((a, b) => a.name.localeCompare(b.name));
 
@@ -164,6 +179,35 @@ export default function ComponentGallery() {
               <Checkbox defaultChecked>Follow logs</Checkbox>
             </div>
             <Segmented options={["Overview", "Logs", "YAML"]} defaultValue="Overview" />
+            <Radio.Group defaultValue="podman">
+              <Radio value="podman">Podman</Radio>
+              <Radio value="dockerWsl">Docker (WSL)</Radio>
+            </Radio.Group>
+            <Input.TextArea placeholder="Text area" rows={2} />
+            <Input.TextArea
+              variant="borderless"
+              className="code-view panel"
+              rows={5}
+              defaultValue={"apiVersion: apps/v1\nkind: Deployment\nmetadata:\n  name: web"}
+              spellCheck={false}
+              style={{
+                height: "auto",
+                minHeight: 0,
+                maxHeight: "none",
+                whiteSpace: "pre",
+                resize: "vertical",
+              }}
+            />
+            <Checkbox
+              className="switch-label"
+              style={{ gap: 0 }}
+              styles={{ label: { paddingInlineStart: 6, paddingInlineEnd: 0 } }}
+              defaultChecked
+            >
+              <span className="dim" style={{ fontSize: 12 }}>
+                Only variables that differ
+              </span>
+            </Checkbox>
           </div>
         </section>
 
@@ -266,6 +310,138 @@ export default function ComponentGallery() {
           </div>
         </section>
 
+        <section className="card gallery-card">
+          <div className="section-title">Inline buttons and links</div>
+          <div className="gallery-stack">
+            <div className="gallery-row">
+              <CopyableText
+                onCopy={() => {
+                  void message.success("Sample container ID copied");
+                }}
+              >
+                98528cb2d76b
+              </CopyableText>
+              <Button
+                type="text"
+                className="tag-pill"
+                aria-label="Copy nginx:1.27"
+                onClick={() => {
+                  void message.success("Image reference copied");
+                }}
+              >
+                <Pill tone="green">
+                  nginx:1.27
+                  <CopyOutlined className="tag-pill-icon" />
+                </Pill>
+              </Button>
+            </div>
+            <div className="gallery-row">
+              <span className="mono dim port-row">
+                <Tooltip title="Open http://localhost:8080 in the browser">
+                  <Button
+                    type="link"
+                    className="port-link"
+                    onClick={() => {
+                      void message.info("Would open http://localhost:8080");
+                    }}
+                  >
+                    localhost:8080
+                  </Button>
+                </Tooltip>
+                {" → "}
+                80/tcp
+              </span>
+              <Button
+                type="link"
+                className="link-btn"
+                onClick={() => {
+                  void message.info("Show hidden lines");
+                }}
+              >
+                Show hidden lines
+              </Button>
+            </div>
+            <div className="gallery-row">
+              <KubeObjectLink kind="Deployment" namespace="default" name="web" onNavigate={() => {}} />
+              <Button
+                type="text"
+                className="row-link"
+                onClick={() => {
+                  void message.info("Open pod details");
+                }}
+              >
+                <KubeKindIcon kind="Pod" size={13} color={kindColor("Pod")} />
+                <span className="mono">web-7d9f-abcde</span>
+              </Button>
+            </div>
+            <div className="gallery-row">
+              <Button
+                type="text"
+                className={`g-chip${chipOn ? "" : " off"}`}
+                aria-pressed={chipOn}
+                onClick={() => setChipOn((value) => !value)}
+              >
+                Lifecycle events
+              </Button>
+              <div className="lg-chips">
+                <Button
+                  type="text"
+                  className={`lg-chip${eventLevel === "all" ? " on" : ""}`}
+                  aria-pressed={eventLevel === "all"}
+                  onClick={() => setEventLevel("all")}
+                >
+                  All (14)
+                </Button>
+                <Button
+                  type="text"
+                  className={`lg-chip${eventLevel === "normal" ? " on" : ""}`}
+                  aria-pressed={eventLevel === "normal"}
+                  onClick={() => setEventLevel("normal")}
+                >
+                  Normal (12)
+                </Button>
+                <Button
+                  type="text"
+                  className={`lg-chip warn${eventLevel === "warning" ? " on" : ""}`}
+                  aria-pressed={eventLevel === "warning"}
+                  onClick={() => setEventLevel("warning")}
+                >
+                  Warning (2)
+                </Button>
+              </div>
+            </div>
+            <div className="k8s-tabs-bar">
+              {[
+                { key: "overview", label: "Overview" },
+                { key: "pods", label: "Pods", count: 2 },
+                { key: "events", label: "Events", count: 3 },
+              ].map((item) => (
+                <Button
+                  key={item.key}
+                  type="text"
+                  role="tab"
+                  aria-selected={demoTab === item.key}
+                  className={demoTab === item.key ? "k8s-tab active" : "k8s-tab"}
+                  onClick={() => setDemoTab(item.key)}
+                >
+                  <span>{item.label}</span>
+                  {item.count ? <span className="k8s-tab-cnt">{item.count}</span> : null}
+                </Button>
+              ))}
+              <span className="k8s-tab-sep" aria-hidden="true" />
+              <Button
+                type="text"
+                role="tab"
+                aria-selected={demoTab === "yaml"}
+                className={demoTab === "yaml" ? "k8s-tab active" : "k8s-tab"}
+                onClick={() => setDemoTab("yaml")}
+              >
+                <span>YAML</span>
+              </Button>
+            </div>
+          </div>
+        </section>
+
         <section className="gallery-block gallery-card-wide">
           <div className="section-title">Logs tab</div>
           <LogsDemo />
@@ -301,6 +477,42 @@ export default function ComponentGallery() {
         <section className="gallery-block gallery-card-wide">
           <div className="section-title">Environment variables</div>
           <EnvDemo />
+        </section>
+
+        <section className="gallery-block gallery-card-wide">
+          <div className="section-title">Collapsible section header</div>
+          <Section
+            id="gallery-demo"
+            title="Network settings"
+            extra={
+              <span className="dim" style={{ fontSize: 12 }}>
+                Click the header to fold
+              </span>
+            }
+            closed={sectionClosed}
+            onToggle={() =>
+              setSectionClosed((prev) => (prev.includes("gallery-demo") ? [] : ["gallery-demo"]))
+            }
+          >
+            <div className="dim" style={{ fontSize: 12 }}>
+              Section body content inside the collapsible card.
+            </div>
+          </Section>
+        </section>
+
+        <section className="gallery-block gallery-card-wide">
+          <div className="section-title">Engine setup choice (Radio cards)</div>
+          <ChooseEngineDemo />
+        </section>
+
+        <section className="gallery-block gallery-card-wide">
+          <div className="section-title">Container filter (Checkbox rows and link actions)</div>
+          <ContainerFilterDemo />
+        </section>
+
+        <section className="gallery-block gallery-card-wide">
+          <div className="section-title">Kubernetes object tree</div>
+          <KubeTreeDemo snapshot={snapshot} />
         </section>
 
         <section className="card gallery-card gallery-card-wide">

@@ -1,4 +1,4 @@
-import { Tooltip } from "antd";
+import { Button, Tooltip } from "antd";
 import { type KeyboardEvent, type MouseEvent, type ReactNode, useEffect, useMemo, useRef } from "react";
 import { CaretRightOutlined, ExportOutlined } from "../../components/icons";
 import type { useSearch } from "../../components/ui";
@@ -25,8 +25,8 @@ type Row =
 function Chevron({ open, leaf, onClick }: { open?: boolean; leaf?: boolean; onClick?: () => void }) {
   if (leaf) return <span className="k8s-chev leaf" />;
   return (
-    <button
-      type="button"
+    <Button
+      type="text"
       className="k8s-chev"
       aria-label={open ? "Collapse" : "Expand"}
       aria-expanded={open}
@@ -42,7 +42,7 @@ function Chevron({ open, leaf, onClick }: { open?: boolean; leaf?: boolean; onCl
           transition: "transform 0.12s",
         }}
       />
-    </button>
+    </Button>
   );
 }
 
@@ -263,8 +263,8 @@ export default function KubeTree({
                 {row.pods ? ` · ${row.pods} pod${row.pods === 1 ? "" : "s"}` : ""}
               </span>
               <Tooltip title={`Inspect Namespace ${row.namespace}`}>
-                <button
-                  type="button"
+                <Button
+                  type="text"
                   className="k8s-topen"
                   aria-label={`Inspect Namespace ${row.namespace}`}
                   onClick={(event) => {
@@ -273,7 +273,7 @@ export default function KubeTree({
                   }}
                 >
                   <ExportOutlined />
-                </button>
+                </Button>
               </Tooltip>
             </div>
           );
@@ -314,8 +314,8 @@ export default function KubeTree({
                 ) : null}
                 <span className="k8s-tmeta">{relativeAge(node.createdAt)}</span>
                 <Tooltip title={`Inspect ${node.kind}/${node.name}`}>
-                  <button
-                    type="button"
+                  <Button
+                    type="text"
                     className="k8s-topen"
                     aria-label={`Inspect ${node.kind} ${node.name}`}
                     onClick={(event) => {
@@ -324,7 +324,7 @@ export default function KubeTree({
                     }}
                   >
                     <ExportOutlined />
-                  </button>
+                  </Button>
                 </Tooltip>
               </span>
             </div>
@@ -381,8 +381,8 @@ export default function KubeTree({
                 ) : null}
                 <span className="k8s-tmeta">{relativeAge(pod.createdAt)}</span>
                 <Tooltip title={`Inspect Pod/${pod.name}`}>
-                  <button
-                    type="button"
+                  <Button
+                    type="text"
                     className="k8s-topen"
                     aria-label={`Inspect Pod ${pod.name}`}
                     onClick={(event) => {
@@ -391,7 +391,7 @@ export default function KubeTree({
                     }}
                   >
                     <ExportOutlined />
-                  </button>
+                  </Button>
                 </Tooltip>
               </span>
             </div>
@@ -439,8 +439,8 @@ export default function KubeTree({
                 </Badge>
               ) : null}
               <Tooltip title={`Inspect container ${row.container.name} in Pod/${row.pod.name}`}>
-                <button
-                  type="button"
+                <Button
+                  type="text"
                   className="k8s-topen"
                   aria-label={`Inspect container ${row.container.name}`}
                   onClick={(event) => {
@@ -449,7 +449,7 @@ export default function KubeTree({
                   }}
                 >
                   <ExportOutlined />
-                </button>
+                </Button>
               </Tooltip>
             </span>
           </div>

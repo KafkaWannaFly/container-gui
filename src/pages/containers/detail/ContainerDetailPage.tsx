@@ -23,7 +23,7 @@ import {
   StopOutlined,
 } from "../../../components/icons";
 import TabTransition from "../../../components/TabTransition";
-import { Mono, Pill, StateDot } from "../../../components/ui";
+import { CopyableText, Mono, Pill, StateDot } from "../../../components/ui";
 import { usePageCommands } from "../../../hooks/usePageCommands";
 import { compactDuration, isZeroTime } from "../../../lib/format";
 import { queryKeys } from "../../../lib/queryClient";
@@ -486,14 +486,7 @@ export default function ContainerDetailPage() {
                   <Mono>{ctr.Config?.Image ?? shortId(ctr.Image ?? "")}</Mono>
                 )}
                 <span className="dim">·</span>
-                <button
-                  type="button"
-                  className="copyable mono"
-                  onClick={() => onCopy(ctr.Id, "Container ID")}
-                >
-                  {shortId(ctr.Id)}
-                  <CopyOutlined />
-                </button>
+                <CopyableText onCopy={() => onCopy(ctr.Id, "Container ID")}>{shortId(ctr.Id)}</CopyableText>
                 <span className="dim">·</span>
                 <span className="mono dim">{statusLine(ctr)}</span>
               </div>

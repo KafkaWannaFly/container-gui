@@ -10,7 +10,7 @@ import {
   HistoryOutlined,
   InfoCircleOutlined,
 } from "../../../components/icons";
-import { Mono, Pill, StateDot } from "../../../components/ui";
+import { CopyableText, Mono, Pill, StateDot } from "../../../components/ui";
 import { type ContainerSummary, type ImageInspect, shortId } from "../../../types/docker";
 import HeaderStats from "./HeaderStats";
 import { formatPlatform, registryPath, resolveManifest } from "./imageDetailUtils";
@@ -113,10 +113,7 @@ export default function ImageDetailHeader({
             <div className="detail-sub">
               <Mono>{manifest && tag ? `${registryPath(repo)}:${tag}` : repo}</Mono>
               <span className="dim">·</span>
-              <button type="button" className="copyable mono" onClick={() => onCopy(image.Id, "Image ID")}>
-                {shortId(image.Id)}
-                <CopyOutlined />
-              </button>
+              <CopyableText onCopy={() => onCopy(image.Id, "Image ID")}>{shortId(image.Id)}</CopyableText>
               <span className="dim">·</span>
               <span className="mono dim">
                 {created ? `created ${formatDistanceToNow(created, { addSuffix: true })}` : "created unknown"}
@@ -134,9 +131,9 @@ export default function ImageDetailHeader({
         {sortedTags.length ? (
           <div className="tag-row" style={{ display: "flex", flexWrap: "wrap", gap: 6, marginTop: 12 }}>
             {sortedTags.map((t) => (
-              <button
+              <Button
                 key={t}
-                type="button"
+                type="text"
                 className="tag-pill"
                 title={`Copy ${repo}:${t}`}
                 aria-label={`Copy ${repo}:${t}`}
@@ -146,7 +143,7 @@ export default function ImageDetailHeader({
                   {t}
                   <CopyOutlined className="tag-pill-icon" />
                 </Pill>
-              </button>
+              </Button>
             ))}
           </div>
         ) : null}
