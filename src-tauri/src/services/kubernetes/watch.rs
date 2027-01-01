@@ -37,6 +37,9 @@ const LIST_PAGE: u32 = 500;
 /// Quiet period that coalesces a burst of changes (a rollout touches many
 /// Pods) into one refetch.
 const CHANGE_DEBOUNCE: Duration = Duration::from_millis(750);
+/// Number of watched object families; used to tell when every initial list
+/// has either succeeded or failed.
+const FAMILY_COUNT: usize = 16;
 
 type Errors = Arc<Mutex<HashMap<&'static str, String>>>;
 
@@ -175,6 +178,38 @@ impl ClusterWatch {
             .lock()
             .unwrap_or_else(|err| err.into_inner())
             .elapsed()
+    }
+
+    /// Families ready for the first snapshot. Waits at most `grace` for the
+    /// initial lists so a slow or forbidden family never holds up the page;
+    /// the rest stream in through change notifications. If nothing is ready
+    /// by then, waits up to `budget` for the first list or for every watch to
+    /// fail (e.g. an unreachable server).
+    pub async fn initial_ready_families(
+        &self,
+        grace: Duration,
+        budget: Duration,
+    ) -> HashSet<&'static str> {
+        let deadline = Instant::now() + budget;
+        let mut ready = self.stores.ready_families(grace).await;
+        while ready.is_empty() {
+            let failed = {
+                let errors = self.errors.lock().unwrap_or_else(|err| err.into_inner());
+                errors
+                    .keys()
+                    .filter(|label| !ready.contains(**label))
+                    .count()
+            };
+            let remaining = deadline.saturating_duration_since(Instant::now());
+            if failed >= FAMILY_COUNT || remaining.is_zero() {
+                break;
+            }
+            ready = self
+                .stores
+                .ready_families(remaining.min(Duration::from_millis(100)))
+                .await;
+        }
+        ready
     }
 
     pub fn is_primed(&self) -> bool {

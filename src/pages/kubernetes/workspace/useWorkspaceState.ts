@@ -60,6 +60,11 @@ function useKubeSnapshotQuery(
       previousQuery?.queryKey[1] === (selection?.id ?? "") ? previous : undefined,
     staleTime: 10_000,
     retry: false,
+    // A failed snapshot has no cached data for React Query to fall back on,
+    // so remounting the page would normally retry from scratch. Keep the
+    // error until the cluster changes, an event invalidates it, or the user
+    // retries/refreshes explicitly.
+    retryOnMount: false,
     // Changes arrive as `kubernetes://changed` (see useDockerEvents), and
     // snapshots are served from the backend's watch cache, so this poll is
     // cheap. It also keeps the backend watch alive while the page is visible;

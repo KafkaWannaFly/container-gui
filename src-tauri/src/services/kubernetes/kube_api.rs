@@ -36,7 +36,10 @@ use crate::repositories::{
 };
 use crate::services::infrastructure::{IEventPublisher, IEventSink};
 
-/// How long the first snapshot of a watch waits for the initial lists.
+/// How long the first snapshot of a watch waits for the initial lists before
+/// returning what is ready (the rest fills in through watch events).
+const READY_GRACE: Duration = Duration::from_millis(750);
+/// Upper bound for waiting on the first list when no family is ready yet.
 const READY_TIMEOUT: Duration = Duration::from_secs(15);
 /// Upper bound for one snapshot request, connect included.
 const SNAPSHOT_TIMEOUT: Duration = Duration::from_secs(25);
@@ -275,14 +278,16 @@ impl KubeApi {
     async fn read_snapshot(&self, request: &KubeSnapshotRequest) -> AppResult<KubeSnapshotDto> {
         let watch = self.watch_for(request).await?;
         watch.touch();
-        // The first snapshot waits for the initial lists; later ones answer
-        // from whatever is in the stores right now.
-        let wait = if watch.is_primed() {
-            Duration::ZERO
+        // The first snapshot gives initial lists a short grace period, then
+        // answers with whatever is ready; later ones answer immediately from
+        // the stores and pending families arrive through change events.
+        let ready = if watch.is_primed() {
+            watch.stores.ready_families(Duration::ZERO).await
         } else {
-            READY_TIMEOUT
+            watch
+                .initial_ready_families(READY_GRACE, READY_TIMEOUT)
+                .await
         };
-        let ready = watch.stores.ready_families(wait).await;
         let errors = watch
             .errors
             .lock()

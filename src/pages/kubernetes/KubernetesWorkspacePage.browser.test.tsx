@@ -1,3 +1,4 @@
+import { QueryClient } from "@tanstack/react-query";
 import { clearMocks } from "@tauri-apps/api/mocks";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup } from "vitest-browser-react";
@@ -99,5 +100,31 @@ describe("KubernetesWorkspacePage commands", () => {
     void getPageCommand("kube.search.clear").action();
     await expect.element(searchInput).toHaveValue("");
     await expect.poll(() => getPageCommand("kube.search.clear").disabled).toBe(true);
+  });
+
+  it("keeps a failed snapshot cached when the page remounts", async () => {
+    const ipc = setupIpcMock({
+      kubernetes_clusters: [kubeClusterFixture],
+      kubernetes_probe: kubeStatusFixture,
+      kubernetes_snapshot: () => {
+        throw new Error("cluster unreachable");
+      },
+    });
+    const queryClient = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    });
+
+    const screen = await renderWithProviders(<KubernetesWorkspacePage />, {
+      queryClient,
+      initialEntries: ["/kubernetes"],
+    });
+    await expect.element(page.getByText("Snapshot unavailable")).toBeVisible();
+    const calls = ipc.callsFor("kubernetes_snapshot").length;
+
+    await screen.rerender(<div />);
+    await screen.rerender(<KubernetesWorkspacePage />);
+
+    await expect.element(page.getByText("Snapshot unavailable")).toBeVisible();
+    expect(ipc.callsFor("kubernetes_snapshot").length).toBe(calls);
   });
 });
