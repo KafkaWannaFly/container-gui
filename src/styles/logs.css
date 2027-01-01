@@ -376,13 +376,13 @@
   contain: inline-size;
 }
 
-/* Unified /logs page without metrics cards: give the freed space to the log view. */
+/* Unified /logs page: toolbar-only layout like other top-level pages. */
 .lg-unified-card .g-log {
-  height: calc(100vh - 320px);
+  height: calc(100vh - 230px);
 }
 
 .lg-unified-card .g-col .g-log {
-  height: calc(100vh - 360px);
+  height: calc(100vh - 265px);
 }
 
 /* Grouped Docker + Kubernetes source picker */

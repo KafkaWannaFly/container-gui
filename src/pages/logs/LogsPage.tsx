@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { Alert, Empty, Tag } from "antd";
+import { Alert, Empty } from "antd";
 import { format } from "date-fns";
 import { useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import {
@@ -69,31 +69,13 @@ export default function LogsPage() {
   const kubeConnected = kubeProbe.data?.state === "connected";
 
   return (
-    <div className="page">
-      <div>
-        <div className="crumbs">
-          Docker + Kubernetes <span>/</span> Logs
-        </div>
-        <div className="head-row" style={{ alignItems: "center" }}>
-          <h1 className="detail-title">Logs</h1>
-          <span style={{ flex: 1 }} />
-          <Tag style={{ marginInlineEnd: 0, paddingInline: 9 }}>
-            Docker {dockerConnected ? "connected" : "offline"}
-          </Tag>
-          <Tag style={{ marginInlineEnd: 0, paddingInline: 9 }}>
-            {cluster ? `${cluster.name} ${kubeConnected ? "connected" : "offline"}` : "No Kubernetes cluster"}
-          </Tag>
-        </div>
-      </div>
-
-      <UnifiedLogsWorkspace
-        key={`${dockerEndpoint}|${cluster?.id ?? ""}`}
-        scopeKey={`${dockerEndpoint}|${cluster?.id ?? ""}`}
-        dockerConnected={dockerConnected}
-        cluster={cluster}
-        kubeConnected={kubeConnected}
-      />
-    </div>
+    <UnifiedLogsWorkspace
+      key={`${dockerEndpoint}|${cluster?.id ?? ""}`}
+      scopeKey={`${dockerEndpoint}|${cluster?.id ?? ""}`}
+      dockerConnected={dockerConnected}
+      cluster={cluster}
+      kubeConnected={kubeConnected}
+    />
   );
 }
 
@@ -312,83 +294,85 @@ function UnifiedLogsWorkspace({
     : "Waiting for log output.";
 
   return (
-    <div className="card lg-unified-card">
-      <LogsPanel
-        sources={catalog}
-        rows={rows}
-        counts={counts}
-        searchInputProps={search.inputProps}
-        searchPlaceholder="Search messages, pods, containers…"
-        highlight={deferredSearch.highlight}
-        level={level}
-        setLevel={setLevel}
-        tail={tail}
-        setTail={setTail}
-        tailOptions={TAIL_OPTIONS}
-        tailWidth={162}
-        searchWidth={240}
-        stamps={stamps}
-        zone={zone}
-        wrap={wrap}
-        pretty={pretty}
-        hasJson={hasJson}
-        prettyMode="always"
-        onUpdateLogs={setLogs}
-        follow={follow}
-        setFollow={setFollow}
-        view={view}
-        setView={setView}
-        showViewToggle={selectedSources.length > 1}
-        showSourceFilter
-        sourceFilterNode={
-          <SourceScopePicker
-            sources={catalog}
-            hiddenSources={hiddenSources}
-            enabledCount={enabledCount}
-            maxStreams={maxStreams}
-            budgetNotice={budgetNotice}
-            onApplyHidden={commitHidden}
-          />
-        }
-        showSourceTag
-        sourceNoun="Sources"
-        hiddenSources={hiddenSources}
-        setHiddenSources={setHiddenForPanel}
-        canClear={allLines.length > 0}
-        onClear={clearLogs}
-        actionsInMenu
-        download={{
-          onClick: saveLogs,
-          disabled: rows.length === 0,
-          title: "Save visible logs to file",
-          ariaLabel: "Save logs",
-          menuLabel: "Download logs",
-        }}
-        warnings={warnings}
-        clearedCount={clearedCount}
-        onUnclear={() => setClearedSeq(-1)}
-        summary={`${rows.length} lines from ${activeSourceCount} sources · ${enabledCount} of ${catalog.length} selected${summaryZone}`}
-        hint="Tip: click a timestamp to line up Docker and Kubernetes at that moment."
-        emptyText={emptyText}
-        emptySources={
-          <>
-            {catalog.length === 0 && !containersQuery.isLoading && !snapshotQuery.isLoading ? (
-              <div style={{ marginTop: 12 }}>
-                <Empty description="No log sources found on the connected Docker engine or Kubernetes cluster" />
-              </div>
-            ) : null}
-            {snapshotQuery.isError && kubeConnected ? (
-              <Alert
-                type="warning"
-                showIcon
-                style={{ marginTop: 12 }}
-                title="Could not load Kubernetes pod catalog"
-                description="Kubernetes sources are unavailable; Docker sources continue to stream."
-              />
-            ) : null}
-          </>
-        }
-      />
+    <div className="page">
+      <div className="card lg-unified-card">
+        <LogsPanel
+          sources={catalog}
+          rows={rows}
+          counts={counts}
+          searchInputProps={search.inputProps}
+          searchPlaceholder="Search messages, pods, containers…"
+          highlight={deferredSearch.highlight}
+          level={level}
+          setLevel={setLevel}
+          tail={tail}
+          setTail={setTail}
+          tailOptions={TAIL_OPTIONS}
+          tailWidth={162}
+          searchWidth={240}
+          stamps={stamps}
+          zone={zone}
+          wrap={wrap}
+          pretty={pretty}
+          hasJson={hasJson}
+          prettyMode="always"
+          onUpdateLogs={setLogs}
+          follow={follow}
+          setFollow={setFollow}
+          view={view}
+          setView={setView}
+          showViewToggle={selectedSources.length > 1}
+          showSourceFilter
+          sourceFilterNode={
+            <SourceScopePicker
+              sources={catalog}
+              hiddenSources={hiddenSources}
+              enabledCount={enabledCount}
+              maxStreams={maxStreams}
+              budgetNotice={budgetNotice}
+              onApplyHidden={commitHidden}
+            />
+          }
+          showSourceTag
+          sourceNoun="Sources"
+          hiddenSources={hiddenSources}
+          setHiddenSources={setHiddenForPanel}
+          canClear={allLines.length > 0}
+          onClear={clearLogs}
+          actionsInMenu
+          download={{
+            onClick: saveLogs,
+            disabled: rows.length === 0,
+            title: "Save visible logs to file",
+            ariaLabel: "Save logs",
+            menuLabel: "Download logs",
+          }}
+          warnings={warnings}
+          clearedCount={clearedCount}
+          onUnclear={() => setClearedSeq(-1)}
+          summary={`${rows.length} lines from ${activeSourceCount} sources · ${enabledCount} of ${catalog.length} selected${summaryZone}`}
+          hint="Tip: click a timestamp to line up Docker and Kubernetes at that moment."
+          emptyText={emptyText}
+          emptySources={
+            <>
+              {catalog.length === 0 && !containersQuery.isLoading && !snapshotQuery.isLoading ? (
+                <div style={{ marginTop: 12 }}>
+                  <Empty description="No log sources found on the connected Docker engine or Kubernetes cluster" />
+                </div>
+              ) : null}
+              {snapshotQuery.isError && kubeConnected ? (
+                <Alert
+                  type="warning"
+                  showIcon
+                  style={{ marginTop: 12 }}
+                  title="Could not load Kubernetes pod catalog"
+                  description="Kubernetes sources are unavailable; Docker sources continue to stream."
+                />
+              ) : null}
+            </>
+          }
+        />
+      </div>
     </div>
   );
 }
