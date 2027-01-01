@@ -38,7 +38,7 @@ export default function LogsSection() {
           <div className="dim" style={{ fontSize: 12, marginTop: 4 }}>
             Maximum log sources streamed at once on the Logs page. Applies on the next selection.
           </div>
-          <p style={{ color: "var(--amber)", fontSize: 12, margin: "6px 0 0", lineHeight: 1.5 }}>
+          <p className="dim" style={{ fontSize: 12, margin: "6px 0 0", lineHeight: 1.5 }}>
             Warning: every selected source opens its own log connection on the Docker engine or the Kubernetes
             kubelet API. High limits can increase CPU, memory, and network usage, slow down the app, or make
             container and cluster APIs less responsive.
