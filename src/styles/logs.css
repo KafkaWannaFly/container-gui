@@ -376,6 +376,15 @@
   contain: inline-size;
 }
 
+/* Unified /logs page without metrics cards: give the freed space to the log view. */
+.lg-unified-card .g-log {
+  height: calc(100vh - 320px);
+}
+
+.lg-unified-card .g-col .g-log {
+  height: calc(100vh - 360px);
+}
+
 /* Grouped Docker + Kubernetes source picker */
 .lg-picker-panel {
   width: 392px;
