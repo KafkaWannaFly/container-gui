@@ -301,7 +301,7 @@ function UnifiedLogsWorkspace({
           rows={rows}
           counts={counts}
           searchInputProps={search.inputProps}
-          searchPlaceholder="Search messages, pods, containers…"
+          searchPlaceholder="Search logs"
           highlight={deferredSearch.highlight}
           level={level}
           setLevel={setLevel}
