@@ -6,6 +6,7 @@ import { page } from "vitest/browser";
 import dockerStatusConnected from "../../../test-data/ipc/DockerStatus.connected.json";
 import kubeStatusConnected from "../../../test-data/ipc/KubeStatus.connected.json";
 import { useKubernetesStore } from "../../stores/kubernetesStore";
+import { useLogsFilterStore } from "../../stores/logsFilterStore";
 import { makeContainer } from "../../test/fixtures/docker";
 import { makeKubeContainer, makeKubeEdge, makeKubeNode } from "../../test/fixtures/kube";
 import { type ChannelDriver, createChannelDriver, setupIpcMock } from "../../test/ipc";
@@ -152,6 +153,7 @@ describe("LogsPage (unified Docker + Kubernetes logs)", () => {
   beforeEach(() => {
     clearMocks();
     resetCommandPaletteStore();
+    useLogsFilterStore.setState({ byScope: {} });
     // Stylesheets load only in main.tsx; give Virtuoso's scroll container an explicit viewport height.
     testStyle = document.createElement("style");
     testStyle.textContent = ".lg-list { height: 420px !important; width: 1100px; }";
@@ -168,6 +170,7 @@ describe("LogsPage (unified Docker + Kubernetes logs)", () => {
     testStyle = null;
     clearMocks();
     resetCommandPaletteStore();
+    useLogsFilterStore.setState({ byScope: {} });
     useKubernetesStore.setState({ selection: null, namespaces: {} });
     localStorage.removeItem("cgui:kubernetes");
     vi.restoreAllMocks();
@@ -249,5 +252,38 @@ describe("LogsPage (unified Docker + Kubernetes logs)", () => {
     expect(document.querySelector(".lg-picker-panel .ant-segmented")).toBeNull();
     await expect.element(page.getByText("Compose", { exact: true }).first()).toBeVisible();
     await expect.element(page.getByText("Namespace", { exact: true }).first()).toBeVisible();
+  });
+
+  it("restores source selection and search query when navigating away and back", async () => {
+    setupUnifiedIpc();
+    await renderWithProviders(<LogsPage />, { initialEntries: ["/logs"] });
+    await expect
+      .element(page.getByRole("button", { name: "Log sources shown" }))
+      .toHaveTextContent("Sources 4/6");
+
+    // Toggle off the K8s namespace group so only 2 Docker sources remain selected.
+    await page.getByRole("button", { name: "Log sources shown" }).click();
+    await page.getByRole("checkbox", { name: "Toggle Namespace shop" }).click();
+    await expect
+      .element(page.getByRole("button", { name: "Log sources shown" }))
+      .toHaveTextContent("Sources 2/6");
+
+    // Type a search query using the native input setter so React receives input.
+    const searchInput = document.querySelector<HTMLInputElement>(".card input");
+    if (searchInput) {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set?.call(searchInput, "worker");
+      searchInput.dispatchEvent(new Event("input", { bubbles: true }));
+    }
+    await expect.poll(() => document.querySelector<HTMLInputElement>(".card input")?.value).toBe("worker");
+
+    // Leave the route (unmount) and return (fresh mount).
+    await cleanup();
+    setupUnifiedIpc();
+    await renderWithProviders(<LogsPage />, { initialEntries: ["/logs"] });
+
+    await expect
+      .element(page.getByRole("button", { name: "Log sources shown" }))
+      .toHaveTextContent("Sources 2/6");
+    await expect.poll(() => document.querySelector<HTMLInputElement>(".card input")?.value).toBe("worker");
   });
 });

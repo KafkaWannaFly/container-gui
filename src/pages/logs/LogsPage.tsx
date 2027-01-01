@@ -1,7 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { Alert, Empty, Tag } from "antd";
 import { format } from "date-fns";
-import { useDeferredValue, useMemo, useRef, useState } from "react";
+import { useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import {
   ClearOutlined,
   DownloadOutlined,
@@ -24,6 +24,7 @@ import { useSaveFile } from "../../hooks/useSaveFile";
 import { queryKeys } from "../../lib/queryClient";
 import { getDockerStatus, getKubeSnapshot, listContainers, saveTextToFile } from "../../services/tauriApi";
 import { useKubernetesStore } from "../../stores/kubernetesStore";
+import { useLogsFilterStore } from "../../stores/logsFilterStore";
 import { useLogsPreferences } from "../../stores/preferencesStore";
 import {
   buildStreamSubscriptions,
@@ -91,6 +92,7 @@ export default function LogsPage() {
 
       <UnifiedLogsWorkspace
         key={`${dockerEndpoint}|${cluster?.id ?? ""}`}
+        scopeKey={`${dockerEndpoint}|${cluster?.id ?? ""}`}
         dockerConnected={dockerConnected}
         cluster={cluster}
         kubeConnected={kubeConnected}
@@ -100,27 +102,38 @@ export default function LogsPage() {
 }
 
 function UnifiedLogsWorkspace({
+  scopeKey,
   dockerConnected,
   cluster,
   kubeConnected,
 }: {
+  scopeKey: string;
   dockerConnected: boolean;
   cluster: KubePageConn | null;
   kubeConnected: boolean;
 }) {
-  const search = useSearch();
+  const savedFilter = useLogsFilterStore((s) => s.byScope[scopeKey]);
+  const setFilter = useLogsFilterStore((s) => s.setFilter);
+  const search = useSearch(savedFilter?.query ?? "");
   const deferredSearch = useDeferredValue(search);
   const save = useSaveFile();
   const { stamps, wrap, pretty, maxStreams, setLogs } = useLogsPreferences();
 
-  const [level, setLevel] = useState<LogLevelFilter>("all");
-  const [tail, setTail] = useState(DEFAULT_TAIL);
-  const [view, setView] = useState<LogViewMode>("merged");
+  const level: LogLevelFilter = savedFilter?.level ?? "all";
+  const tail = savedFilter?.tail ?? DEFAULT_TAIL;
+  const view: LogViewMode = savedFilter?.view ?? "merged";
+  const setLevel = (value: LogLevelFilter) => setFilter(scopeKey, { level: value });
+  const setTail = (value: string) => setFilter(scopeKey, { tail: value });
+  const setView = (value: LogViewMode) => setFilter(scopeKey, { view: value });
+
   const [follow, setFollow] = useState(true);
   const [clearedSeq, setClearedSeq] = useState(-1);
-  const [hiddenOverride, setHiddenOverride] = useState<string[] | null>(null);
   const [budgetNotice, setBudgetNotice] = useState<string | null>(null);
   const lastBroadHiddenRef = useRef<string[] | null>(null);
+
+  useEffect(() => {
+    setFilter(scopeKey, { query: search.query });
+  }, [scopeKey, search.query, setFilter]);
 
   const containersQuery = useQuery({
     queryKey: queryKeys.containers(true),
@@ -160,10 +173,26 @@ function UnifiedLogsWorkspace({
     () => defaultHiddenIds(catalog, kubePrefNamespaces),
     [catalog, kubePrefNamespaces],
   );
-  const hiddenSources = useMemo(() => hiddenOverride ?? defaultHidden, [hiddenOverride, defaultHidden]);
+  const defaultSelectedIds = useMemo(() => {
+    const hidden = new Set(defaultHidden);
+    return catalog.filter((s) => !hidden.has(s.id)).map((s) => s.id);
+  }, [catalog, defaultHidden]);
+  const savedSelectedIds = savedFilter?.selectedIds ?? null;
+  const effectiveSelectedIds = useMemo(
+    () => savedSelectedIds ?? defaultSelectedIds,
+    [savedSelectedIds, defaultSelectedIds],
+  );
+  const selectedIdSet = useMemo(() => new Set(effectiveSelectedIds), [effectiveSelectedIds]);
+  const hiddenSources = useMemo(
+    () => catalog.filter((s) => !selectedIdSet.has(s.id)).map((s) => s.id),
+    [catalog, selectedIdSet],
+  );
   const hiddenSet = useMemo(() => new Set(hiddenSources), [hiddenSources]);
 
-  const selectedSources = useMemo(() => catalog.filter((s) => !hiddenSet.has(s.id)), [catalog, hiddenSet]);
+  const selectedSources = useMemo(
+    () => catalog.filter((s) => selectedIdSet.has(s.id)),
+    [catalog, selectedIdSet],
+  );
   const enabledCount = selectedSources.length;
   const sourceMap = useMemo(() => new Map(catalog.map((s) => [s.id, s])), [catalog]);
   const exportSourceMap = useMemo(
@@ -180,7 +209,8 @@ function UnifiedLogsWorkspace({
     }
     setBudgetNotice(null);
     if (countEnabledSources(catalog, nextSet) !== 1) lastBroadHiddenRef.current = nextHidden;
-    setHiddenOverride(nextHidden);
+    const nextSelectedIds = catalog.filter((s) => !nextSet.has(s.id)).map((s) => s.id);
+    setFilter(scopeKey, { selectedIds: nextSelectedIds });
   };
 
   // `LogsPanel` uses this for solo/un-solo. Un-solo emits [], which would otherwise
@@ -276,7 +306,7 @@ function UnifiedLogsWorkspace({
       icon: <SyncOutlined />,
       badge: view === "split" ? "split" : "merged",
       disabled: selectedSources.length < 2,
-      action: () => setView((prev) => (prev === "split" ? "merged" : "split")),
+      action: () => setFilter(scopeKey, { view: view === "split" ? "merged" : "split" }),
     },
   ]);
 
