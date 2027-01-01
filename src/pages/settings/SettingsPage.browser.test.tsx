@@ -148,7 +148,9 @@ describe("SettingsPage commands", () => {
     await renderWithProviders(<SettingsPage />, { initialEntries: ["/settings"] });
 
     await expect.element(page.getByText("Log stream limit")).toBeVisible();
-    await expect.element(page.getByText("Stream limits affect engine and cluster load")).toBeVisible();
+    await expect
+      .element(page.getByText(/High limits can increase CPU, memory, and network usage/))
+      .toBeVisible();
     const numberInput = page.getByRole("spinbutton", { name: "Log stream limit" });
     await expect.element(numberInput).toHaveValue("30");
 
@@ -159,7 +161,7 @@ describe("SettingsPage commands", () => {
     await noLimit.click();
     await expect.poll(() => usePreferencesStore.getState().logs.maxStreams).toBeNull();
     await expect.element(numberInput).toBeDisabled();
-    await expect.element(page.getByText("No limit set on log streams")).toBeVisible();
+    await expect.element(page.getByText(/can open hundreds of concurrent streams at once/)).toBeVisible();
 
     await noLimit.click();
     await expect.poll(() => usePreferencesStore.getState().logs.maxStreams).toBe(45);
