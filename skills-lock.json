@@ -1,29 +1,33 @@
 {
-  "version": 1,
   "skills": {
     "antd": {
-      "source": "ant-design/ant-design-cli",
-      "sourceType": "github",
+      "commit": "a2ad7f2e78e407a150c63b59708f6317567b5b25",
+      "computedHash": "5c90756e65d1308803c97c9f2d2429c61883be8641386a54f2656d441a1998cc",
       "skillPath": "skills/antd/SKILL.md",
-      "computedHash": "768fdf6d639de736784bb97c24f37cde2607824916583337f2c10f05ba0e5d35"
+      "source": "ant-design/ant-design-cli",
+      "sourceType": "github"
     },
     "rust-async-patterns": {
-      "source": "wshobson/agents",
-      "sourceType": "github",
+      "commit": "6bd882757248cbe78282d8625b61fec169bf3045",
+      "computedHash": "52c7c67b98b153f52f6a1731b29962c139fe6f721954dc4c105cc245aa757c7d",
       "skillPath": "plugins/systems-programming/skills/rust-async-patterns/SKILL.md",
-      "computedHash": "9203b9abc8238c578887994730421879778720184b027859fecda3f76d31ab05"
+      "source": "wshobson/agents",
+      "sourceType": "github"
     },
     "tauri-v2": {
-      "source": "nodnarbnitram/claude-code-extensions",
-      "sourceType": "github",
+      "commit": "35e7f7deae689e12b94f9c242b8f59efe0f66476",
+      "computedHash": "785f2858f21d8d6757c136dded755da9ebb16d292391defcb7171e445c03e77d",
       "skillPath": ".claude/skills/tauri-v2/SKILL.md",
-      "computedHash": "7108944eec3bef17686df9ebae9c9bdbee7809744930c8734c979e3c4573eaab"
+      "source": "nodnarbnitram/claude-code-extensions",
+      "sourceType": "github"
     },
     "vercel-react-best-practices": {
-      "source": "vercel-labs/agent-skills",
-      "sourceType": "github",
+      "commit": "18e8440f8e9eebe072fe1617bf19af957e942a97",
+      "computedHash": "5b2570ca07db182833ba721f0f2c4482370a91a2d4b494050c3388fb8efe6a05",
       "skillPath": "skills/react-best-practices/SKILL.md",
-      "computedHash": "ca7b0c0c6e5f2750043f7f0cd72d16ac4e2abc48f9b5500d047a4b77a2506212"
+      "source": "vercel-labs/agent-skills",
+      "sourceType": "github"
     }
-  }
+  },
+  "version": 2
 }

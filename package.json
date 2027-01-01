@@ -23,6 +23,7 @@
     "i": "concurrently --group --names front,back \"pnpm run i:front\" \"pnpm run i:back\"",
     "i:front": "pnpm install",
     "i:back": "cargo fetch --manifest-path src-tauri/Cargo.toml",
+    "update-skills": "pnpm dlx skills update -p -y",
     "check": "cargo check --manifest-path src-tauri/Cargo.toml",
     "check:front": "oxlint --type-aware && stylelint \"src/**/*.css\" && oxfmt --check",
     "clean": "concurrently --group --names front,back \"pnpm run clean:front\" \"pnpm run clean:back\"",
