@@ -28,6 +28,14 @@ function parseRgb(color: string): [number, number, number] {
   return [Number(match[1]), Number(match[2]), Number(match[3])];
 }
 
+function hexToRgb(hex: string): [number, number, number] {
+  return [
+    Number.parseInt(hex.slice(1, 3), 16),
+    Number.parseInt(hex.slice(3, 5), 16),
+    Number.parseInt(hex.slice(5, 7), 16),
+  ];
+}
+
 function channelLuminance(v: number): number {
   const c = v / 255;
   return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
@@ -81,6 +89,62 @@ it("mirrors active theme display, ui, mono fonts and OpenType features to :root"
   expect(root.style.getPropertyValue("--font-display")).toBe(rawblock.fonts.display);
   expect(root.style.getPropertyValue("--font-ui")).toBe(rawblock.fonts.ui);
   expect(root.style.getPropertyValue("--font-mono")).toBe(rawblock.fonts.mono);
+});
+
+it("drives custom CSS colors, semantic aliases, radii, and light-mode tokens from AppTheme", async () => {
+  useAppearanceStore.setState({ themeId: "linear" });
+  const screen = await render(
+    <>
+      <ThemeEffects />
+      <div className="card" />
+      <div className="panel" />
+      <div className="nav-item" />
+      <span className="kbd" />
+    </>,
+  );
+
+  const root = document.documentElement;
+  const card = screen.container.querySelector(".card") as HTMLElement;
+  const panel = screen.container.querySelector(".panel") as HTMLElement;
+  const navItem = screen.container.querySelector(".nav-item") as HTMLElement;
+  const kbd = screen.container.querySelector(".kbd") as HTMLElement;
+
+  expect(root.dataset.mode).toBe("dark");
+  expect(getComputedStyle(document.body).backgroundColor).toBe("rgb(8, 9, 10)");
+  expect(getComputedStyle(card).borderTopLeftRadius).toBe("12px");
+  expect(getComputedStyle(panel).borderTopLeftRadius).toBe("8px");
+  expect(getComputedStyle(navItem).borderTopLeftRadius).toBe("6px");
+  expect(getComputedStyle(kbd).borderTopLeftRadius).toBe("4px");
+  expect(getComputedStyle(root).getPropertyValue("--bg-surface").trim()).toBe("#0f1011");
+
+  act(() => {
+    useAppearanceStore.getState().setThemeId("swiss-minimal");
+  });
+  const swissMinimal = getTheme("swiss-minimal");
+  expect(root.dataset.mode).toBe("light");
+  expect(parseRgb(getComputedStyle(document.body).backgroundColor)).toEqual(
+    hexToRgb(swissMinimal.palette.void),
+  );
+  expect(getComputedStyle(card).borderTopLeftRadius).toBe("0px");
+  expect(getComputedStyle(panel).borderTopLeftRadius).toBe("0px");
+  expect(getComputedStyle(navItem).borderTopLeftRadius).toBe("0px");
+  expect(getComputedStyle(kbd).borderTopLeftRadius).toBe("0px");
+  expect(getComputedStyle(root).getPropertyValue("--ctp-blue").trim()).toBe("#1e66f5");
+
+  act(() => {
+    useAppearanceStore.getState().setThemeId("shopvibe");
+  });
+  expect(getComputedStyle(card).borderTopLeftRadius).toBe("16px");
+  expect(getComputedStyle(panel).borderTopLeftRadius).toBe("12px");
+  expect(getComputedStyle(navItem).borderTopLeftRadius).toBe("16px");
+
+  act(() => {
+    useAppearanceStore.getState().setThemeId("aurora");
+  });
+  expect(root.dataset.mode).toBe("dark");
+  expect(getComputedStyle(navItem).borderTopLeftRadius).toBe("10px");
+  expect(getComputedStyle(kbd).borderTopLeftRadius).toBe("6px");
+  expect(getComputedStyle(root).getPropertyValue("--ctp-blue").trim()).toBe("#89b4fa");
 });
 
 it("rawblock theme borders only the outer search input wrapper, never the inner text input", async () => {

@@ -1,6 +1,5 @@
-/* ---------- ShopVibe (prototypes/shopvibe.md) ---------- */
+/* ---------- ShopVibe (designs/shopvibe.md) ---------- */
 html[data-theme="shopvibe"] .card {
-  border-radius: 16px;
   border-color: var(--graphite);
   box-shadow:
     0 4px 6px rgb(0 0 0 / 7%),

@@ -45,6 +45,7 @@ export {
 export {
   DEFAULT_ICON_PACK_ID,
   DEFAULT_THEME_ID,
+  DEFAULT_THEME_RADII,
   ICON_PACK_IDS,
   IconPackIdSchema,
   THEME_IDS,
@@ -55,6 +56,7 @@ export {
   type ThemeFonts,
   type ThemeId,
   type ThemePalette,
+  type ThemeRadii,
 } from "./types";
 
 export const THEMES: readonly AppTheme[] = [

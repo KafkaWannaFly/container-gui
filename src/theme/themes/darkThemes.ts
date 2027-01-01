@@ -1,5 +1,5 @@
 import { buildAntdTheme } from "../buildAntdTheme";
-import type { AppTheme, ThemePalette } from "../types";
+import { type AppTheme, DEFAULT_THEME_RADII, type ThemePalette, type ThemeRadii } from "../types";
 
 const BE_VIETNAM_PRO = '"Be Vietnam Pro", system-ui, -apple-system, sans-serif';
 const JETBRAINS_MONO = '"JetBrains Mono", ui-monospace, monospace';
@@ -26,7 +26,7 @@ const linearPalette: ThemePalette = {
 
 /**
  * Linear-inspired "midnight precision instrument" theme.
- * Tokens mirror DESIGN.md.
+ * Tokens mirror designs/linear.md.
  */
 export const linearTheme: AppTheme = {
   id: "linear",
@@ -41,6 +41,7 @@ export const linearTheme: AppTheme = {
     uiFeatures: '"cv01" 1, "ss03" 1, "zero" 1',
     monoFeatures: '"cv01" 1, "ss03" 1',
   },
+  radii: DEFAULT_THEME_RADII,
   swatches: ["#08090a", "#e4f222", "#d0d6e0"],
   antd: buildAntdTheme("dark", linearPalette),
 };
@@ -65,9 +66,11 @@ const auroraPalette: ThemePalette = {
   amber: "#f59e0b",
 };
 
+const auroraRadii: ThemeRadii = { sm: 6, md: 10, lg: 12, xl: 12 };
+
 /**
  * Aurora UI theme inspired by Northern Lights mesh gradients
- * (prototypes/aurora.md: Electric Blue #0080FF, Magenta #FF1493, Cyan #00FFFF).
+ * (designs/aurora.md: Electric Blue #0080FF, Magenta #FF1493, Cyan #00FFFF).
  */
 export const auroraTheme: AppTheme = {
   id: "aurora",
@@ -80,11 +83,11 @@ export const auroraTheme: AppTheme = {
     ui: BE_VIETNAM_PRO,
     mono: JETBRAINS_MONO,
   },
+  radii: auroraRadii,
   swatches: ["#0080ff", "#ff1493", "#00ffff"],
   antd: buildAntdTheme("dark", auroraPalette, {
     primaryText: "#ffffff",
-    buttonRadius: 10,
-    cardRadius: 12,
+    radii: auroraRadii,
     buttonWeight: 600,
   }),
 };
@@ -109,8 +112,10 @@ const highPerformancePalette: ThemePalette = {
   amber: "#ffab00",
 };
 
+const highPerformanceRadii: ThemeRadii = { sm: 4, md: 8, lg: 8, xl: 8 };
+
 /**
- * High Performance Computing theme (prototypes/Alta Performance.md:
+ * High Performance Computing theme (designs/high-performance.md:
  * Performance Red #ED1C24, Electric Blue #00BFFF, Silver #C0C0C0).
  */
 export const highPerformanceTheme: AppTheme = {
@@ -124,11 +129,11 @@ export const highPerformanceTheme: AppTheme = {
     ui: '"Roboto", system-ui, -apple-system, sans-serif',
     mono: JETBRAINS_MONO,
   },
+  radii: highPerformanceRadii,
   swatches: ["#ed1c24", "#00bfff", "#c0c0c0"],
   antd: buildAntdTheme("dark", highPerformancePalette, {
     primaryText: "#ffffff",
-    buttonRadius: 8,
-    cardRadius: 8,
+    radii: highPerformanceRadii,
     buttonWeight: 600,
   }),
 };
@@ -153,8 +158,10 @@ const immersiveEntertainmentPalette: ThemePalette = {
   amber: "#ffd700",
 };
 
+const immersiveEntertainmentRadii: ThemeRadii = { sm: 4, md: 8, lg: 8, xl: 8 };
+
 /**
- * Immersive Entertainment theme (prototypes/Estilo de Entretenimento Imersivo.md:
+ * Immersive Entertainment theme (designs/immersive-entertainment.md:
  * Streaming Red #E50914, Gold #FFD700, Purple #800080).
  */
 export const immersiveEntertainmentTheme: AppTheme = {
@@ -168,11 +175,11 @@ export const immersiveEntertainmentTheme: AppTheme = {
     ui: BE_VIETNAM_PRO,
     mono: JETBRAINS_MONO,
   },
+  radii: immersiveEntertainmentRadii,
   swatches: ["#e50914", "#ffd700", "#800080"],
   antd: buildAntdTheme("dark", immersiveEntertainmentPalette, {
     primaryText: "#ffffff",
-    buttonRadius: 8,
-    cardRadius: 8,
+    radii: immersiveEntertainmentRadii,
     buttonWeight: 600,
   }),
 };
@@ -197,8 +204,10 @@ const liquidGlassPalette: ThemePalette = {
   amber: "#fbbf24",
 };
 
+const liquidGlassRadii: ThemeRadii = { sm: 8, md: 12, lg: 12, xl: 12 };
+
 /**
- * Liquid Glass theme (prototypes/Liquid Glass.md:
+ * Liquid Glass theme (designs/liquid-glass.md:
  * Translucent fluid glass, #0066FF tertiary accent, 12px radius).
  */
 export const liquidGlassTheme: AppTheme = {
@@ -212,11 +221,11 @@ export const liquidGlassTheme: AppTheme = {
     ui: BE_VIETNAM_PRO,
     mono: JETBRAINS_MONO,
   },
+  radii: liquidGlassRadii,
   swatches: ["#0066ff", "#38bdf8", "#c084fc"],
   antd: buildAntdTheme("dark", liquidGlassPalette, {
     primaryText: "#ffffff",
-    buttonRadius: 12,
-    cardRadius: 12,
+    radii: liquidGlassRadii,
     buttonWeight: 600,
   }),
 };
@@ -241,8 +250,10 @@ const memphisPalette: ThemePalette = {
   amber: "#ffce5c",
 };
 
+const memphisRadii: ThemeRadii = { sm: 4, md: 8, lg: 8, xl: 8 };
+
 /**
- * Memphis Design theme (prototypes/memphis.md:
+ * Memphis Design theme (designs/memphis.md:
  * Pink #FF71CE, Yellow #FFCE5C, Mint #86CCCA, Periwinkle #6A7BB4).
  */
 export const memphisTheme: AppTheme = {
@@ -256,11 +267,11 @@ export const memphisTheme: AppTheme = {
     ui: BE_VIETNAM_PRO,
     mono: JETBRAINS_MONO,
   },
+  radii: memphisRadii,
   swatches: ["#ff71ce", "#ffce5c", "#86ccca"],
   antd: buildAntdTheme("dark", memphisPalette, {
     primaryText: "#18192c",
-    buttonRadius: 8,
-    cardRadius: 8,
+    radii: memphisRadii,
     buttonWeight: 600,
   }),
 };
@@ -285,8 +296,10 @@ const greenDeckPalette: ThemePalette = {
   amber: "#f59b23",
 };
 
+const greenDeckRadii: ThemeRadii = { sm: 4, md: 4, lg: 8, xl: 8 };
+
 /**
- * Green Deck theme (prototypes/green-deck.md:
+ * Green Deck theme (designs/green-deck.md:
  * Spotify Green #1DB954, Hover #1ED760, Void Black #121212, Surface #181818, pill buttons).
  */
 export const greenDeckTheme: AppTheme = {
@@ -300,11 +313,11 @@ export const greenDeckTheme: AppTheme = {
     ui: '"DM Sans", system-ui, -apple-system, sans-serif',
     mono: JETBRAINS_MONO,
   },
+  radii: greenDeckRadii,
   swatches: ["#1db954", "#121212", "#ffffff"],
   antd: buildAntdTheme("dark", greenDeckPalette, {
     primaryText: "#ffffff",
-    buttonRadius: 4,
-    cardRadius: 8,
+    radii: greenDeckRadii,
     buttonWeight: 700,
   }),
 };

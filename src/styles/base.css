@@ -1,34 +1,19 @@
+/*
+ * Palette vars (--void…--amber), font vars, and --radius-sm…--radius-xl come from
+ * AppTheme via applyThemeToDocument (main.tsx before mount, ThemeEffects on changes).
+ * Prefer the semantic aliases below over raw palette names in new rules.
+ */
 :root {
-  --void: #08090a;
-  --carbon: #0f1011;
-  --obsidian: #161718;
-  --graphite: #23252a;
-  --smoke: #383b3f;
-  --ash: #62666d;
-  --fog: #8a8f98;
-  --mist: #d0d6e0;
-  --bone: #e5e5e6;
-  --paper: #fff;
-  --lime: #e4f222;
-  --green: #27a644;
-  --coral: #eb5757;
-  --teal: #02b8cc;
-  --violet: #6366f1;
-  --lav: #8b5cf6;
-  --amber: #d9a441;
-  --radius-sm: 4px;
-  --radius-md: 6px;
-  --radius-lg: 8px;
-  --radius-xl: 12px;
+  --bg-page: var(--void);
+  --bg-surface: var(--carbon);
+  --bg-elevated: var(--obsidian);
+  --text-primary: var(--mist);
+  --text-secondary: var(--fog);
+  --accent: var(--lime);
   --radius-pill: 999px;
   --text-xs: 11px;
   --text-sm: 12px;
   --text-md: 13px;
-  --font-display: "Inter", system-ui, -apple-system, sans-serif;
-  --font-ui: "Inter", system-ui, -apple-system, sans-serif;
-  --font-mono: "JetBrains Mono", ui-monospace, monospace;
-  --font-ui-features: "cv01" 1, "ss03" 1, "zero" 1;
-  --font-mono-features: "cv01" 1, "ss03" 1;
   --ctp-text: var(--bone);
   --ctp-lavender: #b4befe;
   --ctp-blue: #89b4fa;
@@ -44,7 +29,7 @@
   --ctp-pink: #f5c2e7;
 }
 
-html[style*="color-scheme: light"] {
+html[data-mode="light"] {
   --ctp-text: var(--bone);
   --ctp-lavender: #7287fd;
   --ctp-blue: #1e66f5;
@@ -69,12 +54,12 @@ body,
 }
 
 html {
-  background: var(--void);
+  background: var(--bg-page);
 }
 
 body {
-  background: var(--void);
-  color: var(--mist);
+  background: var(--bg-page);
+  color: var(--text-primary);
   font-family: var(--font-ui);
   font-feature-settings: var(--font-ui-features);
   -webkit-font-smoothing: antialiased;

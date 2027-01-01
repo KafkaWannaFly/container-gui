@@ -1,10 +1,11 @@
 import { buildAntdTheme } from "../buildAntdTheme";
-import type { AppTheme, ThemePalette } from "../types";
+import type { AppTheme, ThemePalette, ThemeRadii } from "../types";
 
 const BE_VIETNAM_PRO = '"Be Vietnam Pro", system-ui, -apple-system, sans-serif';
 const JETBRAINS_MONO = '"JetBrains Mono", ui-monospace, monospace';
 const SPACE_MONO = '"Space Mono", ui-monospace, monospace';
 const ARCHIVO_BLACK = '"Archivo Black", Impact, "Arial Black", sans-serif';
+const ZERO_RADII: ThemeRadii = { sm: 0, md: 0, lg: 0, xl: 0 };
 
 const continuousCommercePalette: ThemePalette = {
   void: "#f3f5f7",
@@ -26,8 +27,10 @@ const continuousCommercePalette: ThemePalette = {
   amber: "#d49b00",
 };
 
+const continuousCommerceRadii: ThemeRadii = { sm: 2, md: 3, lg: 4, xl: 4 };
+
 /**
- * Continuous Commerce theme (prototypes/Compra Contínua.md:
+ * Continuous Commerce theme (designs/continuous-commerce.md:
  * Retail Orange #FF9900, Dark Slate #232F3E, Teal #00A8E1, 3px radius).
  */
 export const continuousCommerceTheme: AppTheme = {
@@ -41,11 +44,11 @@ export const continuousCommerceTheme: AppTheme = {
     ui: BE_VIETNAM_PRO,
     mono: JETBRAINS_MONO,
   },
+  radii: continuousCommerceRadii,
   swatches: ["#ff9900", "#232f3e", "#00a8e1"],
   antd: buildAntdTheme("light", continuousCommercePalette, {
     primaryText: "#232f3e",
-    buttonRadius: 3,
-    cardRadius: 4,
+    radii: continuousCommerceRadii,
     buttonWeight: 600,
   }),
 };
@@ -70,8 +73,10 @@ const flatDesignPalette: ThemePalette = {
   amber: "#d99b00",
 };
 
+const flatDesignRadii: ThemeRadii = { sm: 2, md: 4, lg: 4, xl: 4 };
+
 /**
- * Corporate Flat Design theme (prototypes/Flat Design.md:
+ * Corporate Flat Design theme (designs/flat-design.md:
  * Corporate Blue #007BFF, Dark Grey #343A40, Light Grey #F8F9FA, 4px radius).
  */
 export const flatDesignTheme: AppTheme = {
@@ -85,11 +90,11 @@ export const flatDesignTheme: AppTheme = {
     ui: '"Lato", system-ui, -apple-system, sans-serif',
     mono: JETBRAINS_MONO,
   },
+  radii: flatDesignRadii,
   swatches: ["#007bff", "#28a745", "#ffc107"],
   antd: buildAntdTheme("light", flatDesignPalette, {
     primaryText: "#ffffff",
-    buttonRadius: 4,
-    cardRadius: 4,
+    radii: flatDesignRadii,
     buttonWeight: 600,
   }),
 };
@@ -115,7 +120,7 @@ const swissMinimalPalette: ThemePalette = {
 };
 
 /**
- * Minimalism & Swiss Style theme (prototypes/Minimalism & Swiss Style.md:
+ * Minimalism & Swiss Style theme (designs/swiss-minimal.md:
  * Warm Beige #F5F1E8, White #FFFFFF, Taupe #B38B6D, sharp 0px edges).
  */
 export const swissMinimalTheme: AppTheme = {
@@ -129,11 +134,11 @@ export const swissMinimalTheme: AppTheme = {
     ui: BE_VIETNAM_PRO,
     mono: JETBRAINS_MONO,
   },
+  radii: ZERO_RADII,
   swatches: ["#141413", "#f5f1e8", "#b38b6d"],
   antd: buildAntdTheme("light", swissMinimalPalette, {
     primaryText: "#ffffff",
-    buttonRadius: 0,
-    cardRadius: 0,
+    radii: ZERO_RADII,
     buttonWeight: 600,
   }),
 };
@@ -159,7 +164,7 @@ const origamiPalette: ThemePalette = {
 };
 
 /**
- * Origami Geométrico theme (prototypes/Origami Geométrico.md:
+ * Origami Geométrico theme (designs/origami.md:
  * Paper White #FAFAFA, Ink #1A1A1A, Coral #FF6B6B, Sky Fold #87CEEB, Sage #A8D5BA, 0px corners).
  */
 export const origamiTheme: AppTheme = {
@@ -173,11 +178,11 @@ export const origamiTheme: AppTheme = {
     ui: '"Poppins", system-ui, -apple-system, sans-serif',
     mono: JETBRAINS_MONO,
   },
+  radii: ZERO_RADII,
   swatches: ["#ff6b6b", "#87ceeb", "#a8d5ba"],
   antd: buildAntdTheme("light", origamiPalette, {
     primaryText: "#ffffff",
-    buttonRadius: 0,
-    cardRadius: 0,
+    radii: ZERO_RADII,
     buttonWeight: 600,
   }),
 };
@@ -202,8 +207,10 @@ const flip7Palette: ThemePalette = {
   amber: "#e6b800",
 };
 
+const flip7Radii: ThemeRadii = { sm: 8, md: 16, lg: 12, xl: 12 };
+
 /**
- * Flip7 Card Game theme (prototypes/flip7-card-game.md:
+ * Flip7 Card Game theme (designs/flip7.md:
  * Primary Teal #2BA8A2, Accent Gold #FFD23F, Coral #EF6C4A, Surface Base #EFF8F7).
  */
 export const flip7Theme: AppTheme = {
@@ -217,11 +224,11 @@ export const flip7Theme: AppTheme = {
     ui: BE_VIETNAM_PRO,
     mono: '"Paper Mono", ui-monospace, monospace',
   },
+  radii: flip7Radii,
   swatches: ["#2ba8a2", "#ffd23f", "#ef6c4a"],
   antd: buildAntdTheme("light", flip7Palette, {
     primaryText: "#ffffff",
-    buttonRadius: 16,
-    cardRadius: 12,
+    radii: flip7Radii,
     buttonWeight: 700,
   }),
 };
@@ -246,8 +253,10 @@ const genesisPalette: ThemePalette = {
   amber: "#f59e0b",
 };
 
+const genesisRadii: ThemeRadii = { sm: 4, md: 6, lg: 8, xl: 12 };
+
 /**
- * Genesis theme (prototypes/genesis.md:
+ * Genesis theme (designs/genesis.md:
  * Indigo #6366F1, Near-Black #0A0A0A, Warm Gray #FAFAFA, Border #E8E8EC, 6px/12px radius).
  */
 export const genesisTheme: AppTheme = {
@@ -261,11 +270,11 @@ export const genesisTheme: AppTheme = {
     ui: '"DM Sans", system-ui, -apple-system, sans-serif',
     mono: JETBRAINS_MONO,
   },
+  radii: genesisRadii,
   swatches: ["#6366f1", "#0a0a0a", "#20970b"],
   antd: buildAntdTheme("light", genesisPalette, {
     primaryText: "#ffffff",
-    buttonRadius: 6,
-    cardRadius: 12,
+    radii: genesisRadii,
     buttonWeight: 500,
   }),
 };
@@ -291,7 +300,7 @@ const voiceboxPalette: ThemePalette = {
 };
 
 /**
- * VoiceBox theme (prototypes/voicebox.md:
+ * VoiceBox theme (designs/voicebox.md:
  * Black #0A0A0A, Red #EF4444, White #FAFAFA, Surface #F5F5F5, sharp 0px edges).
  */
 export const voiceboxTheme: AppTheme = {
@@ -305,11 +314,11 @@ export const voiceboxTheme: AppTheme = {
     ui: '"Work Sans", -apple-system, "Segoe UI", Helvetica, sans-serif',
     mono: '"Space Mono", "Courier New", Consolas, monospace',
   },
+  radii: ZERO_RADII,
   swatches: ["#0a0a0a", "#ef4444", "#fafafa"],
   antd: buildAntdTheme("light", voiceboxPalette, {
     primaryText: "#fafafa",
-    buttonRadius: 0,
-    cardRadius: 0,
+    radii: ZERO_RADII,
     buttonWeight: 700,
   }),
 };
@@ -335,7 +344,7 @@ const rawblockPalette: ThemePalette = {
 };
 
 /**
- * RawBlock Design System theme (prototypes/rawblock.md:
+ * RawBlock Design System theme (designs/rawblock.md:
  * Black #000000, White #FFFFFF, Hyperlink Blue #0000FF, thick borders, 0px corners).
  */
 export const rawblockTheme: AppTheme = {
@@ -349,11 +358,11 @@ export const rawblockTheme: AppTheme = {
     ui: '"Work Sans", system-ui, -apple-system, sans-serif',
     mono: SPACE_MONO,
   },
+  radii: ZERO_RADII,
   swatches: ["#000000", "#ffffff", "#0000ff"],
   antd: buildAntdTheme("light", rawblockPalette, {
     primaryText: "#ffffff",
-    buttonRadius: 0,
-    cardRadius: 0,
+    radii: ZERO_RADII,
     buttonWeight: 700,
   }),
 };
@@ -378,8 +387,10 @@ const shopvibePalette: ThemePalette = {
   amber: "#f59e0b",
 };
 
+const shopvibeRadii: ThemeRadii = { sm: 8, md: 12, lg: 12, xl: 16 };
+
 /**
- * ShopVibe theme (prototypes/shopvibe.md:
+ * ShopVibe theme (designs/shopvibe.md:
  * Fuchsia #D946EF, Cyan #22D3EE, Yellow #FACC15, Surface #FFFFFF, Background #FAFAFA).
  */
 export const shopvibeTheme: AppTheme = {
@@ -393,11 +404,11 @@ export const shopvibeTheme: AppTheme = {
     ui: '"Nunito", system-ui, -apple-system, sans-serif',
     mono: SPACE_MONO,
   },
+  radii: shopvibeRadii,
   swatches: ["#d946ef", "#22d3ee", "#facc15"],
   antd: buildAntdTheme("light", shopvibePalette, {
     primaryText: "#ffffff",
-    buttonRadius: 12,
-    cardRadius: 16,
+    radii: shopvibeRadii,
     buttonWeight: 700,
   }),
 };

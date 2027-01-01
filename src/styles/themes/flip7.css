@@ -1,4 +1,4 @@
-/* ---------- Flip7 (prototypes/flip7-card-game.md) ---------- */
+/* ---------- Flip7 (designs/flip7.md) ---------- */
 html[data-theme="flip7"] .card {
   border-radius: var(--radius-xl);
   border-left: 3px solid var(--lime);

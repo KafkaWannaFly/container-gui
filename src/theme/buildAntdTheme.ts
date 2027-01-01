@@ -1,5 +1,5 @@
 import { type ThemeConfig, theme } from "antd";
-import type { AntdThemeOptions, ThemePalette } from "./types";
+import { type AntdThemeOptions, DEFAULT_THEME_RADII, type ThemePalette } from "./types";
 
 function parseHex(hex: string): [number, number, number] {
   return [
@@ -37,8 +37,7 @@ export function buildAntdTheme(
   // Palette colors are 6-digit hex, so an alpha byte can be appended.
   const subtleFill = `${p.paper}05`;
   const tagFill = `${p.paper}0d`;
-  const radius = opts.buttonRadius ?? 6;
-  const radiusLG = opts.cardRadius ?? 12;
+  const radii = opts.radii ?? DEFAULT_THEME_RADII;
   // Ant Design's light algorithm generates a dark charcoal tint (#404040/#333333) for
   // near-black primaries, making selected Dropdown/Select/Steps items unreadable against dark text.
   const darkPrimaryOnLight = mode === "light" && relativeLuminance(p.lime) < 0.08;
@@ -87,8 +86,9 @@ export function buildAntdTheme(
       colorSuccess: p.green,
       colorWarning: p.amber,
       colorInfo: p.teal,
-      borderRadius: radius,
-      borderRadiusLG: radiusLG,
+      borderRadius: radii.md,
+      borderRadiusSM: radii.sm,
+      borderRadiusLG: radii.xl,
       fontFamily: "var(--font-ui)",
       fontFamilyCode: "var(--font-mono)",
       fontSize: 13,
@@ -113,7 +113,7 @@ export function buildAntdTheme(
         rowSelectedBg: "transparent",
         rowSelectedHoverBg: p.obsidian,
         borderColor: p.graphite,
-        headerBorderRadius: Math.min(radiusLG, 8),
+        headerBorderRadius: Math.min(radii.xl, 8),
         cellPaddingBlock: 10,
         cellPaddingInline: 12,
       },

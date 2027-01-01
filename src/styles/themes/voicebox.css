@@ -1,12 +1,4 @@
-/* ---------- VoiceBox (prototypes/voicebox.md) ---------- */
-html[data-theme="voicebox"] .card,
-html[data-theme="voicebox"] .nav-item,
-html[data-theme="voicebox"] .panel,
-html[data-theme="voicebox"] .sheet,
-html[data-theme="voicebox"] .g-dag-node {
-  border-radius: 0;
-}
-
+/* ---------- VoiceBox (designs/voicebox.md) ---------- */
 html[data-theme="voicebox"] .card {
   background: var(--void);
   border: 2px solid var(--obsidian);

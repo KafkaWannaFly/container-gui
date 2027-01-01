@@ -1,4 +1,4 @@
-/* ---------- Aurora theme (prototypes/aurora.md) ---------- */
+/* ---------- Aurora theme (designs/aurora.md) ---------- */
 html[data-theme="aurora"] body {
   background-color: var(--void);
 }

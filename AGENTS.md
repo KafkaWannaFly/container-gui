@@ -53,7 +53,7 @@
 ## Styles
 
 - Plain CSS in `src/styles/`, loaded only through `src/styles/index.css`. It declares the layers `reset, antd, base, features, themes` (antd joins through `<StyleProvider layer>` in `App.tsx`): a later layer wins whatever the specificity, and within a layer the later import wins. Import every stylesheet there with a `layer(...)`, never from components, because unlayered CSS beats all layers and `!important` rules rank in reverse layer order.
-- Reuse `.panel` (framed code, log, terminal and file views) and `.truncate` (one-line ellipsis), and use the `--radius-*` and `--text-*` variables from `base.css` instead of literal values.
+- Reuse `.panel` (framed code, log, terminal and file views) and `.truncate` (one-line ellipsis), and use CSS variables (`--bg-*`, `--text-primary`/`--text-secondary`/`--text-*` size vars, `--accent`, `--radius-*`, or palette vars like `--graphite`) instead of literal colors or radii. Palette and font vars are written from `AppTheme` by `applyThemeToDocument` (`main.tsx` pre-mount, `ThemeEffects` on change), and `--radius-sm`…`--radius-xl` come from `AppTheme.radii` (also fed to AntD via `buildAntdTheme`); do not hardcode palette, font, or radius-scale defaults in `base.css`.
 - `src/styles/styles.test.ts` fails on unused classes; add names built at runtime (such as `g-${level}`) to its exception list.
 - Put a rule in its feature file (`shared.css` for classes used across features, `themes/<theme-id>.css` for theme overrides). Class names are global, so keep the feature prefix (`k8s-`, `fs-`, `lg-`, `g-`, `cmd-palette-`).
 

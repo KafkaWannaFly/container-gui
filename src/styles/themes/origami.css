@@ -1,12 +1,4 @@
-/* ---------- Origami Geométrico (prototypes/Origami Geométrico.md) ---------- */
-html[data-theme="origami"] .card,
-html[data-theme="origami"] .nav-item,
-html[data-theme="origami"] .panel,
-html[data-theme="origami"] .sheet,
-html[data-theme="origami"] .g-dag-node {
-  border-radius: 0;
-}
-
+/* ---------- Origami Geométrico (designs/origami.md) ---------- */
 html[data-theme="origami"] .card {
   box-shadow:
     3px 3px 0 color-mix(in srgb, var(--smoke) 35%, transparent),

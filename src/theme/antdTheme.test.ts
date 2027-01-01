@@ -1,5 +1,5 @@
 /// <reference types="node" />
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readFileSync, readdirSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { theme as antdThemeApi } from "antd";
@@ -80,6 +80,14 @@ describe("antdTheme", () => {
     expect(getTheme(DEFAULT_THEME_ID)).toBe(linearTheme);
   });
 
+  it("has one lowercase kebab-case design doc named after each theme id in designs/", () => {
+    const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
+    const designsDir = path.join(repoRoot, "designs");
+    const expectedFiles = THEME_IDS.map((id) => `${id}.md`).toSorted();
+
+    expect(readdirSync(designsDir).toSorted()).toEqual(expectedFiles);
+  });
+
   it("registers every icon pack id in ICON_PACKS", () => {
     expect(ICON_PACKS).toHaveLength(ICON_PACK_IDS.length);
     for (const id of ICON_PACK_IDS) {
@@ -147,6 +155,43 @@ describe("antdTheme", () => {
           `Theme "${appTheme.id}" colorText (${tokens.colorText}) vs ${key} (${tokens[key]})`,
         ).toBeGreaterThanOrEqual(4.5);
       }
+    }
+  });
+
+  it("shares the same radii between AppTheme.radii and Ant Design tokens", () => {
+    for (const appTheme of THEMES) {
+      for (const value of Object.values(appTheme.radii)) {
+        expect(Number.isFinite(value) && value >= 0, `Theme "${appTheme.id}" radius ${value}`).toBe(true);
+      }
+      const tokens = antdThemeApi.getDesignToken(appTheme.antd);
+      expect(tokens.borderRadius, `Theme "${appTheme.id}" borderRadius`).toBe(appTheme.radii.md);
+      expect(tokens.borderRadiusSM, `Theme "${appTheme.id}" borderRadiusSM`).toBe(appTheme.radii.sm);
+      expect(tokens.borderRadiusLG, `Theme "${appTheme.id}" borderRadiusLG`).toBe(appTheme.radii.xl);
+    }
+  });
+
+  it("keeps palette, font, and radius-scale defaults out of base.css", () => {
+    const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
+    const baseCss = readFileSync(path.join(repoRoot, "src", "styles", "base.css"), "utf8").replace(
+      /\/\*[\s\S]*?\*\//g,
+      "",
+    );
+    const themeOwnedVars = [
+      ...Object.keys(linearTheme.palette),
+      "font-display",
+      "font-ui",
+      "font-mono",
+      "font-ui-features",
+      "font-mono-features",
+      "radius-sm",
+      "radius-md",
+      "radius-lg",
+      "radius-xl",
+    ];
+
+    for (const name of themeOwnedVars) {
+      const defined = new RegExp(`(?<![\\w-])--${name}\\s*:`).test(baseCss);
+      expect(defined, `base.css must not define --${name}; it is set from AppTheme`).toBe(false);
     }
   });
 });

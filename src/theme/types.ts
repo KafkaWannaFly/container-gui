@@ -56,6 +56,19 @@ export const ThemeIdSchema = z.enum(THEME_IDS);
 export type ThemeId = z.infer<typeof ThemeIdSchema>;
 export const DEFAULT_THEME_ID: ThemeId = "linear";
 
+export interface ThemeRadii {
+  /** Small inline elements (.kbd, compact chips); also AntD borderRadiusSM and CSS --radius-sm. */
+  sm: number;
+  /** Controls such as buttons, inputs, and nav items; AntD borderRadius and CSS --radius-md. */
+  md: number;
+  /** Framed panels and medium containers (.panel); CSS --radius-lg. */
+  lg: number;
+  /** Cards and large surfaces (.card); AntD borderRadiusLG and CSS --radius-xl. */
+  xl: number;
+}
+
+export const DEFAULT_THEME_RADII: ThemeRadii = { sm: 4, md: 6, lg: 8, xl: 12 };
+
 export interface AppTheme {
   id: ThemeId;
   name: string;
@@ -63,6 +76,7 @@ export interface AppTheme {
   mode: "dark" | "light";
   palette: ThemePalette;
   fonts: ThemeFonts;
+  radii: ThemeRadii;
   /** Swatch colors shown in the theme picker. */
   swatches: [string, string, string];
   antd: ThemeConfig;
@@ -70,8 +84,7 @@ export interface AppTheme {
 
 export interface AntdThemeOptions {
   primaryText?: string;
-  buttonRadius?: number;
-  cardRadius?: number;
+  radii?: ThemeRadii;
   buttonWeight?: number;
 }
 
