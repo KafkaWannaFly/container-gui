@@ -11,7 +11,7 @@ tauri-pilot against the real WebView2 window, which sees real Docker data.
 
 ## Already wired in this repo
 
-- `src-tauri/Cargo.toml`: `tauri-plugin-pilot = "0.7"`
+- `src-tauri/Cargo.toml`: `tauri-plugin-pilot = "0.8.2"`
 - `src-tauri/src/lib.rs`: `.plugin(tauri_plugin_pilot::init())` behind `#[cfg(debug_assertions)]`
   — so it is **never compiled into release builds**
 - `src-tauri/capabilities/default.json`: `"pilot:default"` permission (without it, `eval`
@@ -67,7 +67,8 @@ Global flags go before the subcommand: `tauri-pilot --window main snapshot -i`.
   in step; if `ping` fails after an upgrade, check both.
 - The plugin must be in the running build: it only exists with `cargo` debug builds
   (`pnpm run dev`), never in a release binary.
-- `screenshot` captures the WebView content only — no native window chrome, menus, or
-  system dialogs. For those, use OS-level automation instead.
+- `screenshot` captures the WebView content only — no native window chrome. For native
+  window chrome, use `screenshot_native --window-id <id> --output out.png` (platform window
+  id required). For system menus or dialogs outside the window, use OS-level automation.
 - Windows transport is a named pipe; the CLI cannot reach an app running inside WSL.
 - When done, stop the app tree: `taskkill /PID <dev-pid> /T /F`.
