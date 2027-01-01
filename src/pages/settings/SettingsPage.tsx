@@ -5,6 +5,7 @@ import AboutSection from "./sections/AboutSection";
 import AppearanceSection from "./sections/AppearanceSection";
 import DockerConnectionSection from "./sections/DockerConnectionSection";
 import KubernetesSection from "./sections/KubernetesSection";
+import LogsSection from "./sections/LogsSection";
 import SystemSection from "./sections/SystemSection";
 
 export default function SettingsPage() {
@@ -18,6 +19,7 @@ export default function SettingsPage() {
       <DockerConnectionSection switcher={switcher} onOpenSetup={() => setSetupOpen(true)} />
       <KubernetesSection />
       <AppearanceSection />
+      <LogsSection />
       <SystemSection />
       <AboutSection engineVersion={switcher.status.data?.engineVersion} />
     </div>

@@ -8,7 +8,7 @@ const ImageViewSchema = z.enum(["dockerfile", "layers"]);
 const ImageLayersSchema = z.enum(["table", "raw"]);
 
 const DEFAULTS = {
-  logs: { stamps: "local", wrap: true, pretty: true },
+  logs: { stamps: "local", wrap: true, pretty: true, maxStreams: 30 as number | null },
   image: { view: "dockerfile" as const, layers: "table" as const, wrap: false },
   files: { hidden: false, wrap: false },
   exec: { cheatsheet: true },
@@ -22,6 +22,8 @@ const LogsPreferencesSchema = z.object({
   stamps: z.string().catch(DEFAULTS.logs.stamps),
   wrap: z.boolean().catch(DEFAULTS.logs.wrap),
   pretty: z.boolean().catch(DEFAULTS.logs.pretty),
+  // Positive integer stream budget on /logs, or null for no limit.
+  maxStreams: z.number().int().min(1).nullable().catch(DEFAULTS.logs.maxStreams),
 });
 
 const ImagePreferencesSchema = z.object({
@@ -92,6 +94,7 @@ const legacy: Preferences = {
     stamps: readLegacyJSON("logs.timestamps", z.string()) ?? DEFAULTS.logs.stamps,
     wrap: readLegacyJSON("logs.wrap", z.boolean()) ?? DEFAULTS.logs.wrap,
     pretty: readLegacyJSON("logs.pretty", z.boolean()) ?? DEFAULTS.logs.pretty,
+    maxStreams: DEFAULTS.logs.maxStreams,
   },
   image: {
     view: readLegacyJSON("image.view", ImageViewSchema) ?? DEFAULTS.image.view,

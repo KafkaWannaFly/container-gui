@@ -22,7 +22,7 @@ describe("preferencesStore", () => {
     const usePreferencesStore = await loadStore();
     const state = usePreferencesStore.getState();
 
-    expect(state.logs).toEqual({ stamps: "local", wrap: true, pretty: true });
+    expect(state.logs).toEqual({ stamps: "local", wrap: true, pretty: true, maxStreams: 30 });
     expect(state.image).toEqual({ view: "dockerfile", layers: "table", wrap: false });
     expect(state.files).toEqual({ hidden: false, wrap: false });
     expect(state.exec).toEqual({ cheatsheet: true });
@@ -34,7 +34,16 @@ describe("preferencesStore", () => {
     const usePreferencesStore = await loadStore();
 
     usePreferencesStore.getState().setLogs({ stamps: "utc" });
-    expect(usePreferencesStore.getState().logs).toEqual({ stamps: "utc", wrap: true, pretty: true });
+    expect(usePreferencesStore.getState().logs).toEqual({
+      stamps: "utc",
+      wrap: true,
+      pretty: true,
+      maxStreams: 30,
+    });
+
+    usePreferencesStore.getState().setLogs({ maxStreams: null });
+    expect(usePreferencesStore.getState().logs.maxStreams).toBeNull();
+    usePreferencesStore.getState().setLogs({ maxStreams: 50 });
 
     usePreferencesStore.getState().setImage({ view: "layers", wrap: true });
     expect(usePreferencesStore.getState().image).toEqual({ view: "layers", layers: "table", wrap: true });
@@ -75,7 +84,7 @@ describe("preferencesStore", () => {
 
   it("round-trips persisted preferences across reloads", async () => {
     const first = await loadStore();
-    first.getState().setLogs({ stamps: "none", wrap: false });
+    first.getState().setLogs({ stamps: "none", wrap: false, maxStreams: 50 });
     first.getState().setImage({ view: "layers", layers: "raw" });
     first.getState().setFiles({ hidden: true, wrap: true });
     first.getState().setExec({ cheatsheet: false });
@@ -84,7 +93,7 @@ describe("preferencesStore", () => {
 
     const second = await loadStore();
     const state = second.getState();
-    expect(state.logs).toEqual({ stamps: "none", wrap: false, pretty: true });
+    expect(state.logs).toEqual({ stamps: "none", wrap: false, pretty: true, maxStreams: 50 });
     expect(state.image).toEqual({ view: "layers", layers: "raw", wrap: false });
     expect(state.files).toEqual({ hidden: true, wrap: true });
     expect(state.exec).toEqual({ cheatsheet: false });
@@ -92,12 +101,29 @@ describe("preferencesStore", () => {
     expect(state.sections).toEqual({ "volume-detail.overview": ["meta"] });
   });
 
+  it("round-trips an unlimited (null) stream limit and falls back on invalid persisted values", async () => {
+    const first = await loadStore();
+    first.getState().setLogs({ maxStreams: null });
+    const second = await loadStore();
+    expect(second.getState().logs.maxStreams).toBeNull();
+
+    localStorage.setItem(
+      STORAGE_KEY,
+      JSON.stringify({
+        state: { logs: { stamps: "local", wrap: true, pretty: true, maxStreams: 0 } },
+        version: 1,
+      }),
+    );
+    const third = await loadStore();
+    expect(third.getState().logs.maxStreams).toBe(30);
+  });
+
   it("recovers field by field when persisted data contains invalid values", async () => {
     localStorage.setItem(
       STORAGE_KEY,
       JSON.stringify({
         state: {
-          logs: { stamps: "utc", wrap: "not-a-bool", pretty: false },
+          logs: { stamps: "utc", wrap: "not-a-bool", pretty: false, maxStreams: -4 },
           image: { view: "invalid-view", layers: "raw", wrap: true },
           files: "corrupt-group",
           exec: { cheatsheet: false },
@@ -110,7 +136,7 @@ describe("preferencesStore", () => {
 
     const usePreferencesStore = await loadStore();
     const state = usePreferencesStore.getState();
-    expect(state.logs).toEqual({ stamps: "utc", wrap: true, pretty: false });
+    expect(state.logs).toEqual({ stamps: "utc", wrap: true, pretty: false, maxStreams: 30 });
     expect(state.image).toEqual({ view: "dockerfile", layers: "raw", wrap: true });
     expect(state.files).toEqual({ hidden: false, wrap: false });
     expect(state.exec).toEqual({ cheatsheet: false });
@@ -121,7 +147,12 @@ describe("preferencesStore", () => {
   it("falls back to defaults on corrupt JSON or non-object state", async () => {
     localStorage.setItem(STORAGE_KEY, "{not-json");
     const fromCorrupt = await loadStore();
-    expect(fromCorrupt.getState().logs).toEqual({ stamps: "local", wrap: true, pretty: true });
+    expect(fromCorrupt.getState().logs).toEqual({
+      stamps: "local",
+      wrap: true,
+      pretty: true,
+      maxStreams: 30,
+    });
 
     localStorage.setItem(STORAGE_KEY, JSON.stringify({ state: 42, version: 1 }));
     const fromNonObject = await loadStore();
@@ -138,7 +169,7 @@ describe("preferencesStore", () => {
 
     const usePreferencesStore = await loadStore();
     const state = usePreferencesStore.getState();
-    expect(state.logs).toEqual({ stamps: "relative", wrap: false, pretty: true });
+    expect(state.logs).toEqual({ stamps: "relative", wrap: false, pretty: true, maxStreams: 30 });
     expect(state.image).toEqual({ view: "layers", layers: "table", wrap: false });
     expect(state.files).toEqual({ hidden: true, wrap: false });
     expect(state.exec).toEqual({ cheatsheet: false });

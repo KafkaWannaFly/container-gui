@@ -190,6 +190,7 @@ describe("unified log model", () => {
     );
     expect(streamBudgetError(catalog, allEnabledHidden, 4)).toContain("exceeds");
     expect(streamBudgetError(catalog, new Set(), MAX_STREAM_BUDGET)).toBeNull();
+    expect(streamBudgetError(catalog, allEnabledHidden, null)).toBeNull(); // null = no limit
   });
 
   it("orders merged lines by event timestamp rather than arrival sequence", () => {

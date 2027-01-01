@@ -9,6 +9,7 @@ import kubeClusterFixture from "../../../test-data/ipc/KubeCluster.host.json";
 import kubeStatusFixture from "../../../test-data/ipc/KubeStatus.connected.json";
 import { useAppearanceStore } from "../../stores/appearanceStore";
 import { useKubernetesStore } from "../../stores/kubernetesStore";
+import { usePreferencesStore } from "../../stores/preferencesStore";
 import { useUpdaterStore } from "../../stores/updaterStore";
 import { findPageCommand, getPageCommand } from "../../test/commands";
 import { setupIpcMock } from "../../test/ipc";
@@ -19,6 +20,9 @@ import SettingsPage from "./SettingsPage";
 
 function resetStores() {
   useAppearanceStore.setState({ themeId: DEFAULT_THEME_ID, iconPackId: DEFAULT_ICON_PACK_ID });
+  usePreferencesStore.setState({
+    logs: { stamps: "local", wrap: true, pretty: true, maxStreams: 30 },
+  });
   useKubernetesStore.setState({
     selection: null,
     customEndpoints: [],
@@ -113,5 +117,52 @@ describe("SettingsPage commands", () => {
       /Launch at system startup|Disable launch/,
     );
     expect(screen.container.textContent).toContain("Appearance");
+  });
+
+  it("lets the user set a numeric log stream limit or no limit with a load warning", async () => {
+    setupIpcMock((cmd) => {
+      switch (cmd) {
+        case "docker_status":
+          return dockerStatusFixture;
+        case "list_contexts":
+          return [dockerContextFixture];
+        case "get_installed_endpoint":
+          return null;
+        case "kubernetes_clusters":
+          return [kubeClusterFixture];
+        case "kubernetes_probe":
+          return kubeStatusFixture;
+        case "autostart_enabled":
+          return false;
+        case "environment_report":
+          return environmentReportFixture;
+        case "plugin:app|version":
+          return "1.5.2";
+        case "plugin:app|tauri_version":
+          return "2.0.0";
+        default:
+          return undefined;
+      }
+    });
+
+    await renderWithProviders(<SettingsPage />, { initialEntries: ["/settings"] });
+
+    await expect.element(page.getByText("Log stream limit")).toBeVisible();
+    await expect.element(page.getByText("Stream limits affect engine and cluster load")).toBeVisible();
+    const numberInput = page.getByRole("spinbutton", { name: "Log stream limit" });
+    await expect.element(numberInput).toHaveValue("30");
+
+    await numberInput.fill("45");
+    await expect.poll(() => usePreferencesStore.getState().logs.maxStreams).toBe(45);
+
+    const noLimit = page.getByRole("checkbox", { name: "No limit" });
+    await noLimit.click();
+    await expect.poll(() => usePreferencesStore.getState().logs.maxStreams).toBeNull();
+    await expect.element(numberInput).toBeDisabled();
+    await expect.element(page.getByText("No limit set on log streams")).toBeVisible();
+
+    await noLimit.click();
+    await expect.poll(() => usePreferencesStore.getState().logs.maxStreams).toBe(45);
+    await expect.element(numberInput).toBeEnabled();
   });
 });

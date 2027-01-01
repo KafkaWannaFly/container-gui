@@ -397,12 +397,13 @@ export function toggleMemberIds(hidden: ReadonlySet<string>, memberIds: readonly
   return next;
 }
 
-/** Budget check: returns a human-readable error when enabling would exceed the stream budget. */
+/** Budget check: `budget` is a positive stream count, or `null` for no limit. */
 export function streamBudgetError(
   sources: readonly UnifiedLogSource[],
   nextHidden: ReadonlySet<string>,
-  budget = MAX_STREAM_BUDGET,
+  budget: number | null = MAX_STREAM_BUDGET,
 ): string | null {
+  if (budget === null) return null;
   const enabled = countEnabledSources(sources, nextHidden);
   if (enabled <= budget) return null;
   return `Stream budget: selecting ${enabled} sources exceeds the ${budget}-stream limit. Deselect another group or narrow the filter.`;

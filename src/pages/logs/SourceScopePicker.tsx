@@ -13,6 +13,7 @@ interface SourceScopePickerProps {
   sources: UnifiedLogSource[];
   hiddenSources: string[];
   enabledCount: number;
+  maxStreams?: number | null | undefined;
   budgetNotice: string | null;
   onApplyHidden: (nextHidden: string[]) => void;
 }
@@ -21,6 +22,7 @@ export function SourceScopePicker({
   sources,
   hiddenSources,
   enabledCount,
+  maxStreams = MAX_STREAM_BUDGET,
   budgetNotice,
   onApplyHidden,
 }: SourceScopePickerProps) {
@@ -218,19 +220,23 @@ export function SourceScopePicker({
           paddingTop: 6,
         }}
       >
-        <div className="lg-budget-track">
-          <span
-            style={{
-              display: "block",
-              height: "100%",
-              borderRadius: 99,
-              width: `${Math.min(100, (enabledCount / MAX_STREAM_BUDGET) * 100)}%`,
-              background: enabledCount / MAX_STREAM_BUDGET >= 0.8 ? "var(--amber)" : "var(--teal)",
-            }}
-          />
-        </div>
+        {maxStreams !== null ? (
+          <div className="lg-budget-track">
+            <span
+              style={{
+                display: "block",
+                height: "100%",
+                borderRadius: 99,
+                width: `${Math.min(100, (enabledCount / maxStreams) * 100)}%`,
+                background: enabledCount / maxStreams >= 0.8 ? "var(--amber)" : "var(--teal)",
+              }}
+            />
+          </div>
+        ) : null}
         <span className="mono dim" style={{ fontSize: 11, whiteSpace: "nowrap" }}>
-          {enabledCount} / {MAX_STREAM_BUDGET} streams
+          {maxStreams !== null
+            ? `${enabledCount} / ${maxStreams} streams`
+            : `${enabledCount} streams (no limit)`}
         </span>
       </div>
 

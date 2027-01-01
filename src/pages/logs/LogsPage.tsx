@@ -31,7 +31,6 @@ import {
   countEnabledSources,
   DEFAULT_TAIL,
   defaultHiddenIds,
-  MAX_STREAM_BUDGET,
   streamBudgetError,
   TAIL_OPTIONS,
 } from "./model";
@@ -112,7 +111,7 @@ function UnifiedLogsWorkspace({
   const search = useSearch();
   const deferredSearch = useDeferredValue(search);
   const save = useSaveFile();
-  const { stamps, wrap, pretty, setLogs } = useLogsPreferences();
+  const { stamps, wrap, pretty, maxStreams, setLogs } = useLogsPreferences();
 
   const [level, setLevel] = useState<LogLevelFilter>("all");
   const [tail, setTail] = useState(DEFAULT_TAIL);
@@ -174,7 +173,7 @@ function UnifiedLogsWorkspace({
 
   const commitHidden = (nextHidden: string[]) => {
     const nextSet = new Set(nextHidden);
-    const error = streamBudgetError(catalog, nextSet, MAX_STREAM_BUDGET);
+    const error = streamBudgetError(catalog, nextSet, maxStreams);
     if (error) {
       setBudgetNotice(error);
       return;
@@ -187,7 +186,7 @@ function UnifiedLogsWorkspace({
   // `LogsPanel` uses this for solo/un-solo. Un-solo emits [], which would otherwise
   // enable the entire cluster; restore the previous multi-source selection instead.
   const setHiddenForPanel = (ids: string[]) => {
-    if (ids.length === 0 && catalog.length > MAX_STREAM_BUDGET) {
+    if (ids.length === 0) {
       commitHidden(lastBroadHiddenRef.current ?? defaultHidden);
       return;
     }
@@ -336,6 +335,7 @@ function UnifiedLogsWorkspace({
               sources={catalog}
               hiddenSources={hiddenSources}
               enabledCount={enabledCount}
+              maxStreams={maxStreams}
               budgetNotice={budgetNotice}
               onApplyHidden={commitHidden}
             />
