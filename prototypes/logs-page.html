@@ -733,11 +733,11 @@
       }
 
       .w-source {
-        width: 156px;
+        width: 148px;
       }
 
       .w-tail {
-        width: 146px;
+        width: 168px;
       }
 
       .menu-pop {
@@ -765,11 +765,386 @@
       }
 
       .tail-menu {
-        min-width: 172px;
+        min-width: 184px;
       }
 
       .source-menu {
-        width: 258px;
+        width: 396px;
+        padding: 8px 6px 6px;
+        flex-direction: column;
+        max-height: calc(100vh - 352px);
+      }
+
+      .dropdown.open > .source-menu {
+        display: flex;
+      }
+
+      .picker-search {
+        display: flex;
+        align-items: center;
+        gap: 7px;
+        height: 30px;
+        margin: 0 2px 7px;
+        padding: 0 7px 0 9px;
+        border: 1px solid var(--graphite);
+        border-radius: var(--radius-md);
+        background: color-mix(in srgb, var(--paper) 2.5%, transparent);
+      }
+
+      .picker-search:focus-within {
+        border-color: var(--mist);
+      }
+
+      .picker-search > svg {
+        width: 13px;
+        height: 13px;
+        color: var(--ash);
+        flex: none;
+      }
+
+      .picker-search input {
+        flex: 1;
+        min-width: 0;
+        height: 100%;
+        padding: 0;
+        border: 0;
+        outline: none;
+        background: transparent;
+        color: var(--bone);
+        font-size: var(--text-sm);
+      }
+
+      .picker-search input::placeholder {
+        color: var(--ash);
+      }
+
+      .picker-groupby {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        margin: 0 2px 7px;
+      }
+
+      .picker-groupby .picker-label {
+        font-size: var(--text-xs);
+        color: var(--ash);
+        white-space: nowrap;
+        flex: none;
+      }
+
+      .seg-group {
+        display: flex;
+        flex: 1;
+        min-width: 0;
+        padding: 2px;
+        border: 1px solid var(--graphite);
+        border-radius: var(--radius-md);
+        background: var(--carbon);
+      }
+
+      .seg-btn {
+        flex: 1;
+        height: 24px;
+        padding: 0 6px;
+        border: 0;
+        border-radius: 4px;
+        background: transparent;
+        color: var(--fog);
+        font-size: var(--text-xs);
+        white-space: nowrap;
+      }
+
+      .seg-btn:first-child {
+        flex: 1.45;
+      }
+
+      .seg-btn:hover {
+        color: var(--mist);
+      }
+
+      .seg-btn.active {
+        background: var(--obsidian);
+        color: var(--paper);
+        box-shadow: 0 0 0 1px var(--smoke);
+      }
+
+      .source-scope {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 4px;
+        padding: 0 2px 7px;
+        border-bottom: 1px solid var(--graphite);
+      }
+
+      .scope-chip {
+        height: 24px;
+        border: 1px solid var(--graphite);
+        border-radius: 5px;
+        background: transparent;
+        color: var(--fog);
+        font-size: var(--text-xs);
+        white-space: nowrap;
+      }
+
+      .scope-chip:hover {
+        color: var(--paper);
+        border-color: var(--smoke);
+      }
+
+      .scope-chip.active {
+        color: var(--lime);
+        background: color-mix(in srgb, var(--lime) 12%, transparent);
+        border-color: color-mix(in srgb, var(--lime) 38%, transparent);
+      }
+
+      .source-budget-note {
+        margin: 6px 2px 0;
+        padding: 6px 8px;
+        border: 1px solid color-mix(in srgb, var(--amber) 40%, transparent);
+        border-radius: 5px;
+        background: color-mix(in srgb, var(--amber) 10%, transparent);
+        color: var(--amber);
+        font-size: var(--text-xs);
+        line-height: 1.4;
+      }
+
+      .source-groups {
+        flex: 0 1 auto;
+        min-height: 120px;
+        max-height: 396px;
+        overflow-y: auto;
+        padding: 3px 0 2px;
+      }
+
+      .picker-empty {
+        padding: 18px 10px;
+        text-align: center;
+        color: var(--ash);
+        font-size: var(--text-sm);
+      }
+
+      .tree-scope-group + .tree-scope-group {
+        margin-top: 2px;
+      }
+
+      .tree-sep {
+        height: 1px;
+        margin: 6px 8px 6px 26px;
+        background: var(--graphite);
+      }
+
+      .tree-scope-row {
+        display: flex;
+        align-items: center;
+        border-radius: 5px;
+      }
+
+      .tree-scope-row:hover {
+        background: var(--graphite);
+      }
+
+      .tree-caret {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 24px;
+        height: 28px;
+        flex: none;
+        border: 0;
+        border-radius: 4px;
+        background: transparent;
+        color: var(--ash);
+        padding: 0;
+      }
+
+      .tree-caret:hover {
+        color: var(--paper);
+      }
+
+      .tree-caret svg {
+        width: 12px;
+        height: 12px;
+        transition: transform 0.12s ease;
+      }
+
+      .tree-caret svg.open {
+        transform: rotate(90deg);
+      }
+
+      .tree-scope-main {
+        display: flex;
+        align-items: center;
+        gap: 7px;
+        flex: 1;
+        min-width: 0;
+        height: 28px;
+        padding: 0 8px 0 2px;
+        border: 0;
+        border-radius: 5px;
+        background: transparent;
+        color: var(--bone);
+        font-size: var(--text-md);
+        font-weight: 500;
+        text-align: left;
+      }
+
+      .tree-scope-main:hover {
+        background: transparent;
+      }
+
+      .tree-scope-main .name {
+        min-width: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+
+      .tree-scope-main .spacer {
+        flex: 1;
+      }
+
+      .tree-scope-main .count {
+        flex: none;
+        color: var(--ash);
+        font-family: var(--font-mono);
+        font-size: 10px;
+        margin-left: auto;
+        padding-left: 6px;
+      }
+
+      .scope-meta {
+        flex: none;
+        color: var(--ash);
+        font-size: 10px;
+        max-width: 78px;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+
+      .grp-kind {
+        flex: none;
+        height: 18px;
+        display: inline-flex;
+        align-items: center;
+        padding: 0 6px;
+        border-radius: var(--radius-pill);
+        border: 1px solid var(--graphite);
+        background: color-mix(in srgb, var(--paper) 3%, transparent);
+        color: var(--fog);
+        font-size: 10px;
+        line-height: 1;
+        white-space: nowrap;
+      }
+
+      .grp-kind-compose {
+        color: #6ec3ff;
+        border-color: rgb(36 150 237 / 28%);
+        background: rgb(36 150 237 / 10%);
+      }
+
+      .grp-kind-namespace {
+        color: #c3adff;
+        border-color: rgb(139 92 246 / 30%);
+        background: rgb(139 92 246 / 11%);
+      }
+
+      .cbx {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 15px;
+        height: 15px;
+        flex: none;
+        border: 1px solid var(--smoke);
+        border-radius: 4px;
+        color: transparent;
+        background: transparent;
+      }
+
+      .cbx.on {
+        background: var(--lime);
+        border-color: var(--lime);
+        color: var(--void);
+      }
+
+      .cbx.some {
+        border-color: color-mix(in srgb, var(--lime) 60%, var(--graphite));
+        background: color-mix(in srgb, var(--lime) 14%, transparent);
+        color: var(--lime);
+      }
+
+      .cbx svg {
+        width: 11px;
+        height: 11px;
+      }
+
+      .tree-children {
+        margin-left: 11px;
+        border-left: 1px solid var(--graphite);
+      }
+
+      .tree-leaf {
+        height: 27px !important;
+      }
+
+      /* Align every leaf checkbox (x = 26px) with group checkboxes (24px caret + 2px pad). */
+      .tree-children .tree-leaf {
+        padding-left: 14px !important;
+      }
+
+      .tree-leaf.flat-leaf {
+        padding-left: 26px !important;
+      }
+
+      .source-budget {
+        display: flex;
+        align-items: center;
+        gap: 9px;
+        padding: 6px 8px 2px;
+        border-top: 1px solid var(--graphite);
+        color: var(--ash);
+        font-size: 11px;
+        font-family: var(--font-mono);
+      }
+
+      .budget-track {
+        flex: 1;
+        height: 3px;
+        border-radius: 99px;
+        background: var(--graphite);
+        overflow: hidden;
+      }
+
+      .budget-track > span {
+        display: block;
+        height: 100%;
+        border-radius: 99px;
+        background: var(--teal);
+        transition: width 0.15s ease;
+      }
+
+      .budget-track > span.warn {
+        background: var(--amber);
+      }
+
+      .source-actions-split {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+      }
+
+      .source-actions-group {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+      }
+
+      #sourceMenu .source-actions {
+        border-top: 0;
+        margin-top: 2px;
+        padding-top: 4px;
       }
 
       .display-menu {
@@ -934,31 +1309,23 @@
         flex: none;
       }
 
+      .source-item .name {
+        min-width: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+
       .source-item .sub {
         margin-left: auto;
+        max-width: 116px;
+        flex: none;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
         color: var(--ash);
         font-family: var(--font-mono);
         font-size: 10px;
-      }
-
-      .source-item .check {
-        display: inline-flex;
-        align-items: center;
-        justify-content: center;
-        width: 14px;
-        height: 14px;
-        flex: none;
-        color: var(--lime);
-        visibility: hidden;
-      }
-
-      .source-item .check.on {
-        visibility: visible;
-      }
-
-      .source-item .check svg {
-        width: 12px;
-        height: 12px;
       }
 
       .source-actions {
@@ -1064,15 +1431,69 @@
       }
 
       .g-tag {
-        flex: 0 0 130px;
+        position: relative;
+        display: inline-flex;
+        align-items: center;
+        align-self: flex-start;
+        gap: 6px;
+        flex: 0 0 192px;
+        min-width: 0;
+        height: 21px;
+        margin: 0;
+        line-height: 21px;
         cursor: pointer;
-        border-left: 2px solid;
         padding-left: 8px;
         text-align: left;
       }
 
-      .g-tag:hover {
+      /* Short accent tick per row (rather than a solid left border) keeps multi-line rows distinct. */
+      .g-tag::before {
+        content: "";
+        position: absolute;
+        left: 0;
+        top: 2px;
+        bottom: 2px;
+        width: 2px;
+        border-radius: 2px;
+        background: currentColor;
+      }
+
+      .g-tag-label {
+        min-width: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+
+      .g-tag:hover .g-tag-label {
         text-decoration: underline;
+      }
+
+      .src-kind {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 17px;
+        height: 16px;
+        flex: none;
+        border-radius: 4px;
+        font-family: var(--font-mono);
+        font-size: 10px;
+        font-weight: 600;
+        line-height: 1;
+        letter-spacing: -0.04em;
+      }
+
+      .src-kind-docker {
+        color: #4db2ff;
+        background: rgb(36 150 237 / 16%);
+        border: 1px solid rgb(36 150 237 / 32%);
+      }
+
+      .src-kind-k8s {
+        color: #b79bff;
+        background: rgb(139 92 246 / 17%);
+        border: 1px solid rgb(139 92 246 / 34%);
       }
 
       .truncate {
@@ -1284,7 +1705,11 @@
         }
 
         .w-tail {
-          width: 128px;
+          width: 148px;
+        }
+
+        .g-tag {
+          flex-basis: 168px;
         }
 
         .logs-toolbar {
@@ -1430,20 +1855,20 @@
           <div class="page">
             <header class="page-head">
               <div>
-                <div class="crumbs">Docker <span>/</span> Logs</div>
+                <div class="crumbs">Docker + Kubernetes <span>/</span> Logs</div>
                 <h1 class="page-title">Logs <span class="proto-badge">Prototype</span></h1>
-                <p class="page-sub">Live output from every container, merged into a single stream.</p>
+                <p class="page-sub">Docker Compose projects and Kubernetes namespaces, merged into one timestamp-ordered stream.</p>
               </div>
               <div class="head-status">
                 <span class="live-dot"></span>
-                <span id="headStatusText">Streaming · 5 containers</span>
+                <span id="headStatusText">Streaming · 5 Docker · 4 K8s</span>
               </div>
             </header>
 
             <div class="metrics">
               <div class="card metric">
-                <div class="k">Streaming</div>
-                <div class="v"><span id="metricStream">5</span><small id="metricStreamSuffix">of 6 containers</small></div>
+                <div class="k">Streaming sources</div>
+                <div class="v"><span id="metricStream">9</span><small id="metricStreamSuffix">5 Docker · 4 K8s</small></div>
               </div>
               <div class="card metric">
                 <div class="k">Visible lines</div>
@@ -1471,7 +1896,7 @@
                     type="text"
                     autocomplete="off"
                     spellcheck="false"
-                    placeholder="Search all containers"
+                    placeholder="Search logs or sources…"
                   />
                   <button class="search-clear" id="searchClear" type="button" aria-label="Clear search" hidden>×</button>
                   <span class="search-suffix">
@@ -1527,31 +1952,63 @@
                 </div>
 
                 <div class="dropdown" data-menu-wrap="sourceMenu">
-                  <button class="btn select-btn w-source" type="button" data-menu-btn="sourceMenu" aria-label="Containers shown" aria-haspopup="listbox">
-                    <span id="sourceLabel">Containers all</span>
+                  <button class="btn select-btn w-source" type="button" data-menu-btn="sourceMenu" aria-label="Log sources shown" aria-haspopup="listbox">
+                    <span id="sourceLabel">Sources all</span>
                     <svg class="chev" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
                       <path d="m3 4.5 3 3 3-3" />
                     </svg>
                   </button>
-                  <div class="menu-pop source-menu" id="sourceMenu" role="listbox">
-                    <div id="sourceItems"></div>
-                    <div class="source-actions">
-                      <button type="button" class="link-btn" data-sources-all>All</button>
-                      <button type="button" class="link-btn" data-sources-none>None</button>
+                  <div class="menu-pop source-menu" id="sourceMenu" aria-label="Log sources">
+                    <div class="picker-search">
+                      <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6">
+                        <circle cx="7" cy="7" r="4.2" />
+                        <path d="m10.2 10.2 3.3 3.3" stroke-linecap="round" />
+                      </svg>
+                      <input id="pickerSearchInput" type="text" autocomplete="off" spellcheck="false" placeholder="Filter containers, pods, scopes…" />
+                      <button class="search-clear" id="pickerSearchClear" type="button" aria-label="Clear source filter" hidden>×</button>
+                    </div>
+                    <div class="picker-groupby">
+                      <span class="picker-label">Group by</span>
+                      <div class="seg-group" role="group" aria-label="Group sources by">
+                        <button type="button" class="seg-btn" data-group-by="scope">Project / Namespace</button>
+                        <button type="button" class="seg-btn" data-group-by="workload">Workload</button>
+                        <button type="button" class="seg-btn" data-group-by="flat">Flat</button>
+                      </div>
+                    </div>
+                    <div class="source-scope" role="group" aria-label="Quick source selection">
+                      <button type="button" class="scope-chip" data-scope="all">All sources</button>
+                      <button type="button" class="scope-chip" data-scope="docker">Docker only</button>
+                      <button type="button" class="scope-chip" data-scope="k8s">K8s only</button>
+                    </div>
+                    <div class="source-budget-note" id="sourceBudgetNote" hidden></div>
+                    <div class="source-groups" id="sourceGroups"></div>
+                    <div class="source-budget">
+                      <div class="budget-track"><span id="budgetFill"></span></div>
+                      <span id="budgetText">11 / 24 streams</span>
+                    </div>
+                    <div class="source-actions source-actions-split">
+                      <div class="source-actions-group">
+                        <button type="button" class="link-btn" data-sources-all>All</button>
+                        <button type="button" class="link-btn" data-sources-none>None</button>
+                      </div>
+                      <div class="source-actions-group">
+                        <button type="button" class="link-btn" id="pickerMatchSelect" data-picker-select-matches hidden>Select matches</button>
+                        <button type="button" class="link-btn" data-collapse-all id="collapseAllBtn">Collapse all</button>
+                      </div>
                     </div>
                   </div>
                 </div>
 
                 <div class="dropdown" data-menu-wrap="tailMenu">
                   <button class="btn select-btn w-tail" type="button" data-menu-btn="tailMenu" aria-haspopup="listbox">
-                    <span id="tailLabel">Last 500 / ctr</span>
+                    <span id="tailLabel">Last 500 / source</span>
                     <svg class="chev" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
                       <path d="m3 4.5 3 3 3-3" />
                     </svg>
                   </button>
                   <div class="menu-pop tail-menu" id="tailMenu" role="listbox">
-                    <button class="menu-item" type="button" data-tail="100">Last 100 / ctr</button>
-                    <button class="menu-item" type="button" data-tail="500">Last 500 / ctr</button>
+                    <button class="menu-item" type="button" data-tail="100">Last 100 / source</button>
+                    <button class="menu-item" type="button" data-tail="500">Last 500 / source</button>
                     <button class="menu-item" type="button" data-tail="since">Since last up</button>
                     <button class="menu-item" type="button" data-tail="all">All lines</button>
                   </div>
@@ -1647,9 +2104,9 @@
       </main>
 
       <footer class="statusbar">
-        <span class="statusbar-item"><span class="status-dot"></span> Connected</span>
-        <span class="statusbar-item">Docker Engine 27.3.1</span>
-        <span class="statusbar-item">6 containers · 5 running</span>
+        <span class="statusbar-item"><span class="status-dot"></span> Docker Engine 27.3.1</span>
+        <span class="statusbar-item"><span class="status-dot"></span> K8s minikube · v1.31.4</span>
+        <span class="statusbar-item" id="statusSourceCounts">11 sources · 9 streaming</span>
         <span class="statusbar-item">v0.9.2</span>
       </footer>
     </div>
@@ -1770,31 +2227,139 @@
       }
 
       // ---------- data ----------
+      // Unified source model: Docker container streams and K8s pod/container streams
+      // share LogSource/LogLine shape. Grouping (Project/Namespace vs Workload vs Flat)
+      // is purely presentation over a flat set of selected source IDs.
+      const STREAM_BUDGET = 24; // soft cap on simultaneously open streams in this prototype
+      function dockerSrc(id, label, project, color, opts = {}) {
+        const scopeKind = project ? "compose" : "standalone";
+        const stateLabel = opts.stateLabel ?? "running";
+        return {
+          id,
+          kind: "docker",
+          label,
+          secondary: null,
+          project,
+          namespace: null,
+          containerName: opts.containerName ?? (project ? `shop-${label}-1` : `${label}-ctr`),
+          container: label,
+          workload: opts.workload ?? label,
+          workloadKind: "Service",
+          scopeKind,
+          sub: opts.sub ?? (stateLabel === "running" ? `ctr ${id.slice(0, 6)}` : stateLabel.toLowerCase()),
+          origin: project
+            ? `Docker · ${project}/${label} (compose project ${project})`
+            : `Docker · ${label} (standalone container)`,
+          exportTag: `docker:${project ? `${project}/` : ""}${label}`,
+          color,
+          state: opts.state ?? "running",
+          stateLabel,
+          defaultOn: Boolean(opts.defaultOn),
+          liveWeight: opts.liveWeight ?? 5,
+        };
+      }
+
+      function k8sSrc(id, label, pod, container, namespace, workload, workloadKind, color, opts = {}) {
+        const stateLabel = opts.stateLabel ?? "Running";
+        return {
+          id,
+          kind: "k8s",
+          label,
+          secondary: container,
+          project: null,
+          namespace,
+          pod,
+          container,
+          containerName: container,
+          workload,
+          workloadKind,
+          scopeKind: "namespace",
+          sub: opts.sub ?? `${container} · ${namespace}`,
+          origin: `K8s · ${namespace}/${pod} · ${container}${opts.note ? ` (${opts.note})` : ""}`,
+          exportTag: `k8s:${namespace}/${pod}/${container}`,
+          color,
+          state: opts.state ?? "running",
+          stateLabel,
+          defaultOn: Boolean(opts.defaultOn),
+          liveWeight: opts.liveWeight ?? 6,
+        };
+      }
+
       const SOURCES = [
-        { id: "api", label: "api", secondary: "api", color: "#02b8cc", state: "running" },
-        { id: "worker", label: "worker", secondary: "worker", color: "#d9a441", state: "running" },
-        { id: "postgres", label: "postgres", secondary: "db", color: "#8b5cf6", state: "running" },
-        { id: "redis", label: "redis", secondary: "cache", color: "#eb5757", state: "running" },
-        { id: "nginx", label: "nginx", secondary: "proxy", color: "#27a644", state: "running" },
-        { id: "migrate", label: "migrate", secondary: "init", color: "#8a8f98", state: "exited" },
+        // Docker · compose project `shop` (initially streamed)
+        dockerSrc("api", "api", "shop", "#02b8cc", { defaultOn: true, liveWeight: 17, sub: "ctr 8f3a21", containerName: "shop-api-1" }),
+        dockerSrc("worker", "worker", "shop", "#d9a441", { defaultOn: true, liveWeight: 12, sub: "ctr 2c9e04", containerName: "shop-worker-1" }),
+        dockerSrc("postgres", "postgres", "shop", "#8b5cf6", { defaultOn: true, liveWeight: 10, sub: "ctr 77b1d9", containerName: "shop-postgres-1" }),
+        dockerSrc("redis", "redis", "shop", "#eb5757", { defaultOn: true, liveWeight: 8, sub: "ctr 51e6b0", containerName: "shop-redis-1" }),
+        dockerSrc("nginx", "nginx", "shop", "#27a644", { defaultOn: true, liveWeight: 13, sub: "ctr c40d88", containerName: "shop-nginx-1" }),
+        dockerSrc("migrate", "migrate", "shop", "#8a8f98", { defaultOn: true, state: "exited", stateLabel: "Exited (0)", sub: "run --rm", containerName: "shop-migrate-run-1" }),
+        // Docker · second compose project + ungrouped standalone containers
+        dockerSrc("infra-traefik", "traefik", "infra", "#60a5fa", { liveWeight: 6, sub: "ctr 4b2e91", containerName: "infra-traefik-1" }),
+        dockerSrc("infra-watchtower", "watchtower", "infra", "#94a3b8", { liveWeight: 3, sub: "ctr 6d1c33", containerName: "infra-watchtower-1" }),
+        dockerSrc("portainer", "portainer", null, "#38bdf8", { liveWeight: 3, sub: "ctr 9e4f07", containerName: "portainer" }),
+        dockerSrc("pgadmin", "pgadmin", null, "#a78bfa", { liveWeight: 3, sub: "ctr 3a8c55", containerName: "pgadmin" }),
+        dockerSrc("netshoot", "netshoot", null, "#64748b", { state: "exited", stateLabel: "Exited (137)", sub: "exited (137)", containerName: "tmp-netshoot" }),
+        // Kubernetes · namespace `shop`
+        k8sSrc("k8s:checkout-1/app", "checkout/x2k4m", "checkout-6f8b7d9c4-x2k4m", "app", "shop", "checkout", "Deployment", "#4db2ff", { defaultOn: true, liveWeight: 12 }),
+        k8sSrc("k8s:checkout-2/app", "checkout/p9q2v", "checkout-6f8b7d9c4-p9q2v", "app", "shop", "checkout", "Deployment", "#f472b6", { defaultOn: true, liveWeight: 10 }),
+        k8sSrc("k8s:checkout-2/envoy", "envoy/p9q2v", "checkout-6f8b7d9c4-p9q2v", "envoy", "shop", "checkout", "Deployment", "#34d399", { defaultOn: true, liveWeight: 11, note: "sidecar" }),
+        k8sSrc("k8s:redis-0/redis", "redis-0", "redis-0", "redis", "shop", "redis", "StatefulSet", "#fb923c", { defaultOn: true, liveWeight: 7 }),
+        k8sSrc("k8s:job/db-seed", "db-seed/k2m9x", "db-seed-29743110-k2m9x", "migrate", "shop", "db-seed", "Job", "#a3a8b2", { defaultOn: true, state: "exited", stateLabel: "Completed", note: "Job" }),
+        k8sSrc("k8s:shop/inventory/app", "inventory/m7x2k", "inventory-5c7d8f9b6-m7x2k", "app", "shop", "inventory", "Deployment", "#2dd4bf", { liveWeight: 9 }),
+        // Kubernetes · namespace `observability`
+        k8sSrc("k8s:obs/grafana", "grafana/k4p8n", "grafana-7f9d6c5b4-k4p8n", "grafana", "observability", "grafana", "Deployment", "#f59e0b", { liveWeight: 4 }),
+        k8sSrc("k8s:obs/loki", "loki-0", "loki-0", "loki", "observability", "loki", "StatefulSet", "#eab308", { liveWeight: 4 }),
+        k8sSrc("k8s:obs/prometheus", "prometheus-0", "prometheus-0", "prometheus", "observability", "prometheus", "StatefulSet", "#ef4444", { liveWeight: 4 }),
+        k8sSrc("k8s:obs/promtail", "promtail/r8x2p", "promtail-r8x2p", "promtail", "observability", "promtail", "DaemonSet", "#84cc16", { liveWeight: 4 }),
+        // Kubernetes · namespace `kube-system` (7 streams — bulk selecting tests the stream budget)
+        k8sSrc("k8s:sys/coredns-1", "coredns/8k4m2", "coredns-6d4c8f-8k4m2", "coredns", "kube-system", "coredns", "Deployment", "#818cf8", { liveWeight: 3 }),
+        k8sSrc("k8s:sys/coredns-2", "coredns/x7p3q", "coredns-6d4c8f-x7p3q", "coredns", "kube-system", "coredns", "Deployment", "#38bdf8", { liveWeight: 3 }),
+        k8sSrc("k8s:sys/kube-proxy-1", "kube-proxy/5v9r2", "kube-proxy-5v9r2", "kube-proxy", "kube-system", "kube-proxy", "DaemonSet", "#94a3b8", { liveWeight: 3 }),
+        k8sSrc("k8s:sys/kube-proxy-2", "kube-proxy/b3n8w", "kube-proxy-b3n8w", "kube-proxy", "kube-system", "kube-proxy", "DaemonSet", "#64748b", { liveWeight: 3 }),
+        k8sSrc("k8s:sys/metrics-server", "metrics/c4t6y", "metrics-server-5c4d-c4t6y", "metrics-server", "kube-system", "metrics-server", "Deployment", "#22d3ee", { liveWeight: 3 }),
+        k8sSrc("k8s:sys/local-path", "local-path/p2w8z", "local-path-provisioner-p2w8z", "local-path-provisioner", "kube-system", "local-path-provisioner", "Deployment", "#a3e635", { liveWeight: 2 }),
+        k8sSrc("k8s:sys/kindnet", "kindnet/h9q4d", "kindnet-h9q4d", "kindnet-cni", "kube-system", "kindnet", "DaemonSet", "#fb7185", { liveWeight: 3 }),
       ];
       const SOURCE_MAP = new Map(SOURCES.map((s) => [s.id, s]));
-      const SOURCE_WEIGHTS = [
-        ["api", 26],
-        ["nginx", 24],
-        ["worker", 20],
-        ["postgres", 15],
-        ["redis", 15],
-      ];
-      const TAIL_LABELS = { 100: "Last 100 / ctr", 500: "Last 500 / ctr", since: "Since last up", all: "All lines" };
+      function workloadLeafLabel(src) {
+        if (src.kind === "docker") return src.containerName;
+        const last = src.pod.split("-").pop();
+        const podPart = last.length <= 5 && /[a-z]/.test(last) ? last : src.pod;
+        return `${podPart}/${src.container}`;
+      }
+      for (const src of SOURCES) {
+        src.workloadLabel = workloadLeafLabel(src);
+        src.pickerSearch = [
+          src.label,
+          src.workloadLabel,
+          src.origin,
+          src.sub,
+          src.workload,
+          src.workloadKind,
+          src.containerName,
+          src.container ?? "",
+          src.namespace ?? "",
+          src.project ?? "",
+          src.scopeKind === "compose" ? "compose project" : src.scopeKind === "namespace" ? "namespace" : "standalone",
+        ]
+          .join(" ")
+          .toLowerCase();
+      }
+
+      const TAIL_LABELS = { 100: "Last 100 / source", 500: "Last 500 / source", since: "Since last up", all: "All lines" };
 
       function weightedSource() {
-        let r = rnd() * 100;
-        for (const [id, weight] of SOURCE_WEIGHTS) {
-          r -= weight;
-          if (r < 0) return id;
+        const pool = SOURCES.filter(
+          (s) => s.state === "running" && !state.hidden.has(s.id) && (GENERATORS[s.id]?.length ?? 0) > 0,
+        );
+        if (!pool.length) return null;
+        const total = pool.reduce((sum, s) => sum + s.liveWeight, 0);
+        let r = rnd() * total;
+        for (const s of pool) {
+          r -= s.liveWeight;
+          if (r < 0) return s.id;
         }
-        return "api";
+        return pool[pool.length - 1].id;
       }
 
       const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
@@ -1902,7 +2467,142 @@
           () => ({ level: "info", text: `Migration 20261230_add_orders_index applied in 182ms` }),
           () => ({ level: "info", text: `No pending migrations.` }),
         ],
+        "k8s:checkout-1/app": [],
+        "k8s:checkout-2/app": [],
+        "k8s:checkout-2/envoy": [
+          (ms) => ({ level: "info", text: `[${new Date(ms).toISOString()}] "POST /v1/checkout HTTP/2" 201 - via_upstream - 0 ${randInt(180, 640)} 4 2 "-" "checkout-web/2.4" "shop-checkout" "172.20.4.18:8080"` }),
+          (ms) => ({ level: "info", text: `[${new Date(ms).toISOString()}] "GET /v1/cart HTTP/2" 200 - via_upstream - 0 ${randInt(300, 1800)} 2 1 "-" "checkout-web/2.4" "shop-checkout" "172.20.4.18:8080"` }),
+          (ms) => ({ level: "info", text: `[${new Date(ms).toISOString()}] "GET /healthz HTTP/1.1" 200 - direct_response - 0 0 0 0 "-" "kube-probe/1.31" "-" "-" "-" ` }),
+          (ms) => ({ level: "warn", text: `[${new Date(ms).toISOString()}] "POST /v1/checkout HTTP/2" 503 UF upstream_failure - 0 19 ${randInt(50, 400)} 50 "-" "checkout-web/2.4" "shop-checkout" "172.20.4.18:8080"` }),
+        ],
+        "k8s:redis-0/redis": [
+          (ms) => ({ level: "info", text: `2:M ${redisTime(ms)} * Background saving started by pid 31` }),
+          () => ({ level: "info", text: `2:M * MASTER <-> REPLICA sync: 12 replicas connected` }),
+          (ms) => ({ level: "info", text: `2:M ${redisTime(ms)} * 10000 changes in 60 seconds. Saving...` }),
+          () => ({ level: "warn", text: `# Client id=9182 addr=10.244.1.44:53210 name=checkout-app closed connection` }),
+          () => ({ level: "info", text: `2:M * Replica 10.244.1.87:6379 asks for synchronization` }),
+        ],
+        "k8s:job/db-seed": [
+          () => ({ level: "info", text: `db-seed: connecting to postgres.shop.svc.cluster.local:5432` }),
+          () => ({ level: "info", text: `Applying schema migrations from ConfigMap shop-schema...` }),
+          () => ({ level: "info", text: `Seeded 48 products and 6 discount codes in 412ms` }),
+          () => ({ level: "info", text: `db-seed: finished successfully` }),
+        ],
       };
+
+      const K8S_CHECKOUT_GENS = [
+        () => ({
+          level: "info",
+          json: {
+            msg: "checkout completed",
+            fields: { orderId: `ord_${randInt(10000, 99999)}`, amount: randInt(15, 420) + ".00", durationMs: randInt(45, 310) },
+          },
+        }),
+        () => ({
+          level: "info",
+          json: {
+            msg: "inventory reserved",
+            fields: { sku: `SKU-${randInt(100, 999)}`, items: randInt(1, 5), warehouse: "eu-central-1" },
+          },
+        }),
+        () => ({
+          level: "info",
+          json: { msg: "request received", fields: { method: "POST", route: "/v1/checkout", traceId: hex(8) } },
+        }),
+        () => ({
+          level: "warn",
+          json: {
+            msg: "payment gateway slow, retrying",
+            fields: { provider: "stripe", attempt: randInt(1, 3), delayMs: randInt(200, 1500) },
+          },
+        }),
+        () => ({
+          level: "error",
+          json: {
+            msg: "payment authorization failed",
+            fields: { orderId: `ord_${randInt(10000, 99999)}`, status: 502, error: "upstream timeout" },
+          },
+        }),
+        () => ({ level: "debug", text: `leader election: renewed lease shop/checkout-leader` }),
+      ];
+      GENERATORS["k8s:checkout-1/app"] = K8S_CHECKOUT_GENS;
+      GENERATORS["k8s:checkout-2/app"] = K8S_CHECKOUT_GENS;
+
+      function klogHead(ms, sev = "I") {
+        const d = new Date(ms);
+        return `${sev}${pad2(d.getUTCMonth() + 1)}${pad2(d.getUTCDate())} ${pad2(d.getUTCHours())}:${pad2(d.getUTCMinutes())}:${pad2(d.getUTCSeconds())}.${String(d.getUTCMilliseconds()).padStart(3, "0")}000`;
+      }
+
+      const COREDNS_GENS = [
+        (ms) => ({ level: "info", text: `[INFO] 10.244.1.2:${randInt(40000, 59999)} - ${randInt(10000, 59999)} "A IN checkout.shop.svc.cluster.local. udp 56 false 512" NOERROR qr,rd,ra 78 0.0004s` }),
+        (ms) => ({ level: "info", text: `[INFO] plugin/reload: Running configuration SHA512 = 4a7f${hex(6)}` }),
+      ];
+      const KUBE_PROXY_GENS = [
+        (ms) => ({ level: "info", text: `${klogHead(ms)}       1 proxier.go:912] Syncing iptables rules for 128 service endpoints` }),
+        (ms) => ({ level: "info", text: `${klogHead(ms)}       1 shared_informer.go:320] Caches are synced for service config` }),
+      ];
+
+      Object.assign(GENERATORS, {
+        "infra-traefik": [
+          (ms) => ({ level: "info", text: `${new Date(ms).toISOString()} 172.19.0.1 - - "GET /dashboard/ HTTP/2.0" 200 812 "-" "-" 1421 "api@internal" "http://127.0.0.1:8080"` }),
+          (ms) => ({ level: "info", text: `${new Date(ms).toISOString()} 172.19.0.4 - - "POST /api/v1/orders HTTP/2.0" 201 182 "-" "-" 1422 "web@docker" "http://172.19.0.7:3000"` }),
+          () => ({ level: "warn", text: `level=warning msg="docker provider: container label traefik.http.routers.web.rule overridden"` }),
+        ],
+        "infra-watchtower": [
+          () => ({ level: "info", text: `time="2027-01-01T10:00:00Z" level=info msg="Checking all containers for new images"` }),
+          () => ({ level: "info", text: `time="2027-01-01T10:00:01Z" level=info msg="Session done" Failed=0 Scanned=11 Updated=0` }),
+          () => ({ level: "info", text: `time="2027-01-01T10:00:02Z" level=info msg="Scheduling next run" interval=86400s` }),
+        ],
+        portainer: [
+          () => ({ level: "info", json: { msg: "http request served", fields: { method: "GET", uri: "/api/endpoints", status: 200, duration: 4 } } }),
+          () => ({ level: "info", text: `level=info msg="1.2.3" method=GET uri=/api/websockets/exec` }),
+          () => ({ level: "warn", text: `level=warn msg="agent signature header missing on non-cluster request"` }),
+        ],
+        pgadmin: [
+          () => ({ level: "info", text: `INFO:  172.17.0.1 - - [01/Jan/2027] "GET /pgadmin/browser/ HTTP/1.1" 200 -` }),
+          () => ({ level: "info", text: `INFO:  connection established to server 'shop-postgres' dbname=shop` }),
+        ],
+        netshoot: [
+          () => ({ level: "info", text: `Tracing route to api (172.18.0.5) over a maximum of 30 hops: 2 ms 1 ms` }),
+          () => ({ level: "info", text: `3 packets transmitted, 3 received, 0% packet loss, time 2001ms` }),
+        ],
+        "k8s:shop/inventory/app": [
+          () => ({ level: "info", json: { msg: "stock level checked", fields: { sku: `SKU-${randInt(100, 999)}`, available: randInt(4, 240), reserved: randInt(0, 30) } } }),
+          () => ({ level: "info", json: { msg: "reservation confirmed", fields: { reservationId: `res_${randInt(10000, 99999)}`, ttlSec: 300 } } }),
+          () => ({ level: "warn", json: { msg: "low stock threshold reached", fields: { sku: `SKU-${randInt(100, 999)}`, available: randInt(2, 8) } } }),
+        ],
+        "k8s:obs/grafana": [
+          () => ({ level: "info", text: `t=${new Date(Date.now()).toISOString()} level=info logger=http.server msg="Request Completed" method=GET path=/api/dashboards/home status=200 duration=${randInt(2, 45)}ms` }),
+          () => ({ level: "info", text: `logger=sqlstore msg="Executing SQL query" time=${randInt(1, 12)}ms` }),
+          () => ({ level: "warn", text: `logger=ng.alerting.manager msg="Failed to get alert rule states" error="context deadline exceeded"` }),
+        ],
+        "k8s:obs/loki": [
+          (ms) => ({ level: "info", text: `level=info ts=${new Date(ms).toISOString()} caller=flush.go:284 msg="flushing chunk" chunk_size=${randInt(120, 980)}KB` }),
+          (ms) => ({ level: "info", text: `level=info ts=${new Date(ms).toISOString()} caller=ingester.go:512 msg="push received" streams=${randInt(12, 90)} lines=${randInt(200, 4000)}` }),
+        ],
+        "k8s:obs/prometheus": [
+          (ms) => ({ level: "info", text: `ts=${new Date(ms).toISOString()} level=info caller=head.go:980 msg="WAL checkpoint complete" duration=${randInt(30, 210)}ms` }),
+          (ms) => ({ level: "info", text: `ts=${new Date(ms).toISOString()} level=info caller=scrape.go:1650 msg="Scrape pool sync" targets=${randInt(40, 160)}` }),
+        ],
+        "k8s:obs/promtail": [
+          (ms) => ({ level: "info", text: `level=info ts=${new Date(ms).toISOString()} caller=filetarget.go:310 msg="watching new directory" dir=/var/log/pods/shop_checkout*` }),
+          (ms) => ({ level: "warn", text: `level=warn ts=${new Date(ms).toISOString()} caller=positions.go:180 msg="positions file write took longer than expected" dur=1.2s` }),
+        ],
+        "k8s:sys/coredns-1": COREDNS_GENS,
+        "k8s:sys/coredns-2": COREDNS_GENS,
+        "k8s:sys/kube-proxy-1": KUBE_PROXY_GENS,
+        "k8s:sys/kube-proxy-2": KUBE_PROXY_GENS,
+        "k8s:sys/metrics-server": [
+          (ms) => ({ level: "info", text: `${klogHead(ms)}       1 scraper.go:140] Scraping node "minikube" metrics successfully (12 pods)` }),
+          (ms) => ({ level: "warn", text: `${klogHead(ms, "W")}       1 scraper.go:150] Pod metrics not available for kube-system/metrics-server yet` }),
+        ],
+        "k8s:sys/local-path": [
+          (ms) => ({ level: "info", text: `${klogHead(ms)}       1 main.go:110] Provisioning volume pvc-${hex(4)} on node minikube` }),
+        ],
+        "k8s:sys/kindnet": [
+          (ms) => ({ level: "info", text: `${klogHead(ms)}       1 network-policy.go:98] Reconciled NetworkPolicy rules for 14 namespaces` }),
+        ],
+      });
 
       // Weights keep the stream mostly info, with occasional warnings, errors and debug lines.
       const GEN_WEIGHTS = {
@@ -1911,6 +2611,26 @@
         postgres: [5, 6, 2, 1, 6, 2],
         redis: [5, 5, 2, 1, 4, 2],
         nginx: [8, 7, 4, 2, 1],
+        "k8s:checkout-1/app": [6, 6, 6, 2, 1, 1],
+        "k8s:checkout-2/app": [6, 6, 6, 2, 1, 1],
+        "k8s:checkout-2/envoy": [8, 8, 3, 1],
+        "k8s:redis-0/redis": [5, 4, 5, 2, 3],
+        "infra-traefik": [6, 6, 1],
+        "infra-watchtower": [3, 4, 1],
+        portainer: [6, 4, 1],
+        pgadmin: [6, 3],
+        "k8s:shop/inventory/app": [6, 5, 1],
+        "k8s:obs/grafana": [8, 5, 1],
+        "k8s:obs/loki": [5, 5],
+        "k8s:obs/prometheus": [5, 5],
+        "k8s:obs/promtail": [6, 1],
+        "k8s:sys/coredns-1": [8, 1],
+        "k8s:sys/coredns-2": [8, 1],
+        "k8s:sys/kube-proxy-1": [5, 5],
+        "k8s:sys/kube-proxy-2": [5, 5],
+        "k8s:sys/metrics-server": [5, 1],
+        "k8s:sys/local-path": [1],
+        "k8s:sys/kindnet": [1],
       };
 
       // ---------- state ----------
@@ -1918,7 +2638,11 @@
         query: "",
         searchOptions: { caseSensitive: false, wholeWord: false, regex: false },
         level: "all",
-        hidden: new Set(),
+        hidden: new Set(SOURCES.filter((s) => !s.defaultOn).map((s) => s.id)),
+        groupBy: "scope",
+        pickerQuery: "",
+        collapsed: new Set(),
+        budgetNotice: null,
         tail: "500",
         stamps: "local",
         wrap: true,
@@ -1929,6 +2653,7 @@
         clearedSeq: -1,
         openJson: new Set(),
       };
+      state.collapsed = computeDefaultCollapsed("scope");
 
       let lines = [];
       let seqCounter = 0;
@@ -2006,6 +2731,8 @@
       // ---------- line construction ----------
       function buildLine(sourceId, spec, tsMs) {
         const ts = new Date(tsMs).toISOString();
+        const src = SOURCE_MAP.get(sourceId);
+        const sourceSearch = src ? `${src.label} ${src.origin} ${src.exportTag}` : sourceId;
         if (spec.json) {
           const raw = { time: ts, level: spec.level, msg: spec.json.msg, ...spec.json.fields };
           const fields = Object.entries(spec.json.fields).map(([k, v]) => [k, typeof v === "string" ? v : JSON.stringify(v)]);
@@ -2015,6 +2742,7 @@
             ts,
             ms: tsMs,
             sourceId,
+            sourceSearch,
             stream: spec.level === "error" ? "stderr" : "stdout",
             level: spec.level,
             text,
@@ -2028,6 +2756,7 @@
           ts,
           ms: tsMs,
           sourceId,
+          sourceSearch,
           stream: spec.level === "error" ? "stderr" : "stdout",
           level: spec.level,
           text: spec.text,
@@ -2037,16 +2766,26 @@
 
       const SHOWCASE = [
         ["api", () => ({ level: "info", json: { msg: "order fulfilled", fields: { orderId: "ord_92817", durationMs: 142, items: 3 } } })],
+        ["k8s:checkout-1/app", () => ({ level: "info", json: { msg: "checkout completed", fields: { orderId: "ord_92817", amount: "84.00", durationMs: 168 } } })],
         ["nginx", (ms) => ({ level: "info", text: `172.18.0.1 - - [${nginxAccessDate(ms)}] "GET /api/orders HTTP/1.1" 200 1421 "-" "Mozilla/5.0"` })],
+        ["k8s:checkout-2/envoy", (ms) => ({ level: "info", text: `[${new Date(ms).toISOString()}] "POST /v1/checkout HTTP/2" 201 - via_upstream - 0 482 6 3 "-" "checkout-web/2.4" "shop-checkout" "172.20.4.18:8080"` })],
         ["worker", () => ({ level: "warn", json: { msg: "retrying job", fields: { jobId: "job_4821", attempt: 2, delayMs: 4000 } } })],
         ["postgres", () => ({ level: "info", text: "LOG:  duration: 1.284 ms  statement: SELECT id, email FROM users WHERE id = $1" })],
-        ["redis", () => ({ level: "warn", text: "# Client id=4821 addr=172.18.0.4:52110 closed connection" })],
+        ["k8s:redis-0/redis", () => ({ level: "warn", text: "# Client id=9182 addr=10.244.1.44:53210 name=checkout-app closed connection" })],
         ["api", () => ({ level: "warn", text: "Slow query: SELECT * FROM orders WHERE status = $1 took 1840ms" })],
+        ["k8s:checkout-2/app", () => ({ level: "warn", json: { msg: "payment gateway slow, retrying", fields: { provider: "stripe", attempt: 1, delayMs: 800 } } })],
         [
           "nginx",
           (ms) => ({
             level: "error",
             text: `\x1b[31m${nginxErrorDate(ms)} [error] 29#29: *812 upstream timed out (110: Connection timed out) while reading response header from upstream\x1b[0m, client: 172.18.0.1, server: _, request: "POST /api/checkout HTTP/1.1"`,
+          }),
+        ],
+        [
+          "k8s:checkout-1/app",
+          () => ({
+            level: "error",
+            json: { msg: "payment authorization failed", fields: { orderId: "ord_92817", status: 502, error: "upstream timeout" } },
           }),
         ],
         ["worker", () => ({ level: "error", text: "\x1b[31mTask email.send raised ConnectionError\x1b[0m: SMTP host unreachable" })],
@@ -2058,7 +2797,7 @@
         state.clearedSeq = -1;
         state.anchor = null;
         state.openJson.clear();
-        const target = state.tail === "100" ? 42 : state.tail === "since" ? 58 : state.tail === "all" ? 140 : 100;
+        const target = state.tail === "100" ? 48 : state.tail === "since" ? 66 : state.tail === "all" ? 150 : 112;
         const now = Date.now();
         let t = now - 145000;
         const push = (sourceId, spec, tsMs) => {
@@ -2069,7 +2808,17 @@
           return line;
         };
 
-        for (const gen of GENERATORS.migrate) push("migrate", gen(t), t);
+        // One-shot targets from both runtimes (Compose run --rm and a K8s Job).
+        if (!state.hidden.has("migrate")) {
+          for (const gen of GENERATORS.migrate) push("migrate", gen(t), t);
+        }
+        if (!state.hidden.has("k8s:job/db-seed")) {
+          let jt = now - 76000;
+          for (const gen of GENERATORS["k8s:job/db-seed"]) {
+            jt += randInt(60, 240);
+            lines.push(buildLine("k8s:job/db-seed", gen(jt), jt));
+          }
+        }
 
         const startup = {
           api: { level: "info", text: "\x1b[32mready\x1b[0m - api listening on :3000" },
@@ -2077,39 +2826,82 @@
           postgres: { level: "info", text: "LOG:  database system is ready to accept connections" },
           redis: { level: "info", text: "1:M * Ready to accept connections tcp" },
           nginx: { level: "info", text: "nginx: configuration file /etc/nginx/nginx.conf test is successful" },
+          "k8s:checkout-1/app": { level: "info", json: { msg: "checkout-api starting", fields: { version: "2.4.1", listen: ":8080" } } },
+          "k8s:checkout-2/app": { level: "info", json: { msg: "checkout-api starting", fields: { version: "2.4.1", listen: ":8080" } } },
+          "k8s:checkout-2/envoy": { level: "info", text: `[${new Date(t).toISOString()}] "GET /healthz HTTP/1.1" 200 - direct_response - 0 0 0 0` },
+          "k8s:redis-0/redis": { level: "info", text: `2:M ${redisTime(t)} * Ready to accept connections tcp` },
         };
-        for (const id of ["postgres", "redis", "api", "worker", "nginx"]) {
-          push(id, startup[id], t);
+        for (const id of ["postgres", "redis", "k8s:redis-0/redis", "api", "k8s:checkout-1/app", "k8s:checkout-2/app", "worker", "k8s:checkout-2/envoy", "nginx"]) {
+          if (!state.hidden.has(id)) push(id, startup[id], t);
         }
 
-        const showcaseStart = now - 5200;
+        const showcaseStart = now - 6200;
         const randomCount = Math.max(12, target - lines.length - SHOWCASE.length);
         const spanStart = t + 80;
         const spanEnd = showcaseStart - 120;
         for (let i = 0; i < randomCount; i++) {
           const progress = (i + rnd()) / randomCount;
-          let ts = Math.round(spanStart + progress * Math.max(1000, spanEnd - spanStart));
-          if (ts <= t) ts = t + randInt(40, 220);
-          t = ts;
+          const ts = Math.round(spanStart + progress * Math.max(1000, spanEnd - spanStart));
           const src = weightedSource();
-          lines.push(buildLine(src, pickGen(GENERATORS[src], GEN_WEIGHTS[src])(ts), ts));
+          if (src) lines.push(buildLine(src, pickGen(GENERATORS[src], GEN_WEIGHTS[src])(ts), ts));
         }
 
-        t = Math.max(t + 150, showcaseStart);
+        let st = showcaseStart;
         for (const [src, specOrFn] of SHOWCASE) {
-          const ts = Math.min(now - 80, t + randInt(340, 560));
-          t = Math.max(t + 20, ts);
-          const spec = typeof specOrFn === "function" ? specOrFn(t) : specOrFn;
-          lines.push(buildLine(src, spec, t));
+          st += randInt(360, 540);
+          if (state.hidden.has(src)) continue;
+          const ts = Math.min(now - 80, st);
+          const spec = typeof specOrFn === "function" ? specOrFn(ts) : specOrFn;
+          lines.push(buildLine(src, spec, ts));
         }
-        lastGeneratedMs = lines[lines.length - 1]?.ms ?? now;
+        // Any extra sources enabled before a tail change get their initial tail backfilled too.
+        for (const src of SOURCES) {
+          if (!state.hidden.has(src.id) && !lines.some((l) => l.sourceId === src.id)) {
+            seedSourceTail(src, 14, now);
+          }
+        }
+        // Merge independent streams by event timestamp, not arrival sequence.
+        lines.sort((a, b) => a.ms - b.ms || a.seq - b.seq);
+        lastGeneratedMs = now;
+      }
+
+      function seedSourceTail(src, count, now = Date.now()) {
+        const gens = GENERATORS[src.id];
+        if (!gens?.length) return;
+        const span = 90000;
+        for (let i = 0; i < count; i++) {
+          const ts = Math.min(now - 400, Math.round(now - span + (span / count) * (i + rnd())));
+          lines.push(buildLine(src.id, pickGen(gens, GEN_WEIGHTS[src.id])(ts), ts));
+        }
+      }
+
+      // Applies a new flat selection of stream IDs, enforcing the prototype stream budget
+      // and opening streams (with an initial tail) for newly enabled targets.
+      function commitHidden(nextHidden) {
+        const enabledCount = SOURCES.length - nextHidden.size;
+        if (enabledCount > STREAM_BUDGET) {
+          state.budgetNotice = `Stream budget: selecting ${enabledCount} sources exceeds the ${STREAM_BUDGET}-stream limit. Deselect another scope, group by workload, or narrow the filter.`;
+          paintSourceItems(true);
+          return false;
+        }
+        const newlyEnabled = SOURCES.filter((s) => state.hidden.has(s.id) && !nextHidden.has(s.id));
+        state.hidden = nextHidden;
+        state.budgetNotice = null;
+        const perSource = newlyEnabled.length > 8 ? 7 : 15;
+        for (const src of newlyEnabled) {
+          if (!lines.some((l) => l.sourceId === src.id)) seedSourceTail(src, perSource);
+        }
+        renderAll();
+        return true;
       }
 
       function appendRandomLine() {
-        const now = Date.now();
-        const ts = Math.max(now, lastGeneratedMs + randInt(8, 40));
-        lastGeneratedMs = ts;
         const src = weightedSource();
+        if (!src) return;
+        // K8s log batches arrive with slight network/node-clock offset; ordering by
+        // timestamp keeps Docker and pod lines interleaved chronologically.
+        const skew = SOURCE_MAP.get(src)?.kind === "k8s" ? randInt(20, 140) : randInt(0, 40);
+        const ts = Date.now() - skew;
         lines.push(buildLine(src, pickGen(GENERATORS[src], GEN_WEIGHTS[src])(ts), ts));
       }
 
@@ -2153,10 +2945,12 @@
         );
         const counts = { debug: 0, info: 0, warn: 0, error: 0 };
         for (const l of base) counts[l.level]++;
-        const rows = base.filter((l) => {
-          if (state.level !== "all" && l.level !== state.level) return false;
-          return matcher.test(l.plain);
-        });
+        const rows = base
+          .filter((l) => {
+            if (state.level !== "all" && l.level !== state.level) return false;
+            return matcher.test(l.plain) || matcher.test(l.sourceSearch);
+          })
+          .sort((a, b) => a.ms - b.ms || a.seq - b.seq);
         const hasJson = rows.some((l) => l.json);
         const filtered =
           matcher.active || state.level !== "all" || state.hidden.size > 0 || state.clearedSeq >= 0;
@@ -2165,7 +2959,13 @@
 
       // ---------- row rendering ----------
       function middleEllipsis(label) {
-        return label.length > 26 ? `${label.slice(0, 13)}…${label.slice(-12)}` : label;
+        return label.length > 18 ? `${label.slice(0, 9)}…${label.slice(-8)}` : label;
+      }
+
+      function kindBadgeHtml(kind) {
+        return kind === "k8s"
+          ? '<span class="src-kind src-kind-k8s" aria-hidden="true">K</span>'
+          : '<span class="src-kind src-kind-docker" aria-hidden="true">D</span>';
       }
 
       function jsonHtml(line, matcher) {
@@ -2200,7 +3000,9 @@
         }
         if (withTag) {
           const color = source?.color ?? "var(--ash)";
-          html += `<button type="button" class="g-tag truncate" data-solo-src="${line.sourceId}" style="color:${color};border-color:${color}" title="${escapeHtml(label)} - click to show only this">${escapeHtml(middleEllipsis(label))}</button>`;
+          const kind = source?.kind ?? "docker";
+          const origin = source?.origin ?? label;
+          html += `<button type="button" class="g-tag" data-solo-src="${line.sourceId}" style="color:${color}" title="${escapeHtml(origin)} - click to show only this source">${kindBadgeHtml(kind)}<span class="g-tag-label">${matcher.highlight(middleEllipsis(label))}</span></button>`;
         }
         html += `<span class="g-lvl">${line.level.toUpperCase()}</span>`;
         const msg = line.json && state.pretty ? jsonHtml(line, matcher) : ansiHtml(line.text, matcher);
@@ -2212,24 +3014,28 @@
       const logArea = $("#logArea");
 
       let scrollSyncGuard = false;
-      function onMergedScroll(e) {
-        if (scrollSyncGuard) return;
-        const el = e.currentTarget;
+      let userScrollUntil = 0;
+      function markUserScroll() {
+        userScrollUntil = performance.now() + 300;
+      }
+      function handleScrollIntent(el) {
         const atBottom = el.scrollHeight - el.scrollTop - el.clientHeight < 8;
-        if (atBottom !== state.follow) {
-          state.follow = atBottom;
+        if (atBottom && !state.follow) {
+          state.follow = true;
+          paintFollowButton();
+          paintFooterNote();
+        } else if (!atBottom && state.follow && performance.now() < userScrollUntil) {
+          state.follow = false;
           paintFollowButton();
           paintFooterNote();
         }
       }
-      function onPaneScroll(e) {
-        const el = e.currentTarget;
-        const atBottom = el.scrollHeight - el.scrollTop - el.clientHeight < 8;
-        if (atBottom !== state.follow) {
-          state.follow = atBottom;
-          paintFollowButton();
-          paintFooterNote();
-        }
+      function bindPaneScroll(el) {
+        el.addEventListener("scroll", (e) => {
+          if (!scrollSyncGuard) handleScrollIntent(e.currentTarget);
+        }, { passive: true });
+        el.addEventListener("wheel", markUserScroll, { passive: true });
+        el.addEventListener("touchstart", markUserScroll, { passive: true });
       }
 
       function paintLog(computed) {
@@ -2248,11 +3054,13 @@
             : `<span class="dim" style="padding:0 12px">${escapeHtml(emptyText)}</span>`;
           logArea.innerHTML = `<div class="g-log panel${wrapCls}" id="mergedLog" role="log" aria-live="off">${content}</div>`;
           const el = $("#mergedLog");
-          el.addEventListener("scroll", onMergedScroll, { passive: true });
+          bindPaneScroll(el);
           scrollSyncGuard = true;
           if (state.follow) el.scrollTop = el.scrollHeight;
           else if (prev.merged != null) el.scrollTop = prev.merged;
-          scrollSyncGuard = false;
+          requestAnimationFrame(() => {
+            scrollSyncGuard = false;
+          });
           return;
         }
 
@@ -2265,18 +3073,21 @@
           .map((src) => {
             const mine = rows.filter((r) => r.sourceId === src.id);
             const label = escapeHtml(src.label);
-            const secondary = src.secondary && !src.label.endsWith(`/${src.secondary}`) ? src.secondary : "";
-            return `<div class="g-col panel"><div class="g-col-h" style="border-top:2px solid ${src.color}"><span class="state-dot${src.state === "running" ? "" : " exited"}"></span><span class="col-name" title="${label}">${label}</span>${secondary ? `<span class="mono dim">${escapeHtml(secondary)}</span>` : ""}<span class="spacer"></span><span class="mono dim">${mine.length}</span></div><div class="g-log${wrapCls}" data-pane="${src.id}">${mine.length ? mine.map((l) => rowHtml(l, false, zone, matcher)).join("") : '<span class="dim" style="padding:0 12px">No matching lines.</span>'}</div></div>`;
+            const secondary = src.secondary && src.secondary !== src.label ? src.secondary : "";
+            const stateTitle = `${src.origin} · ${src.stateLabel}`;
+            return `<div class="g-col panel"><div class="g-col-h" style="border-top:2px solid ${src.color}" title="${escapeHtml(stateTitle)}">${kindBadgeHtml(src.kind)}<span class="state-dot${src.state === "running" ? "" : " exited"}"></span><span class="col-name">${label}</span>${secondary ? `<span class="mono dim">${escapeHtml(secondary)}</span>` : ""}<span class="spacer"></span><span class="mono dim">${mine.length}</span></div><div class="g-log${wrapCls}" data-pane="${src.id}">${mine.length ? mine.map((l) => rowHtml(l, false, zone, matcher)).join("") : '<span class="dim" style="padding:0 12px">No matching lines.</span>'}</div></div>`;
           })
           .join("")}</div>`;
 
         scrollSyncGuard = true;
         $$(".g-log[data-pane]", logArea).forEach((el) => {
-          el.addEventListener("scroll", onPaneScroll, { passive: true });
+          bindPaneScroll(el);
           if (state.follow) el.scrollTop = el.scrollHeight;
           else if (prev[el.dataset.pane] != null) el.scrollTop = prev[el.dataset.pane];
         });
-        scrollSyncGuard = false;
+        requestAnimationFrame(() => {
+          scrollSyncGuard = false;
+        });
       }
 
       // ---------- chrome painting ----------
@@ -2294,7 +3105,7 @@
           const zone = resolveZone(state.stamps) ?? "UTC";
           noteEl.innerHTML = `<span class="anchor-note">Highlighting ±2s around ${escapeHtml(formatTimestamp(state.anchor, zone))}<button type="button" class="link-btn" data-action="clear-anchor" style="margin-left:8px">clear</button></span>`;
         } else {
-          noteEl.innerHTML = `<span class="dim" style="font-size:12px">${state.follow ? "Tip: click a timestamp to line up what every container did at that moment." : "Paused - new lines keep arriving below."}</span>`;
+          noteEl.innerHTML = `<span class="dim" style="font-size:12px">${state.follow ? "Tip: click a timestamp to line up Docker and Kubernetes at that moment." : "Paused - new lines keep arriving below."}</span>`;
         }
       }
 
@@ -2313,11 +3124,202 @@
         ].join("");
       }
 
-      function paintSourceItems() {
-        $("#sourceItems").innerHTML = SOURCES.map((src) => {
-          const on = !state.hidden.has(src.id);
-          return `<button type="button" class="source-item${on ? "" : " off"}" data-source-toggle="${src.id}" role="option" aria-selected="${on}"><span class="source-dot" style="background:${src.color}"></span><span>${escapeHtml(src.label)}</span><span class="sub">${escapeHtml(src.secondary ?? "")}</span><span class="check${on ? " on" : ""}">${CHECK_SVG}</span></button>`;
-        }).join("");
+      const MINUS_SVG =
+        '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M3.5 8h9"/></svg>';
+      const CARET_SVG =
+        '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m6 4 4 4-4 4"/></svg>';
+
+      const nodeMembersByKey = new Map();
+      let lastPickerSignature = null;
+      let currentPickerModel = null;
+
+      function cbxHtml(members) {
+        const onCount = members.reduce((n, m) => n + (state.hidden.has(m.id) ? 0 : 1), 0);
+        const cls = onCount === 0 ? "off" : onCount === members.length ? "on" : "some";
+        const inner = cls === "on" ? CHECK_SVG : cls === "some" ? MINUS_SVG : "";
+        return `<span class="cbx ${cls}" aria-hidden="true">${inner}</span>`;
+      }
+
+      function rawGroups(kind, mode) {
+        const list = SOURCES.filter((s) => s.kind === kind);
+        if (mode === "scope") {
+          const map = new Map();
+          for (const src of list) {
+            const gKey = src.scopeKind === "standalone" ? "standalone" : src.project ?? src.namespace;
+            if (!map.has(gKey)) {
+              const isStandalone = src.scopeKind === "standalone";
+              const isCompose = src.scopeKind === "compose";
+              map.set(gKey, {
+                kind,
+                key: `scope:${kind}:${gKey}`,
+                title: isStandalone ? "Standalone" : gKey,
+                chip: isStandalone ? "Ungrouped" : isCompose ? "Compose" : "Namespace",
+                chipCls: isCompose ? "grp-kind-compose" : kind === "k8s" ? "grp-kind-namespace" : "",
+                meta: "",
+                order: isStandalone ? 1 : 0,
+                members: [],
+              });
+            }
+            map.get(gKey).members.push(src);
+          }
+          const groups = [...map.values()];
+          for (const g of groups) g.order = g.order === 1 ? 2 : g.members.some((m) => m.defaultOn) ? 0 : 1;
+          return groups.sort((a, b) => a.order - b.order || a.title.localeCompare(b.title));
+        }
+
+        // mode === "workload": Compose service for Docker, K8s controller (Deployment/StatefulSet/Job…) for pods.
+        const map = new Map();
+        for (const src of list) {
+          const scopeName = src.kind === "docker" ? src.project ?? "standalone" : src.namespace;
+          const gKey = `${scopeName}::${src.workload}`;
+          if (!map.has(gKey)) {
+            map.set(gKey, {
+              kind,
+              key: `wl:${kind}:${encodeURIComponent(gKey)}`,
+              title: src.workload,
+              chip: src.workloadKind,
+              chipCls: kind === "k8s" && src.workloadKind !== "Job" ? "grp-kind-namespace" : "",
+              meta: scopeName,
+              order: 0,
+              members: [],
+            });
+          }
+          map.get(gKey).members.push(src);
+        }
+        const groups = [...map.values()];
+        for (const g of groups) g.order = g.members.some((m) => m.defaultOn) ? 0 : 1;
+        return groups.sort((a, b) => a.order - b.order || a.title.localeCompare(b.title) || a.meta.localeCompare(b.meta));
+      }
+
+      // Pure model for a grouping mode: Scope/Workload -> Target (no top-level runtime
+      // wrapper, since only one Docker endpoint and one K8s cluster are active), or flat targets.
+      function buildPickerModel(mode = state.groupBy) {
+        const q = state.pickerQuery.trim().toLowerCase();
+        const matchSrc = (src) => !q || src.pickerSearch.includes(q);
+        const allVisibleMembers = [];
+
+        if (mode === "flat") {
+          const flatLeaves = SOURCES.filter(matchSrc);
+          allVisibleMembers.push(...flatLeaves);
+          return { mode, q, groups: [], flatLeaves, expandableKeys: [], allVisibleMembers };
+        }
+
+        const groups = [];
+        for (const kind of ["docker", "k8s"]) {
+          for (const raw of rawGroups(kind, mode)) {
+            const selfMatch =
+              q && (raw.title.toLowerCase().includes(q) || raw.chip.toLowerCase().includes(q) || raw.meta.toLowerCase().includes(q));
+            const members = selfMatch ? raw.members : raw.members.filter(matchSrc);
+            if (!members.length) continue;
+            groups.push({ ...raw, members });
+            allVisibleMembers.push(...members);
+          }
+        }
+        return { mode, q, groups, flatLeaves: [], expandableKeys: groups.map((g) => g.key), allVisibleMembers };
+      }
+
+      function computeDefaultCollapsed(mode) {
+        const model = buildPickerModel(mode);
+        const collapsed = new Set();
+        for (const group of model.groups) {
+          if (group.members.every((m) => state.hidden.has(m.id))) collapsed.add(group.key);
+        }
+        return collapsed;
+      }
+
+      function caretHtml(key, expanded) {
+        return `<button type="button" class="tree-caret" data-node-expand="${escapeHtml(key)}" aria-expanded="${expanded}" aria-label="${expanded ? "Collapse" : "Expand"} group"><svg class="${expanded ? "open" : ""}">${CARET_SVG}</svg></button>`;
+      }
+
+      function leafHtml(src, flat, mode) {
+        const on = !state.hidden.has(src.id);
+        const label = mode === "workload" ? src.workloadLabel : src.label;
+        const sub = flat
+          ? src.kind === "docker"
+            ? src.project
+              ? `compose:${src.project}`
+              : "standalone"
+            : `ns:${src.namespace}`
+          : mode === "workload"
+            ? src.kind === "docker"
+              ? src.sub
+              : src.namespace
+            : src.sub;
+        const dot = flat ? kindBadgeHtml(src.kind) : `<span class="source-dot" style="background:${src.color}"></span>`;
+        return `<button type="button" class="source-item tree-leaf${flat ? " flat-leaf" : ""}${on ? "" : " off"}" data-source-toggle="${escapeHtml(src.id)}" role="treeitem" aria-selected="${on}" title="${escapeHtml(src.origin)} · ${escapeHtml(src.stateLabel)}">${cbxHtml([src])}${dot}<span class="name">${escapeHtml(label)}</span><span class="sub">${escapeHtml(sub ?? "")}</span></button>`;
+      }
+
+      function paintSourceItems(force = false) {
+        const sig = JSON.stringify([
+          state.groupBy,
+          state.pickerQuery,
+          [...state.hidden].sort(),
+          [...state.collapsed].sort(),
+          state.budgetNotice,
+        ]);
+        if (!force && sig === lastPickerSignature) return;
+        lastPickerSignature = sig;
+
+        const model = buildPickerModel(state.groupBy);
+        currentPickerModel = model;
+        const searching = Boolean(model.q);
+        const isExpanded = (key) => searching || !state.collapsed.has(key);
+
+        let html = "";
+        if (model.mode === "flat") {
+          html = model.flatLeaves.length
+            ? model.flatLeaves.map((src) => leafHtml(src, true, model.mode)).join("")
+            : `<div class="picker-empty">No sources match “${escapeHtml(state.pickerQuery)}”.</div>`;
+        } else if (!model.groups.length) {
+          html = `<div class="picker-empty">No sources match “${escapeHtml(state.pickerQuery)}”.</div>`;
+        } else {
+          let prevKind = null;
+          html = model.groups
+            .map((group) => {
+              const open = isExpanded(group.key);
+              const sep = prevKind && group.kind !== prevKind ? '<div class="tree-sep"></div>' : "";
+              prevKind = group.kind;
+              return `${sep}<div class="tree-scope-group"><div class="tree-scope-row">${caretHtml(group.key, open)}<button type="button" class="tree-scope-main" data-node-toggle="${escapeHtml(group.key)}">${cbxHtml(group.members)}<span class="name">${escapeHtml(group.title)}</span><span class="grp-kind ${group.chipCls}">${escapeHtml(group.chip)}</span><span class="spacer"></span>${group.meta ? `<span class="scope-meta">${escapeHtml(group.meta)}</span>` : ""}<span class="count">${group.members.filter((m) => !state.hidden.has(m.id)).length}/${group.members.length}</span></button></div>${open ? `<div class="tree-children">${group.members.map((m) => leafHtml(m, false, model.mode)).join("")}</div>` : ""}</div>`;
+            })
+            .join("");
+        }
+
+        const box = $("#sourceGroups");
+        const prevScroll = box.scrollTop;
+        box.innerHTML = html;
+        box.scrollTop = prevScroll;
+
+        nodeMembersByKey.clear();
+        for (const group of model.groups) nodeMembersByKey.set(group.key, group.members.map((m) => m.id));
+
+        $$("#sourceMenu .seg-btn").forEach((btn) => btn.classList.toggle("active", btn.dataset.groupBy === state.groupBy));
+        const allOn = state.hidden.size === 0;
+        const dockerOnly = SOURCES.every((s) => (s.kind === "docker" ? !state.hidden.has(s.id) : state.hidden.has(s.id)));
+        const k8sOnly = SOURCES.every((s) => (s.kind === "k8s" ? !state.hidden.has(s.id) : state.hidden.has(s.id)));
+        $('[data-scope="all"]').classList.toggle("active", allOn);
+        $('[data-scope="docker"]').classList.toggle("active", dockerOnly);
+        $('[data-scope="k8s"]').classList.toggle("active", k8sOnly);
+
+        $("#pickerSearchClear").hidden = state.pickerQuery.length === 0;
+        const note = $("#sourceBudgetNote");
+        note.hidden = !state.budgetNotice;
+        note.textContent = state.budgetNotice ?? "";
+
+        const enabledCount = SOURCES.length - state.hidden.size;
+        const ratio = enabledCount / STREAM_BUDGET;
+        const fill = $("#budgetFill");
+        fill.style.width = `${Math.min(100, ratio * 100).toFixed(1)}%`;
+        fill.classList.toggle("warn", ratio >= 0.8);
+        $("#budgetText").textContent = `${enabledCount} / ${STREAM_BUDGET} streams`;
+
+        const matchBtn = $("#pickerMatchSelect");
+        matchBtn.hidden = !model.q || model.allVisibleMembers.length === 0;
+        matchBtn.textContent = `Select ${model.allVisibleMembers.length} matches`;
+
+        const collapseBtn = $("#collapseAllBtn");
+        collapseBtn.disabled = searching || model.expandableKeys.length === 0;
+        const allCollapsed = model.expandableKeys.length > 0 && model.expandableKeys.every((k) => state.collapsed.has(k));
+        collapseBtn.textContent = allCollapsed ? "Expand all" : "Collapse all";
       }
 
       function paintChrome(computed) {
@@ -2344,7 +3346,7 @@
 
         const shown = SOURCES.filter((s) => !state.hidden.has(s.id));
         $("#sourceLabel").textContent =
-          shown.length === SOURCES.length ? "Containers all" : `Containers ${shown.length}/${SOURCES.length}`;
+          shown.length === SOURCES.length ? "Sources all" : `Sources ${shown.length}/${SOURCES.length}`;
         paintSourceItems();
         $("[data-sources-all]").disabled = shown.length === SOURCES.length;
         $("[data-sources-none]").disabled = shown.length === 0;
@@ -2376,13 +3378,18 @@
         const summaryZone = zone
           ? ` · times in UTC${zoneOffset(zone)}${state.stamps === "local" ? " (local time)" : ZONE_CITIES.has(zone) ? ` (${ZONE_CITIES.get(zone)})` : ""}`
           : "";
-        $("#summary").textContent = `${rows.length} lines from ${shown.length} of ${SOURCES.length} containers${summaryZone}`;
+        const activeSourceCount = new Set(rows.map((r) => r.sourceId)).size;
+        const enabledSources = SOURCES.filter((s) => !state.hidden.has(s.id));
+        $("#summary").textContent = `${rows.length} lines from ${activeSourceCount} sources (${enabledSources.length} of ${SOURCES.length} selected)${summaryZone}`;
         paintFooterNote();
 
-        const runningCount = SOURCES.filter((s) => s.state === "running").length;
-        $("#metricStream").textContent = String(runningCount);
-        $("#metricStreamSuffix").textContent = `of ${SOURCES.length} containers`;
-        $("#headStatusText").textContent = `Streaming · ${runningCount} containers`;
+        const enabledRunning = enabledSources.filter((s) => s.state === "running").length;
+        const dockerLive = enabledSources.filter((s) => s.kind === "docker" && s.state === "running").length;
+        const k8sLive = enabledRunning - dockerLive;
+        $("#metricStream").textContent = String(enabledRunning);
+        $("#metricStreamSuffix").textContent = `of ${enabledSources.length} selected`;
+        $("#headStatusText").textContent = `Streaming · ${dockerLive} Docker · ${k8sLive} K8s`;
+        $("#statusSourceCounts").textContent = `${enabledSources.length} selected · ${enabledRunning} streaming`;
         $("#metricRows").textContent = String(rows.length);
         $("#metricRowsSuffix").textContent = `of ${lines.length} buffered`;
         $("#metricWarn").textContent = String(counts.warn);
@@ -2417,12 +3424,16 @@
         if (!wasOpen) wrap.classList.add("open");
       }
 
+      let hiddenBeforeSolo = null;
       function soloSource(id) {
         const others = SOURCES.filter((s) => s.id !== id).map((s) => s.id);
-        const alreadySolo =
-          state.hidden.size === others.length && others.every((o) => state.hidden.has(o)) && !state.hidden.has(id);
-        state.hidden = alreadySolo ? new Set() : new Set(others);
-        renderAll();
+        const alreadySolo = others.every((o) => state.hidden.has(o)) && !state.hidden.has(id);
+        if (alreadySolo) {
+          commitHidden(hiddenBeforeSolo ? new Set(hiddenBeforeSolo) : new Set(SOURCES.filter((s) => !s.defaultOn).map((s) => s.id)));
+          return;
+        }
+        hiddenBeforeSolo = new Set(state.hidden);
+        commitHidden(new Set(others));
       }
 
       function downloadLogs() {
@@ -2432,14 +3443,14 @@
           .map((line) => {
             const parts = [];
             if (zone && line.ts) parts.push(formatTimestamp(line.ts, zone));
-            parts.push(`[${SOURCE_MAP.get(line.sourceId)?.label ?? line.sourceId}]`);
+            parts.push(`[${SOURCE_MAP.get(line.sourceId)?.exportTag ?? line.sourceId}]`);
             parts.push(line.plain);
             return parts.join(" ");
           })
           .join("\n");
         const d = new Date();
         const stamp = `${d.getFullYear()}${pad2(d.getMonth() + 1)}${pad2(d.getDate())}-${pad2(d.getHours())}${pad2(d.getMinutes())}${pad2(d.getSeconds())}`;
-        const filename = `containers-${stamp}.log`;
+        const filename = `docker-k8s-logs-${stamp}.log`;
         const blob = new Blob([text], { type: "text/plain;charset=utf-8" });
         const url = URL.createObjectURL(blob);
         const a = document.createElement("a");
@@ -2514,22 +3525,76 @@
           }
           return;
         }
+        const groupByBtn = t.closest("[data-group-by]");
+        if (groupByBtn) {
+          const mode = groupByBtn.dataset.groupBy;
+          if (state.groupBy !== mode) {
+            state.groupBy = mode;
+            state.collapsed = computeDefaultCollapsed(mode);
+          }
+          paintSourceItems(true);
+          return;
+        }
+        const expandBtn = t.closest("[data-node-expand]");
+        if (expandBtn) {
+          const key = expandBtn.dataset.nodeExpand;
+          if (state.collapsed.has(key)) state.collapsed.delete(key);
+          else state.collapsed.add(key);
+          paintSourceItems(true);
+          return;
+        }
+        const nodeBtn = t.closest("[data-node-toggle]");
+        if (nodeBtn) {
+          const ids = nodeMembersByKey.get(nodeBtn.dataset.nodeToggle) ?? [];
+          if (!ids.length) return;
+          const next = new Set(state.hidden);
+          const allOn = ids.every((id) => !next.has(id));
+          for (const id of ids) {
+            if (allOn) next.add(id);
+            else next.delete(id);
+          }
+          commitHidden(next);
+          return;
+        }
+        if (t.closest("[data-picker-select-matches]")) {
+          const next = new Set(state.hidden);
+          for (const src of currentPickerModel?.allVisibleMembers ?? []) next.delete(src.id);
+          commitHidden(next);
+          return;
+        }
+        if (t.closest("[data-collapse-all]")) {
+          const keys = currentPickerModel?.expandableKeys ?? [];
+          if (!keys.length) return;
+          const allCollapsed = keys.every((k) => state.collapsed.has(k));
+          for (const k of keys) {
+            if (allCollapsed) state.collapsed.delete(k);
+            else state.collapsed.add(k);
+          }
+          paintSourceItems(true);
+          return;
+        }
+        const scopeBtn = t.closest("[data-scope]");
+        if (scopeBtn) {
+          const scope = scopeBtn.dataset.scope;
+          const next = scope === "all" ? new Set() : new Set(SOURCES.filter((s) => s.kind !== scope).map((s) => s.id));
+          commitHidden(next);
+          return;
+        }
         const srcToggle = t.closest("[data-source-toggle]");
         if (srcToggle) {
           const id = srcToggle.dataset.sourceToggle;
-          if (state.hidden.has(id)) state.hidden.delete(id);
-          else state.hidden.add(id);
-          renderAll();
+          const next = new Set(state.hidden);
+          if (next.has(id)) next.delete(id);
+          else next.add(id);
+          commitHidden(next);
           return;
         }
         if (t.closest("[data-sources-all]")) {
-          state.hidden.clear();
-          renderAll();
+          commitHidden(new Set());
           return;
         }
         if (t.closest("[data-sources-none]")) {
-          state.hidden = new Set(SOURCES.map((s) => s.id));
-          renderAll();
+          commitHidden(new Set(SOURCES.map((s) => s.id)));
           return;
         }
         const viewBtn = t.closest("[data-view]");
@@ -2586,6 +3651,20 @@
         }
         if (!t.closest(".dropdown.open")) closeAllMenus();
         else if (!t.closest("#tzTrigger")) $("#tzTrigger").classList.remove("open");
+      });
+
+      $("#pickerSearchInput").addEventListener("input", (e) => {
+        state.pickerQuery = e.target.value;
+        paintSourceItems(true);
+      });
+
+      $("#pickerSearchClear").addEventListener("click", (e) => {
+        e.stopPropagation();
+        state.pickerQuery = "";
+        const input = $("#pickerSearchInput");
+        input.value = "";
+        input.focus();
+        paintSourceItems(true);
       });
 
       $("#searchClear").addEventListener("click", () => {
